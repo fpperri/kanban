@@ -1145,6 +1145,13 @@ function graphZoomAt(view, px, py, factor, min = 0.1, max = 8) {
   return { x: px - (px - view.x) * s, y: py - (py - view.y) * s, k };
 }
 
+// The ids of the points ({ id, x, y }, in the order given) inside the box with corners a and b, its
+// edges included: a box drawn in the Graph (Shift+left drag) adds these cards to the selection.
+function graphBoxPick(points, a, b) {
+  const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y);
+  return points.filter((p) => p.x >= x0 && p.x <= x1 && p.y >= y0 && p.y <= y1).map((p) => p.id);
+}
+
 // --- render plan ---------------------------------------------------------------
 // Plain data the view turns into SVG: no DOM here. Nodes keep model order
 // (outline order), which is the DOM order and so the shift-click range order.
@@ -1502,7 +1509,7 @@ if (typeof module !== 'undefined' && module.exports) {
     graphFanNames, graphFanNextNames, graphFanNameText,
     graphFanPlace, graphFanLines, graphFanBus, graphFanMarks, GRAPH_FAN_REACH, GRAPH_FAN_BUS_BESIDE, GRAPH_FAN_STEM_MARGIN, graphLayoutHierarchy, graphLayoutFlow, graphLinkPaths,
     graphLayout, graphSignature, graphLayoutCacheClear, graphFit,
-    graphVisibleIds, graphZoomAt, graphPlan, graphTipAt,
+    graphVisibleIds, graphZoomAt, graphBoxPick, graphPlan, graphTipAt,
   };
 } else {
   window.GRAPH_KINDS = GRAPH_KINDS;
@@ -1532,6 +1539,7 @@ if (typeof module !== 'undefined' && module.exports) {
   window.graphFit = graphFit;
   window.graphVisibleIds = graphVisibleIds;
   window.graphZoomAt = graphZoomAt;
+  window.graphBoxPick = graphBoxPick;
   window.graphPlan = graphPlan;
   window.graphTipAt = graphTipAt;
 }

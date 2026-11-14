@@ -1,6 +1,6 @@
 'use strict';
-// The 3D Hierarchy's input (graph-3d-view.js holds its state, `hier`): a press drags to pan, spin the shape or look round
-// (graph3dDragMode), a click selects and a double click opens, a right click opens the card menu, the
+// The 3D Hierarchy's input (graph-3d-view.js holds its state, `hier`): a press drags to pan, spin the shape, look round
+// or draw a box that selects (graph3dDragMode), a click selects and a double click opens, a right click opens the card menu, the
 // wheel and a pinch zoom, the keys g, f and h, the move keys w, a, s and d held (w and s fly, a and d slide) and the turn keys q and e held.
 
 function graph3dEndDrag(hier, moved) {
@@ -107,6 +107,10 @@ function graph3dOnPointerMove(hier, e) {
     try { hier.root.setPointerCapture(e.pointerId); } catch (err) { /* a synthetic pointer can't be captured */ }
     graph3dQuietHover(hier);
   }
+  if (d.mode === 'box') {
+    if (!d.cancelled) graph3dDrawBox(hier, d, e);
+    return;
+  }
   const dx = e.clientX - d.x, dy = e.clientY - d.y;
   d.x = e.clientX;
   d.y = e.clientY;
@@ -137,6 +141,11 @@ function graph3dOnPointerEnd(hier, e) {
   if (!d || d.id !== e.pointerId) return;
   hier.drag = null;
   graph3dEndDrag(hier, d.moved);
+  if (d.mode === 'box') {
+    graphBoxClear();
+    if (d.moved && !d.cancelled && e.type === 'pointerup') graph3dBoxSelect(hier, d, e);
+    return;
+  }
   if (d.button === 2) {
     if (e.type === 'pointerup') graph3dRightUp(hier);
     else graph3dForgetRight(hier);
@@ -152,6 +161,20 @@ function graph3dOnPointerEnd(hier, e) {
     hier.tick = 0;
   }
   graph3dRequest(hier);
+}
+
+// A Shift+left drag's box, from the press to the pointer (graphBoxDraw, graph-view.js); Esc drops it.
+function graph3dDrawBox(hier, d, e) {
+  const rect = hier.root.getBoundingClientRect();
+  graphBoxDraw(hier.view.drawn.svg, { x: d.sx - rect.left, y: d.sy - rect.top }, { x: e.clientX - rect.left, y: e.clientY - rect.top }, () => { d.cancelled = true; });
+}
+
+// The marks whose projected centre is inside the released box join the selection. hier.vis holds only
+// the marks drawn this frame, so a mark behind the camera or culled never joins.
+function graph3dBoxSelect(hier, d, e) {
+  const rect = hier.root.getBoundingClientRect();
+  const points = hier.vis.map((o) => ({ id: String(o.id), x: o.x, y: o.y }));
+  graphBoxSelect(graphBoxPick(points, { x: d.sx - rect.left, y: d.sy - rect.top }, { x: e.clientX - rect.left, y: e.clientY - rect.top }));
 }
 
 // The dot a click a little off a dot means, or null on a mark of its own or the corner's controls.

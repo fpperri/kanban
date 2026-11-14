@@ -171,7 +171,11 @@ shift+click or ctrl/cmd+click adds one card or takes it out (the layout has no r
 order, so there is no range). Every dot carries `.card-el` and `data-id`, so right-click
 (bulk menu) is the shared grammar of ADR 0006. A dot is never dragged. **Pan** by dragging the background
 (a drag moves past 4px and the click that ends it is swallowed, so a pan is never read as
-a click on empty space and keeps the selection); the **wheel** zooms at the pointer and the `−`, `+` and **Fit** buttons zoom
+a click on empty space and keeps the selection). **Shift+left drag** (from the background or a dot) draws a box
+instead (`rect.graph-box`, `graphBoxDraw`), and on release every dot whose centre is inside it joins the selection after
+the cards already selected (`graphBoxPick`, `selectionAfterBox`, written as a click's is: `graphBoxSelect`); the box only
+adds, a release over no dot changes nothing, and **Esc** while the button is down drops it (`graphOnBoxKey`, a window
+capture listener, so the Esc never reaches the selection step). Below 4px it is a Shift+click; the **wheel** zooms at the pointer and the `−`, `+` and **Fit** buttons zoom
 about the centre or fit every card in the panel. Choosing a graph re-fits the view; after
 that a pan or zoom is kept, and an untouched view re-fits when the set of cards changes.
 Per board in `localStorage`: the graph choice under `graph.layout` and the status pills under
@@ -197,8 +201,10 @@ works on them. Each mark's colour is its 2D colour, which `app.css` gives the 3D
 mixed into the ground by depth, the far side and the lighting (`graph3dMix`, `graph3dShare`) and written as
 `--graph-3d-paint`; nothing is see-through. The shapes are `disc`, `half` and `sphere` (`graph3dPlace`,
 `data-shape` on the root; `g` steps them), and the camera is `data-cam` on the root: turn, tilt, distance and
-the target's x, y, z. A press starts a pan (left, middle) or a look (right, Shift+left, a finger;
-`graph3dDragMode`) once it moves 4 px. The camera is a fly camera. A look turns and tilts it round where it
+the target's x, y, z. A press starts a pan (left, middle), a spin (right), a look (Shift+right, a finger) or a box (Shift+left;
+`graph3dDragMode`) once it moves 4 px. The box is the 2D Graph's (`graphBoxDraw` on the stage's svg), and its
+release picks from `hier.vis`, the marks drawn this frame at their projected centres, so a mark behind the
+camera or culled never joins (`graph3dBoxSelect`). The camera is a fly camera. A look turns and tilts it round where it
 stands (`graph3dLook`: the eye does not move, the target swings round it; the tilt runs from straight down to
 straight up, short of the poles), and its coast goes on looking (`graph3dLookBy`). `w`, `a`, `s` and `d` slide
 it in the screen's plane, `w` along the camera's up and `s` its down, `a` and `d` along its level right (`graph3dWalk`); the wheel and a pinch fly it along the ray under

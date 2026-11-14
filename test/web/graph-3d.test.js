@@ -209,10 +209,11 @@ test('three.js is asked for at the vendored, version-pinned path the server serv
   assert.ok(!pageFiles(read('app.html')).some((f) => /three/.test(f)), 'the page does not name it');
 });
 
-test('a left drag pans and a right drag spins; Shift+right, Shift+left and a finger look; the middle button pans', () => {
+test('a left drag pans and a right drag spins; Shift+left box-selects; Shift+right and a finger look; the middle button pans', () => {
   assert.strictEqual(graph3dDragMode({ button: 0, shiftKey: false, pointerType: 'mouse' }), 'pan');
   assert.strictEqual(graph3dDragMode({ button: 2, shiftKey: false, pointerType: 'mouse' }), 'spin');
-  assert.strictEqual(graph3dDragMode({ button: 0, shiftKey: true, pointerType: 'mouse' }), 'look');
+  assert.strictEqual(graph3dDragMode({ button: 0, shiftKey: true, pointerType: 'mouse' }), 'box');
+  assert.strictEqual(graph3dDragMode({ button: 0, shiftKey: true, pointerType: 'touch' }), 'look', 'a finger looks, Shift or not');
   assert.strictEqual(graph3dDragMode({ button: 2, shiftKey: true, pointerType: 'mouse' }), 'look');
   assert.strictEqual(graph3dDragMode({ button: 1, shiftKey: false, pointerType: 'mouse' }), 'pan');
   assert.strictEqual(graph3dDragMode({ button: 0, shiftKey: false, pointerType: 'touch' }), 'look', 'one finger looks');

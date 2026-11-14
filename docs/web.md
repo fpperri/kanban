@@ -241,7 +241,7 @@ sphere** (a dome: the disc's centre its top, where the disc has it, the rim lowe
 **spins** the shape: across, it turns the shape round its own vertical axis (through the point **h** frames: the
 disc's centre, the dome's top, the sphere's top pole), so the shape's centre keeps its place on screen; up and
 down, it tilts the camera round the point of that axis nearest the line of sight, from straight above to the
-shape's limit. Its coast after the release goes on spinning. Shift and a right drag (or Shift and a left drag)
+shape's limit. Its coast after the release goes on spinning. Shift and a right drag
 **looks** round from where the camera stands: it turns and tilts in place, from straight down to straight up, and
 its coast goes on looking; a Shift+right press never opens the card menu. The wheel flies the camera ahead or back
 along the ray under the pointer (at the stage's centre, straight ahead), so a free-spinning wheel flies fast; on a
@@ -257,7 +257,8 @@ or the window loses focus. **q** and **e** together cancel, and either turns whi
 moves, so a flight can spin as it goes. While the shape spins (**q**, **e**, a right drag or its coast), a small
 quiet cross marks its centre, and fades out as the spin stops. Like the move keys they stay off while a field has focus or a popup is
 up, so with a card's details open **e** opens its edit form, and on a note row **e** edits the note.
-A click selects as in 2D, a double click opens the card, and a right click without a drag opens the card
+A click selects as in 2D, a Shift+left drag draws a box that adds the cards inside it as in 2D (a mark counts
+where the camera shows its centre; a mark behind the camera or culled never joins), a double click opens the card, and a right click without a drag opens the card
 menu (a right drag never does, nor a Shift+right press). **f** frames the selection with the cards its lines join, and
 **f** again, with nothing moved in between, flies close so they fill the stage; a third **f** goes back to the wide frame (any
 other move of the camera, or a new selection, starts it again wide). **h** frames everything, Enter in the search box turns the camera to the card it finds, and the zoom buttons fly
@@ -340,7 +341,7 @@ whose parent is hidden (archived, or filtered out by a status pill)
 is drawn as a root, and Archive starts off here, unlike the Map.
 Open it directly with `?view=graph`.
 
-A double click (or Enter) opens the card (on the phone layout a tap toggles the dot and a double tap opens it), a pan keeps the selection, and a click on the empty Graph leaves it. A search typed in the Graph is the anchor of the selection: its matches are the selected cards, and it stops being the anchor when the Graph is left (see plugin/skills/web/references/graph.md).
+A double click (or Enter) opens the card (on the phone layout a tap toggles the dot and a double tap opens it), a pan keeps the selection, and a click on the empty Graph leaves it. A Shift+left drag, in the Hierarchy, the Flow and the 3D Hierarchy, draws a box from the press to the pointer, and on release every card dot whose centre is inside it joins the selection, after the cards already selected: the box only adds, as a Shift+click does, and a Shift+click with no drag still adds one card. Esc while the button is down drops the box and changes nothing. A search typed in the Graph is the anchor of the selection: its matches are the selected cards, and it stops being the anchor when the Graph is left (see plugin/skills/web/references/graph.md).
 
 ## More on the board
 

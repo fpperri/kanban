@@ -7083,6 +7083,12 @@ function selectByClick(action, id) {
   setSelection(next.selection, next.rangeStart, { tap: onPhoneLayout() });
 }
 
+// A box drawn in the Graph adds the cards `ids` (selectionAfterBox, selection.js).
+function selectByBox(ids) {
+  const next = selectionAfterBox(ids, { selection: selectionState.selection, resolved: selectedIds, rangeStart: selectionState.rangeStart });
+  setSelection(next.selection, next.rangeStart);
+}
+
 // The selection and range start from before the last tap that toggled a card, kept with the card it
 // landed on and the selection that tap made: the phone's double tap puts them back
 // (reopenAfterDoubleTap), but only while the selection is still the one that tap made. A tap on a

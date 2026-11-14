@@ -8,7 +8,8 @@
 // drives any .card-el[data-id]. The Graph is the one deliberate exception for a
 // click: a plain click makes the card the anchor of a new selection, Shift or
 // Ctrl/Cmd adds one card or takes it out (the layout has no reading order to
-// range over), all painted in place, and a double click opens; a card is never dragged, so a
+// range over), all painted in place, a Shift+left drag draws a box that adds every card
+// inside it (graphBoxDraw), and a double click opens; a card is never dragged, so a
 // bare click is a selection gesture. What is selected is
 // lit and the rest dims (graphLightCards); the pointer on a line lights it with the cards at its
 // ends (graphSetLineFocus), a card under the pointer winning over a line; a search typed in the box hides
@@ -111,6 +112,11 @@ let graphCur = null;
 let graphPan = null;
 let graphClickSwallow = null;
 let graphPinch = null;
+// A Shift+left press on the 2D Graph, until its button comes up: { pointerId, sx, sy, moved, cancelled }.
+let graphBoxPress = null;
+// The box a Shift+left drag draws (graphBoxDraw) and what Esc does to the press that draws it.
+let graphBoxEl = null;
+let graphBoxCancel = null;
 let graphLastPoint = null;
 // The first finger of a touch that landed on a card, so a second finger can still start a pinch.
 let graphTouch = null;
@@ -1178,6 +1184,83 @@ function graphSwallowNextClick() {
   }, 0);
 }
 
+// --- box select -----------------------------------------------------------------
+// Shift+left drag draws a box over the marks, from the press to the pointer, and on release every card
+// mark whose centre is inside it joins the selection after the cards already selected (graphBoxSelect):
+// the box only adds. A press that never drags is a Shift+click. Esc while the button is down drops the
+// box and changes nothing. The 2D Graph's wire (wireGraphView) and the 3D Hierarchy's
+// (graph-3d-input.js) each own their press; both draw the box here, in `svg`'s own px.
+
+function graphBoxDraw(svg, a, b, cancel) {
+  if (!graphBoxEl || graphBoxEl.ownerSVGElement !== svg) {
+    if (graphBoxEl) graphBoxEl.remove();
+    graphBoxEl = svg.appendChild(graphEl('rect', {}, 'graph-box'));
+  }
+  graphBoxEl.setAttribute('x', Math.min(a.x, b.x));
+  graphBoxEl.setAttribute('y', Math.min(a.y, b.y));
+  graphBoxEl.setAttribute('width', Math.abs(b.x - a.x));
+  graphBoxEl.setAttribute('height', Math.abs(b.y - a.y));
+  graphBoxCancel = cancel;
+}
+
+function graphBoxClear() {
+  if (graphBoxEl) graphBoxEl.remove();
+  graphBoxEl = null;
+  graphBoxCancel = null;
+}
+
+// The cards `ids` join the selection as a click's would: written through the same steps as
+// graphClickNode, so the box, the chip and the painting follow.
+function graphBoxSelect(ids) {
+  const before = selectionState.selection;
+  selectByBox(ids);
+  if (selectionState.selection === before) return;
+  if (boxMirrorsSelection()) mirrorSelectionInBox(before, false);
+  forgetTap();
+  graphPaintSelection();
+  renderSearchPanel();
+}
+
+function graphOnBoxKey(e) { // key-guard: exempt (acts only while a box is being drawn, with the button down)
+  if (e.key !== 'Escape' || !graphBoxCancel) return;
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  const cancel = graphBoxCancel;
+  graphBoxClear();
+  cancel();
+}
+
+// The marks of the 2D Graph, each at its dot's centre in the stage's px.
+function graphScreenPoints() {
+  const v = graphCur.view;
+  return graphCur.plan.nodes.map((n) => ({ id: String(n.id), x: v.x + n.x * v.k, y: v.y + n.y * v.k }));
+}
+
+function graphBoxMove(e, host) {
+  const b = graphBoxPress;
+  if (!b.moved) {
+    if (Math.hypot(e.clientX - b.sx, e.clientY - b.sy) <= GRAPH_PAN_THRESHOLD) return;
+    b.moved = true;
+    isDragging = true;
+    try { host.setPointerCapture(e.pointerId); } catch (err) { /* synthetic pointers can't be captured */ }
+  }
+  if (b.cancelled || !graphCur) return;
+  const rect = graphCur.svg.getBoundingClientRect();
+  graphBoxDraw(graphCur.svg, { x: b.sx - rect.left, y: b.sy - rect.top }, { x: e.clientX - rect.left, y: e.clientY - rect.top }, () => { b.cancelled = true; });
+}
+
+function graphBoxEnd(e) {
+  const b = graphBoxPress;
+  graphBoxPress = null;
+  graphBoxClear();
+  if (!b.moved) return;
+  isDragging = false;
+  graphSwallowNextClick();
+  if (b.cancelled || e.type !== 'pointerup' || !graphCur) return;
+  const rect = graphCur.svg.getBoundingClientRect();
+  graphBoxSelect(graphBoxPick(graphScreenPoints(), { x: b.sx - rect.left, y: b.sy - rect.top }, { x: e.clientX - rect.left, y: e.clientY - rect.top }));
+}
+
 function graphFinishPan() {
   if (!graphPan) return;
   const moved = graphPan.moved;
@@ -1281,6 +1364,10 @@ function wireGraphView(host) {
     if (graphPan && e.pointerId !== graphPan.pointerId && e.target.closest('.graph-canvas')) { graphStartPinch(e, host); return; }
     if (!graphPan && graphTouch && e.isPrimary === false && e.pointerId !== graphTouch.id && e.target.closest('.graph-canvas')) { graphStartPinch(e, host, graphTouch); return; }
     if (e.isPrimary !== false) graphTouch = { id: e.pointerId, x: e.clientX, y: e.clientY };
+    if (e.shiftKey && e.pointerType !== 'touch' && !graphPan && !graphBoxPress && e.target.closest('.graph-canvas')) {
+      graphBoxPress = { pointerId: e.pointerId, sx: e.clientX, sy: e.clientY, moved: false, cancelled: false };
+      return;
+    }
     if (e.target.closest('.graph-node')) return;
     if (graphPan) return;
     if (!e.target.closest('.graph-canvas') || e.target.closest('.card-el')) return;
@@ -1292,6 +1379,7 @@ function wireGraphView(host) {
     if (graphTouch && e.pointerId === graphTouch.id) { graphTouch.x = e.clientX; graphTouch.y = e.clientY; }
     if (graphPan && e.pointerId === graphPan.pointerId) graphLastPoint = { id: e.pointerId, x: e.clientX, y: e.clientY };
     if (graphPinch) { graphPinchMove(e); return; }
+    if (graphBoxPress && e.pointerId === graphBoxPress.pointerId) { graphBoxMove(e, host); return; }
     if (!graphPan || e.pointerId !== graphPan.pointerId || !graphCur) return;
     const dx = e.clientX - graphPan.sx;
     const dy = e.clientY - graphPan.sy;
@@ -1310,6 +1398,7 @@ function wireGraphView(host) {
     if (graphTouch && graphTouch.id === e.pointerId) graphTouch = null;
     if (graphPinch && graphPinch.points.has(e.pointerId)) graphEndPinch(true);
     if (graphPan && e.pointerId === graphPan.pointerId) graphFinishPan();
+    if (graphBoxPress && e.pointerId === graphBoxPress.pointerId) graphBoxEnd(e);
   };
   host.addEventListener('pointerup', finish);
   host.addEventListener('pointercancel', finish);
@@ -1412,4 +1501,5 @@ window.addEventListener('DOMContentLoaded', () => {
   $('#graph-toggle-btn').addEventListener('click', () => toggleView('graph'));
   wireGraphView($('#graph-view'));
   document.addEventListener('keydown', onGraphNamesKey);
+  window.addEventListener('keydown', graphOnBoxKey, true);
 });

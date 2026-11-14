@@ -1599,6 +1599,8 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
 }
 .graph-canvas { position: absolute; top: 0; left: 0; width: 100%; height: 100%; cursor: grab; user-select: none; touch-action: none; }
 .graph-canvas.graph-panning { cursor: grabbing; }
+/* The box a Shift+left drag draws over the marks (graphBoxDraw): the cards inside it join the selection. */
+.graph-box { fill: var(--accent-wash); stroke: var(--accent); stroke-width: 1; stroke-dasharray: 4 3; pointer-events: none; }
 
 .graph-tint { fill: var(--mut); fill-opacity: 0.13; fill-rule: evenodd; stroke: none; pointer-events: none; }
 .graph-tint[data-type-color] { fill: currentColor; }

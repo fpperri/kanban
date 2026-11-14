@@ -559,11 +559,13 @@ function graph3dKinOf(links, id) {
 }
 
 // What a press starts once it drags: 'pan' for the left button (and the middle one), 'spin' for the
-// right one, 'look' for a Shift+right or Shift+left press and a finger; null for any other button. A press
-// that never drags is a click: a left click selects, a right one opens the card menu (a Shift+right one none).
+// right one, 'box' for a Shift+left press (a box that adds the marks inside it to the selection), 'look'
+// for a Shift+right press and a finger; null for any other button. A press that never drags is a click: a
+// left click selects (Shift adds), a right one opens the card menu (a Shift+right one none).
 function graph3dDragMode({ button, shiftKey, pointerType }) {
   if (pointerType === 'touch') return 'look';
-  if ((button === 2 || button === 0) && shiftKey) return 'look';
+  if (button === 0 && shiftKey) return 'box';
+  if (button === 2 && shiftKey) return 'look';
   if (button === 2) return 'spin';
   if (button === 0 || button === 1) return 'pan';
   return null;
@@ -846,11 +848,12 @@ const GRAPH3D_SHADOW = 0.8;
 // A right press that opened no menu (a drag, or one whose menu the browser has not asked for yet) stops
 // holding back the browser's contextmenu after this long.
 const GRAPH3D_MENU_HOLD_MS = 600;
-const GRAPH3D_HELP = 'Left drag pans, right drag spins the shape round its own axis and tilts the camera, Shift+right (or Shift+left) drag looks round from where the camera stands, '
+const GRAPH3D_HELP = 'Left drag pans, right drag spins the shape round its own axis and tilts the camera, Shift+right drag looks round from where the camera stands, '
+  + 'Shift+left drag draws a box and adds the cards inside it to the selection (Esc drops it), '
   + 'the wheel flies toward the pointer; one finger looks round and a pinch flies. G steps the shape, F frames the selection and F again frames it close, H frames everything; '
   + 'Q and E, held, spin the shape round its own axis; W and S, held, fly ahead and back along where the camera looks; A and D slide sideways.';
 const GRAPH3D_COMPASS_TIP = 'Compass: turn the view north up, seen from straight above';
-const GRAPH3D_HINT = 'Drag pans · right drag spins · Shift+right drag looks · wheel flies · double click opens · G shape · F wide/close · H home · QE spin · WS fly · AD slide';
+const GRAPH3D_HINT = 'Drag pans · right drag spins · Shift+right drag looks · Shift+drag selects · wheel flies · double click opens · G shape · F wide/close · H home · QE spin · WS fly · AD slide';
 // three.js r160, its classic build (the global THREE), vendored and served by this exact path (server.js).
 const GRAPH3D_THREE_SRC = '/vendor/three/three.min.js?v=0.160.0';
 // The words the corner's label says when three.js did not load (the engine's own message goes to the console).
