@@ -48,7 +48,8 @@ async function open({ search = '?card=2', phone = false } = {}) {
   const focused = [];
   detailBox.focus = (o) => focused.push(o);
   elements['#detail-modal .modal'] = detailBox;
-  elements['#detail-title'] = textEl();
+  elements['#detail-title-id'] = textEl();
+  elements['#detail-title-text'] = textEl();
   elements['#toast'] = textEl();
   elements['#modal-close'] = control();
   elements['#card-form'] = control();
@@ -80,7 +81,7 @@ async function open({ search = '?card=2', phone = false } = {}) {
   const s = {
     page, session, elements, board, gone, writes, hold, ask, focused,
     detail: () => page.run('currentDetailId'),
-    detailTitle: () => elements['#detail-title'].textContent,
+    detailTitle: () => `${elements['#detail-title-id'].textContent} ${elements['#detail-title-text'].textContent}`, // the H2 is the id, a space, the title (app.html)
     formUp: () => !elements['#modal'].classList.contains('hidden'),
     detailUp: () => !elements['#detail-modal'].classList.contains('hidden'),
     toast: () => elements['#toast'].textContent,

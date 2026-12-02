@@ -1,4 +1,4 @@
-How a card is drawn and what the card details show: status dot, archived ball, date stack, overdue cue, type chip, header icons, assignee color, frontmatter marks, thread and children, reading layer, last modified, and the hover and focus highlight.
+How a card is drawn and what the card details show: status dot, archived ball, date stack, overdue cue, type chip, header icons, assignee color, frontmatter marks, thread and children, reading layer, text direction, last modified, and the hover and focus highlight.
 
 **Status dot** — `statusBadge()` (status-colors.js) renders on every card rendering:
 board tiles (live AND archived), the map's No relations tiles, calendar chips, and
@@ -138,6 +138,36 @@ muted text. Prose, tables and code blocks all run the full width of the modal,
 full screen included, and a table's first column carries the heading
 ink so a reader can scan down it. A list nested under a task item (the step's proof and evidence lines) reads one step
 quieter behind a thin rail; that is structure only, and no text is recognised.
+
+**Text direction** — user text takes its direction from its own words, so a board
+written in Arabic or Hebrew reads right to left and an English board draws exactly as
+before. Each title, field value, tag and body block carries `unicode-bidi: plaintext`
+(app.css, the rule after `body`): each paragraph starts on the side its first strong
+letter reads from (Unicode bidi rules P2 and P3), aligns to that side through
+`text-align: start`, and keeps its punctuation and Latin runs in place, so
+«مرحبا بالعالم (PR #12)» shows "(PR #12)" to the left of the Arabic words. The rule
+reaches the Board and Archive tiles (title, tags, group badges, column names), the
+detail popup (heading, frontmatter values, body paragraphs, list items, headings, table
+cells, summaries), calendar chips, gantt labels and bars, the Map's tree headings and
+node titles, the Graph's captions and node names, and the notes, todos, scratchpad,
+ask and tray text. On an inline element (a chip title beside its id) the same value
+isolates the text, so the row keeps its order. An id never decides the direction: the
+detail heading holds it in its own `dir="ltr"` span (`#detail-title-id`, then
+`#detail-title-text`), and the gantt bar's id is an isolate. A list, a quote and a
+table wrapper get `dir="auto"` from `markdownInto` (markdown-ui.js), so an Arabic list
+draws its markers on the right, a quote its rail and a table its first column; their
+margins, padding and rail are logical (`margin-inline-start`, `border-inline-start`),
+which is the same as before for a left-to-right block. Code blocks stay left to right
+(`direction: ltr` on `.detail-body pre` and `.md-code`). The page chrome and fixed
+labels stay left to right. **Joined scripts in mono:** a monospace face draws Arabic one
+letter per fixed cell, so the letters stand apart. The MONO stack is led by
+`"Kanban Joining"`, an `@font-face` whose `unicode-range` covers only the joined scripts
+(Arabic and its supplements, Syriac, N'Ko) and whose `src` is a list of `local()` faces
+that join them (Segoe UI, Geeza Pro, Noto Sans Arabic, Arial, DejaVu Sans): nothing is
+fetched, and Latin, digits and punctuation never match the range, so they keep the mono
+face. Browsers already skip `letter-spacing` for these scripts, so the tracked labels
+keep their spacing. The `text-direction` browser scenario checks all of this on the
+`rtl` board.
 
 **Last modified** — the detail popup shows a "Last modified" line: the card's
 `updated` frontmatter timestamp when present, else the file's on-disk mtime labeled
