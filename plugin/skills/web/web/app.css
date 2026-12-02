@@ -244,6 +244,30 @@
    phase 3, style alignment): system stacks only, no webfont link ever — same
    deliberate reasoning as render.py, a webfont link is a call home on every view. */
 body { font: 400 15px/1.5 ui-sans-serif,-apple-system,"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif; background: var(--paper); color: var(--ink); padding: 16px; }
+/* Joined scripts in the mono stack: a monospace face draws Arabic (and the
+   other joined scripts below) one letter per fixed cell, so the letters stand
+   apart and «مرحبا» reads as "م ر ح ب ا". "Kanban Joining" leads the MONO stack
+   and covers only those code points (unicode-range), with an installed
+   proportional face that joins them: local() names a font already on the
+   machine, so nothing is fetched. Latin, digits and punctuation never match
+   the range, so they keep the mono face exactly as before. */
+@font-face { font-family: "Kanban Joining"; src: local("Segoe UI"), local("SegoeUI"), local("Geeza Pro Regular"), local("GeezaPro"), local("Noto Sans Arabic Regular"), local("NotoSansArabic-Regular"), local("Arial"), local("ArialMT"), local("DejaVu Sans"), local("DejaVuSans"); unicode-range: U+0600-06FF, U+0700-074F, U+0750-077F, U+07C0-07FF, U+0860-08FF, U+FB50-FDFF, U+FE70-FEFF; }
+/* User text takes its direction from its own words: each paragraph of a
+   title, a field value or a body block starts on the side its first strong
+   letter reads from (Unicode bidi rules P2/P3), so an Arabic or Hebrew
+   paragraph runs right to left, aligns right and keeps its punctuation and
+   Latin runs ("PR #12", «…») in place, while a Latin one is laid out exactly
+   as before. On an inline element (a chip title beside an id) the same value
+   isolates the text, so the row keeps its order. The page chrome and fixed
+   labels stay left to right. Code blocks are left out: code reads left to
+   right. */
+.card-title, .tag, .group-badge, .column-name,
+.detail-header h2, .detail-frontmatter td.fm-value,
+.detail-body :is(p, li, h1, h2, h3, h4, h5, h6, th, td, summary),
+.cal-chip-title, .cal-note-block-words, .gantt-label-title, .gantt-bar-text,
+.map-graph-heading strong, .map-node-title, .graph-node-name, .graph-caption, .graph-block-caption, .graph-block-title,
+.notif-text, .np-note-text, .np-prev-text, .td-title, .td-text, .sp-title, .sp-text,
+.ask-text, .tray-reason { unicode-bidi: plaintext; }
 /* The page ring: every control Tab reaches shows 2px of accent, clear of its edge. It is declared at the lowest
    specificity, so a control's own ring (or its own cue, where an outline would hide it) wins; a container the page
    focuses by script (tabindex -1) shows none. */
@@ -320,7 +344,7 @@ button:hover { background: var(--btn-hover); }
 .actions > button:has(.btn-icon) { display: inline-flex; align-items: center; gap: 6px; }
 .btn-icon { display: inline-flex; flex: none; }
 .btn-icon svg { width: 15px; height: 15px; }
-.build-stamp { font-variant-numeric: tabular-nums; font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; }
+.build-stamp { font-variant-numeric: tabular-nums; font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; }
 .snapshot-query { align-self: center; font-size: 0.78em; color: var(--mut); max-width: 16em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .queued-pill { align-self: center; font-size: 0.78em; font-weight: 600; color: var(--warn); border: 1px solid currentColor; border-radius: .15rem; padding: 0.1em 0.6em; font-variant-numeric: tabular-nums; white-space: nowrap; }
 button.queued-pill { background: none; cursor: pointer; }
@@ -506,7 +530,7 @@ main#board { display: flex; gap: 12px; align-items: stretch; overflow-x: auto; h
    inherit into the sort <select>'s option text and the +/chevron glyphs.
    .column-header keeps its own font-weight and per-status colour untouched. */
 .column-name { flex: 1; text-transform: uppercase; letter-spacing: 0.09em; }
-.column-count { font-weight: 400; font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; }
+.column-count { font-weight: 400; font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; }
 /* .map-section-toggle (the map's graphs, No relations and Options fold
    chevrons) shares this exact look — one rule, not a per-view duplicate. */
 .column-toggle, .map-section-toggle { background: transparent; border: none; color: inherit; padding: 2px; display: flex; align-items: center; justify-content: center; cursor: pointer; flex-shrink: 0; }
@@ -553,7 +577,7 @@ main#board { display: flex; gap: 12px; align-items: stretch; overflow-x: auto; h
 @media (max-width: 759.98px) {
   .board-tabs { display: flex; gap: 4px; height: 40px; margin-bottom: 8px; overflow-x: auto; flex-wrap: nowrap; }
   .board-tab { flex: 1 0 auto; display: inline-flex; align-items: center; justify-content: center; gap: 6px; padding: 0 12px; background: var(--surface); border: 1px solid var(--line); border-bottom-width: 3px; border-radius: .2rem; color: var(--mut); font-weight: 600; font-size: 0.85em; cursor: pointer; }
-  .board-tab-count { font-weight: 400; font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; }
+  .board-tab-count { font-weight: 400; font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; }
   .board-tab[aria-selected="true"] { background: var(--paper); border-bottom-color: currentColor; }
   main#board { overflow-x: hidden; height: calc(100dvh - var(--board-header-h, 64px) - 48px - 48px - var(--view-bar-h) - var(--selection-bar-h)); }
   .calendar-view, .gantt-view { height: calc(100dvh - var(--board-header-h, 64px) - 48px - var(--view-bar-h) - var(--selection-bar-h)); overflow: auto; }
@@ -647,7 +671,7 @@ main#board { display: flex; gap: 12px; align-items: stretch; overflow-x: auto; h
    label wraps a checkbox + the tag's own real name + a count, not a field
    caption, so the name must keep its own case rather than get shouted in caps. */
 .modal label.bulk-tag-row { flex-direction: row; align-items: center; gap: 6px; padding: 3px 2px; cursor: pointer; font-size: 0.9em; text-transform: none; letter-spacing: normal; color: var(--ink); }
-.bulk-tag-count { color: var(--mut); font-size: 12px; font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; }
+.bulk-tag-count { color: var(--mut); font-size: 12px; font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; }
 /* Schedule… popup — the date field takes the row, the clear
    checkbox hangs off its end, baseline-aligned with the input */
 .bulk-schedule-row { align-items: flex-end; }
@@ -677,7 +701,7 @@ main#board { display: flex; gap: 12px; align-items: stretch; overflow-x: auto; h
    moves the overflow to a second line instead of running under the date stack
    beside it. The id keeps its priority label on the same line. */
 .card-head { display: flex; align-items: center; flex-wrap: wrap; gap: 4px; }
-.card-id { white-space: nowrap; color: var(--mut); font-size: 0.8em; font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; }
+.card-id { white-space: nowrap; color: var(--mut); font-size: 0.8em; font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; }
 /* Raw-status chip on a tile whose on-disk status isn't in the
    board's statuses list — parked in the first column until promoted.
    Uppercase + tracked, near-square radius — the shop status page's .chip
@@ -698,7 +722,7 @@ main#board { display: flex; gap: 12px; align-items: stretch; overflow-x: auto; h
    its last line. Segment weights arrive through the CSSOM (paintRollupBars sets
    flex-grow from data-n) because a style attribute is blocked by the CSP; colours
    are classes, one per statusColorClass() outcome, like .status-dot--*. */
-.alt-badge { font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-size: 0.65em; font-weight: 600; color: var(--mut); border: 1px solid var(--line-strong); border-radius: .15rem; padding: 0 5px; white-space: nowrap; }
+.alt-badge { font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-size: 0.65em; font-weight: 600; color: var(--mut); border: 1px solid var(--line-strong); border-radius: .15rem; padding: 0 5px; white-space: nowrap; }
 .rollup { margin-top: 3px; padding: 3px 0; cursor: pointer; }
 .rollup-bar { display: flex; height: 8px; border-radius: .15rem; overflow: hidden; background: var(--raised); }
 .rollup-bar.thin { height: 4px; }
@@ -716,7 +740,7 @@ main#board { display: flex; gap: 12px; align-items: stretch; overflow-x: auto; h
 .rollup-seg--palette-5 { background: var(--hash-f); }
 .rollup-seg--palette-6 { background: var(--hash-g); }
 .rollup-seg--palette-7 { background: var(--hash-h); }
-.rollup-counts { display: flex; flex-wrap: wrap; gap: 2px 8px; margin-top: 3px; font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-size: 0.72em; color: var(--mut); }
+.rollup-counts { display: flex; flex-wrap: wrap; gap: 2px 8px; margin-top: 3px; font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-size: 0.72em; color: var(--mut); }
 .rollup-total { color: var(--ink); font-weight: 600; }
 .rollup-count { white-space: nowrap; }
 .rollup-count--backlog { color: var(--st-backlog); }
@@ -744,7 +768,7 @@ main#board { display: flex; gap: 12px; align-items: stretch; overflow-x: auto; h
    different fallback faces, and their natural line boxes differ by a pixel —
    enough to make a three-row stack sit unevenly. The glyph's own fixed-width
    box is what keeps the three dates left-aligned with each other. */
-.card-schedule-row { white-space: nowrap; line-height: 1.35; font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; }
+.card-schedule-row { white-space: nowrap; line-height: 1.35; font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; }
 .card-schedule-glyph { display: inline-block; width: 1em; margin-right: 4px; text-align: center; }
 /* Overdue (kanban.proj#258, moved to the due row alone by #260): due_date's
    day is strictly before today and the card is neither done nor archived —
@@ -792,7 +816,7 @@ main#board { display: flex; gap: 12px; align-items: stretch; overflow-x: auto; h
    it and on its own alpha, and in light mode the old red-on-red-tint pair
    could not be made readable. Both values are opaque per theme, so the pair
    is checked directly (theme-contrast.test.js). padding 2px 8px. */
-.blocked-pill { background: var(--blocked-bg); border-radius: .15rem; padding: 2px 8px; font-size: 0.7em; font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; color: var(--blocked-ink); margin-left: 4px; flex-shrink: 0; }
+.blocked-pill { background: var(--blocked-bg); border-radius: .15rem; padding: 2px 8px; font-size: 0.7em; font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; color: var(--blocked-ink); margin-left: 4px; flex-shrink: 0; }
 /* The edit form's blocked input goes red exactly while its value
    passes the predicate — colorless otherwise. */
 #f-blocked.blocked-active { border-color: var(--id-high); }
@@ -801,7 +825,7 @@ main#board { display: flex; gap: 12px; align-items: stretch; overflow-x: auto; h
    from the waiting amber accent (#d29922) and the blocked red (#f85149). Same .state treatment as .blocked-pill
    above — its own ground token, no border — moving together since ADR 0009
    makes them siblings. */
-.review-pill { background: var(--review-bg); border-radius: .15rem; padding: 2px 8px; font-size: 0.7em; font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; color: var(--review-ink); margin-left: 4px; flex-shrink: 0; }
+.review-pill { background: var(--review-bg); border-radius: .15rem; padding: 2px 8px; font-size: 0.7em; font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; color: var(--review-ink); margin-left: 4px; flex-shrink: 0; }
 #f-review.review-active { border-color: var(--id-review); }
 .card-menu { display: flex; gap: 8px; margin-top: 8px; }
 .card-menu button { padding: 2px 8px; font-size: 0.72em; }
@@ -957,7 +981,7 @@ main#board { display: flex; gap: 12px; align-items: stretch; overflow-x: auto; h
 /* same italic/muted read as .card-title--prompt-fallback (board tile) */
 .detail-title--prompt-fallback { font-style: italic; opacity: 0.85; }
 .detail-path-row { display: flex; align-items: center; gap: 8px; margin-top: 4px; }
-.detail-path { color: var(--mut); font-size: 0.78em; word-break: break-all; font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; }
+.detail-path { color: var(--mut); font-size: 0.78em; word-break: break-all; font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; }
 #detail-copy-btn { flex-shrink: 0; }
 #detail-copy-btn.copy-success { border-color: var(--ok); }
 #detail-copy-btn.copy-failed { border-color: var(--crit); }
@@ -1015,7 +1039,7 @@ main#board { display: flex; gap: 12px; align-items: stretch; overflow-x: auto; h
 .detail-frontmatter tr:last-child { border-bottom: none; }
 .detail-frontmatter td { padding: 4px 8px; vertical-align: top; }
 .detail-frontmatter td.fm-key { color: var(--mut); white-space: nowrap; width: 1%; padding-left: 0; font-weight: 600; text-transform: uppercase; letter-spacing: 0.09em; }
-.detail-frontmatter td.fm-value { color: var(--ink); word-break: break-word; font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; }
+.detail-frontmatter td.fm-value { color: var(--ink); word-break: break-word; font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; }
 .detail-rollup { margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: .2rem; background: var(--raised); }
 .detail-rollup .rollup { margin-top: 1px; }
 .detail-rollup--collapsed { margin: 0 0 8px; padding: 0; border: 0; background: none; }
@@ -1037,25 +1061,25 @@ main#board { display: flex; gap: 12px; align-items: stretch; overflow-x: auto; h
 .detail-body > :first-child { margin-top: 0; }
 .detail-body > h2:first-child { padding-top: 0; border-top: 0; }
 .detail-body p { margin: 0.65em 0; }
-.detail-body ul, .detail-body ol { margin: 0.6em 0 0.6em 1.35em; }
+.detail-body ul, .detail-body ol { margin: 0.6em 0; margin-inline-start: 1.35em; } /* start side: a list's dir follows its words (markdown-ui.js) */
 .detail-body li { margin: 0.32em 0; }
 .detail-body li::marker { color: var(--mut); }
-.detail-body li > ul, .detail-body li > ol { margin: 0.3em 0 0.3em 1.1em; }
-.detail-body li.task { list-style: none; margin-left: -1.35em; }
+.detail-body li > ul, .detail-body li > ol { margin: 0.3em 0; margin-inline-start: 1.1em; }
+.detail-body li.task { list-style: none; margin-inline-start: -1.35em; }
 /* A list nested under a task item is that step's detail (proof, expect,
    evidence) and reads one step quieter behind a rail. Structure only: the
    renderer recognises no new text. */
-.detail-body li.task > ul { list-style: none; margin: 0.3em 0 0.7em 0.3em; padding-left: 0.95em; border-left: 1px solid var(--line-strong); color: var(--mut); font-size: 0.93em; }
+.detail-body li.task > ul { list-style: none; margin: 0.3em 0 0.7em; margin-inline-start: 0.3em; padding-inline-start: 0.95em; border-inline-start: 1px solid var(--line-strong); color: var(--mut); font-size: 0.93em; }
 .detail-body li.task > ul > li { margin: 0.22em 0; }
-.detail-body code { background: var(--raised); color: var(--code-ink); border-radius: .15rem; padding: 0.1em 0.35em; font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-size: 0.86em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
-.detail-body pre { background: var(--raised); border: 1px solid var(--line); border-radius: .2rem; padding: 10px 12px; overflow-x: auto; margin: 0.8em 0; }
+.detail-body code { background: var(--raised); color: var(--code-ink); border-radius: .15rem; padding: 0.1em 0.35em; font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-size: 0.86em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.detail-body pre { direction: ltr; background: var(--raised); border: 1px solid var(--line); border-radius: .2rem; padding: 10px 12px; overflow-x: auto; margin: 0.8em 0; }
 .detail-body pre code { background: none; padding: 0; color: var(--code-ink); }
 /* A typed code block (markdown.js): the language as a small label over the code, and a Copy
    button. The frame is the wrapper's, so the pre inside goes borderless. */
-.detail-body .md-code { background: var(--raised); border: 1px solid var(--line); border-radius: .2rem; margin: 0.8em 0; overflow: hidden; }
+.detail-body .md-code { direction: ltr; background: var(--raised); border: 1px solid var(--line); border-radius: .2rem; margin: 0.8em 0; overflow: hidden; }
 .detail-body .md-code pre { border: 0; border-radius: 0; margin: 0; }
 .md-code-bar { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 3px 6px 3px 12px; border-bottom: 1px solid var(--line); font-size: 0.8em; color: var(--mut); }
-.md-code-lang { font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; letter-spacing: 0.02em; }
+.md-code-lang { font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; letter-spacing: 0.02em; }
 .md-code-copy { background: none; border: 1px solid var(--line); border-radius: .15rem; color: var(--mut); cursor: pointer; font: inherit; padding: 0 8px; }
 .md-code-copy:hover { color: var(--ink-strong); border-color: var(--line-strong); }
 .md-code-copy:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
@@ -1069,7 +1093,7 @@ main#board { display: flex; gap: 12px; align-items: stretch; overflow-x: auto; h
 .md-diagram { display: block; width: 100%; height: 0; border: 0; margin: 0.8em 0; background: transparent; }
 .md-diagram-pending { visibility: hidden; }
 .md-diagram-error { margin: -0.4em 0 0.8em; color: var(--blocked-ink); font-size: 0.85em; }
-.detail-body blockquote { margin: 0.7em 0; padding: 0.05em 0 0.05em 0.95em; border-left: 3px solid var(--line-strong); color: var(--mut); }
+.detail-body blockquote { margin: 0.7em 0; padding: 0.05em 0; padding-inline-start: 0.95em; border-inline-start: 3px solid var(--line-strong); color: var(--mut); }
 .detail-body blockquote > :first-child { margin-top: 0; }
 .detail-body blockquote > :last-child { margin-bottom: 0; }
 .detail-body h4, .detail-body h5, .detail-body h6 { color: var(--md-preview-heading); font-weight: 650; line-height: 1.3; margin: 1.1em 0 0.35em; font-size: 1em; }
@@ -1094,7 +1118,7 @@ main#board { display: flex; gap: 12px; align-items: stretch; overflow-x: auto; h
 .md-img-pic { display: block; max-width: 100%; height: auto; border-radius: 4px; border: 1px solid var(--line); }
 .md-img-alt { color: var(--mut); font-style: italic; }
 .detail-body .md-table table { border-collapse: collapse; font-size: 0.9em; line-height: 1.5; }
-.detail-body .md-table th, .detail-body .md-table td { border-bottom: 1px solid var(--line); padding: 8px 12px; text-align: left; vertical-align: top; }
+.detail-body .md-table th, .detail-body .md-table td { border-bottom: 1px solid var(--line); padding: 8px 12px; text-align: start; vertical-align: top; }
 /* Quiet + tracked like the shop status page's th, but NOT uppercase — unlike
    .fm-key/.column-name (category words this app itself chose), this header
    is author-typed markdown that may carry a case-bearing token (myFunc(),
@@ -1113,7 +1137,7 @@ main#board { display: flex; gap: 12px; align-items: stretch; overflow-x: auto; h
    numeric column — same reading as the status page's td.n (right-align +
    mono + tabular as one unit). Appended after text-align, never prepended:
    md-tables.test.js pins that declaration first in this block. */
-.detail-body .md-table .ta-right { text-align: right; font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; }
+.detail-body .md-table .ta-right { text-align: right; font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; }
 /* Dotted-underline link, going solid on hover/focus — the shop status page's
    own link vocabulary (a.q/a.lk in render.py), never text-decoration. */
 .detail-body a { color: var(--accent); text-decoration: none; border-bottom: 1px dotted var(--accent); padding-bottom: 1px; }
@@ -1204,7 +1228,7 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
    the back-edge amber all keeping their own treatments). */
 .map-node rect { fill: var(--paper); stroke: var(--line); stroke-width: 2px; cursor: pointer; }
 .map-node text { fill: var(--ink); font-family: inherit; }
-.map-node-id { font-size: 10px; fill: var(--mut); font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; }
+.map-node-id { font-size: 10px; fill: var(--mut); font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; }
 .map-node-title { font-size: 11.5px; }
 /* Same italic/muted read as .card-title--prompt-fallback
    (board tile, card-title.js) — SVG text has no font-style shorthand tricks
@@ -1362,11 +1386,11 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
 .cal-day.in-iteration { background: var(--iter-wash); }
 .cal-day.today { border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent) inset; }
 .cal-day.drag-over { border-color: var(--accent); background: var(--accent-soft); }
-.cal-day-num { color: var(--ink); font-size: 0.72em; text-align: right; font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; }
+.cal-day-num { color: var(--ink); font-size: 0.72em; text-align: right; font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; }
 .cal-day.outside .cal-day-num { color: var(--mut); }
 .cal-day.today .cal-day-num { color: var(--accent); font-weight: 700; }
 .cal-chip { background: var(--surface); border: 1px solid var(--line); border-left: 3px solid var(--line); border-radius: .15rem; padding: 2px 6px; font-size: 0.72em; color: var(--ink); cursor: grab; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.cal-chip-id { color: var(--mut); font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; }
+.cal-chip-id { color: var(--mut); font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; }
 /* same italic/muted read as .card-title--prompt-fallback (board tile) */
 .cal-chip-title--prompt-fallback { font-style: italic; opacity: 0.75; }
 .cal-chip.high { border-left-color: var(--id-high); }
@@ -1401,7 +1425,7 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
    cursor as .gantt-bar.archived. draggable is already false on the element
    (calendarChipEl), so this is discoverability, not a functional guard. */
 .cal-chip.archived { cursor: not-allowed; }
-.cal-more { color: var(--mut); font-size: 0.7em; padding: 1px 6px; cursor: help; font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; }
+.cal-more { color: var(--mut); font-size: 0.7em; padding: 1px 6px; cursor: help; font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; }
 
 /* --- Calendar sub-views: Month | Week | 3 days | Day -------------
    The switcher sits at the right end of .cal-controls; the sub-month layout
@@ -1446,7 +1470,7 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
 .cal-tg-scroll { max-height: 65vh; overflow-y: auto; }
 .cal-tg-body { display: grid; grid-template-columns: 52px repeat(var(--cal-day-cols), 1fr); }
 .cal-tg-gutter { position: relative; }
-.cal-tg-hour { position: absolute; right: 6px; transform: translateY(-50%); color: var(--mut); font-size: 0.65em; font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; }
+.cal-tg-hour { position: absolute; right: 6px; transform: translateY(-50%); color: var(--mut); font-size: 0.65em; font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; }
 .cal-tg-gutter .cal-tg-hour:first-child { transform: none; } /* 00:00 sits below the band edge, not clipped on it */
 .cal-tg-col { position: relative; border-left: 1px solid var(--line-soft);
   background: repeating-linear-gradient(to bottom, transparent 0 39px, var(--line-soft) 39px 40px); } /* 40px = HSCALE_HOUR_PX */
@@ -1524,7 +1548,7 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
 .cal-note-chip.dragging, .cal-note-block.dragging { opacity: 0.85; z-index: 5; box-shadow: 0 0 0 1px var(--accent); cursor: grabbing; }
 .cal-note-chip { background: var(--surface); border: 1px solid var(--line); border-radius: .15rem; color: var(--ink); box-shadow: var(--shadow); }
 .cal-note-chip:hover, .cal-note-chip:focus-visible { background: var(--hover-wash); border-color: var(--line-strong); }
-.cal-note-id { margin-right: 3px; color: var(--mut); font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; }
+.cal-note-id { margin-right: 3px; color: var(--mut); font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; }
 .cal-note-chip svg, .cal-note-block svg { width: 11px; height: 11px; margin-right: 3px; vertical-align: -1px; color: var(--mut); }
 /* A note with a time and a duration is a block from its start to its end (app.js sets its top and height, never under
    a chip's 18px), its words wrapping down it as far as it reaches. Blocks, chips and bubbles that overlap share the
@@ -1536,7 +1560,7 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
 .cal-note-block .cal-note-id { margin-right: 0; } /* a space follows it in a block, where the line may break */
 .cal-note-bubble { padding: 0 5px; border: 1px solid var(--accent); border-radius: .15rem; background: var(--accent-soft); color: var(--accent); }
 .cal-note-bubble:hover, .cal-note-bubble:focus-visible { background: var(--accent); color: var(--on-fill); }
-.cal-note-count { font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-weight: 700; }
+.cal-note-count { font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-weight: 700; }
 .cal-note-ids { margin-left: 6px; color: var(--ink); font-weight: 400; }
 .cal-note-bubble:hover .cal-note-ids, .cal-note-bubble:focus-visible .cal-note-ids { color: var(--on-fill); }
 .cal-note-untimed { display: block; width: calc(100% - 6px); margin: 1px 3px; z-index: 1; border: 1px dashed var(--line-strong); border-radius: .15rem; background: var(--surface); color: var(--mut); }
@@ -1618,7 +1642,7 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
 .graph-tip[hidden] { display: none; }
 .graph-tip-line { margin: 0; }
 .graph-tip-line:first-child { font-weight: 600; }
-.graph-tip-term { margin: 3px 0 0; color: var(--mut); font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; }
+.graph-tip-term { margin: 3px 0 0; color: var(--mut); font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; }
 
 .graph-link { fill: none; stroke-width: 1.4px; }
 .graph-link-parent { stroke: var(--mut); opacity: 0.4; }
@@ -1794,7 +1818,7 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
 .gantt-scroll { flex: 1; overflow-x: auto; min-width: 0; }
 .gantt-timeline { position: relative; }
 .gantt-axis { position: relative; height: 22px; }
-.gantt-week-mark { position: absolute; top: 3px; color: var(--mut); font-size: 0.68em; white-space: nowrap; padding-left: 3px; font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; }
+.gantt-week-mark { position: absolute; top: 3px; color: var(--mut); font-size: 0.68em; white-space: nowrap; padding-left: 3px; font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; }
 .gantt-week-line { position: absolute; top: 22px; bottom: 0; width: 0; border-left: 1px solid var(--line-soft); }
 .gantt-day-line { border-left-style: dashed; }
 .gantt-today-line { position: absolute; top: 22px; bottom: 0; width: 0; border-left: 2px solid var(--accent); z-index: 1; }
@@ -1806,7 +1830,7 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
 .gantt-group-row.status-done { color: var(--st-done); }
 .gantt-group-row.status-unknown { color: var(--st-archive); }
 .gantt-label { font-size: 0.78em; color: var(--ink); line-height: 26px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; /* labels are click targets */ }
-.gantt-label-id { color: var(--mut); font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; }
+.gantt-label-id { color: var(--mut); font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; }
 /* Same italic/muted read as .card-title--prompt-fallback
    (board tile, card-title.js) for the two gantt surfaces. */
 .gantt-label-title--prompt-fallback, .gantt-bar-text--prompt-fallback { font-style: italic; opacity: 0.75; }
@@ -1821,7 +1845,9 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
 .gantt-bar-row { position: relative; z-index: 2; }
 .gantt-bar { position: absolute; top: 3px; height: 20px; display: flex; align-items: stretch; background: var(--paper); border: 1px solid var(--line); border-left-width: 3px; border-radius: .15rem; font-size: 0.7em; color: var(--ink); cursor: grab; user-select: none; touch-action: none; overflow: hidden; }
 .gantt-bar-text { flex: 1; min-width: 0; align-self: center; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; padding: 0 2px; pointer-events: none; }
-.gantt-bar-id { color: var(--mut); font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; }
+/* The id is an isolate of its own inside the bar text, so a prefixed id (G3) never decides the
+   text's direction. The detail title's id does the same with dir="ltr". */
+.gantt-bar-id { color: var(--mut); font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; unicode-bidi: isolate; }
 .gantt-handle { flex: 0 0 7px; cursor: ew-resize; }
 .gantt-bar:hover .gantt-handle { background: var(--handle-wash); }
 /* status palette — the same built-in hexes as the column headers and the
@@ -1887,7 +1913,7 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
 .dp-nav { padding: 2px 7px; font-size: 0.8em; }
 .date-picker-grid { display: grid; grid-template-columns: repeat(7, 28px); gap: 2px; }
 .dp-dow { text-align: center; color: var(--mut); font-size: 0.68em; font-weight: 600; padding: 2px 0; text-transform: uppercase; letter-spacing: 0.09em; }
-.dp-day { width: 28px; height: 28px; padding: 0; display: flex; align-items: center; justify-content: center; background: var(--paper); border: 1px solid var(--line-soft); border-radius: .15rem; font-size: 0.75em; color: var(--ink); cursor: pointer; font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; }
+.dp-day { width: 28px; height: 28px; padding: 0; display: flex; align-items: center; justify-content: center; background: var(--paper); border: 1px solid var(--line-soft); border-radius: .15rem; font-size: 0.75em; color: var(--ink); cursor: pointer; font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; }
 .dp-day:hover { background: var(--accent-wash); }
 .dp-day.outside { color: var(--mut); }
 .dp-day.outside:hover { color: var(--ink); }
@@ -1906,12 +1932,12 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
 /* .date-picker-pop lives outside .modal (body-mounted, escaping the modal's
    overflow), so it doesn't inherit the `.modal input` base styling — restated
    here rather than widening that selector for one field outside the form. */
-.dp-time-input { width: 72px; padding: 3px 6px; font-size: 0.8em; background: var(--paper); border: 1px solid var(--line); color: var(--ink); border-radius: .15rem; font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; }
+.dp-time-input { width: 72px; padding: 3px 6px; font-size: 0.8em; background: var(--paper); border: 1px solid var(--line); color: var(--ink); border-radius: .15rem; font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; }
 
 /* Notifications */
 .notif-btn { position: relative; display: inline-flex; align-items: center; padding: 6px 8px; }
 .notif-btn svg { width: 15px; height: 15px; }
-.notif-badge { position: absolute; top: -6px; right: -6px; background: var(--crit); color: var(--on-fill); border-radius: .15rem; padding: 0 5px; font-size: 0.68em; font-weight: 700; line-height: 1.5; font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; }
+.notif-badge { position: absolute; top: -6px; right: -6px; background: var(--crit); color: var(--on-fill); border-radius: .15rem; padding: 0 5px; font-size: 0.68em; font-weight: 700; line-height: 1.5; font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; }
 .notif-modal { width: min(560px, 92vw); }
 .notif-list { display: flex; flex-direction: column; gap: 8px; overflow-y: auto; }
 .notif-row { display: flex; align-items: flex-start; gap: 10px; background: var(--paper); border: 1px solid var(--line); border-radius: .2rem; padding: 10px 12px; }
@@ -1923,7 +1949,7 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
 .notif-row.level-error { background: var(--crit-soft); border-color: var(--crit); }
 .notif-row.unread { border-left: 3px solid var(--accent); }
 .notif-text { flex: 1; min-width: 0; }
-.notif-meta { color: var(--mut); font-size: 0.75em; margin-bottom: 2px; font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; }
+.notif-meta { color: var(--mut); font-size: 0.75em; margin-bottom: 2px; font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; }
 .notif-message { font-size: 0.9em; line-height: 1.55; color: var(--prose); word-break: break-word; }
 .notif-message strong { color: var(--ink-strong); font-weight: 600; }
 .notif-empty { color: var(--mut); font-size: 0.85em; padding: 8px 2px; }
@@ -1935,7 +1961,7 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
 .notif-more ul { margin: 0 0 0 1.15em; }
 .notif-more li { margin: 0.28em 0; }
 .notif-more li::marker { color: var(--mut); }
-.notif-message code { background: var(--raised); color: var(--code-ink); border-radius: .15rem; padding: 0.08em 0.32em; font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-size: 0.86em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+.notif-message code { background: var(--raised); color: var(--code-ink); border-radius: .15rem; padding: 0.08em 0.32em; font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-size: 0.86em; -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 .notif-level { margin-left: 8px; text-transform: uppercase; letter-spacing: 0.08em; font-weight: 600; }
 .notif-level--warning { color: var(--warn); }
 .notif-level--error { color: var(--crit); }
@@ -1995,7 +2021,7 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
 .prefs-item { display: flex; flex-direction: column; gap: 6px; padding-top: 14px; border-top: 1px solid var(--line-soft); }
 .prefs-seg .prefs-opt:disabled { opacity: .55; }
 .prefs-path { display: flex; gap: 6px; min-width: 0; margin: 0; }
-.prefs-path input { flex: 1 1 auto; min-width: 0; padding: 6px 8px; background: var(--paper); border: 1px solid var(--line); border-radius: .15rem; color: var(--ink); font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-size: 0.85em; }
+.prefs-path input { flex: 1 1 auto; min-width: 0; padding: 6px 8px; background: var(--paper); border: 1px solid var(--line); border-radius: .15rem; color: var(--ink); font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-size: 0.85em; }
 .prefs-path input:focus { outline: none; border-color: var(--accent); }
 .prefs-path input:disabled { opacity: .6; }
 .prefs-error { padding: 6px 9px; border: 1px solid var(--crit); background: var(--crit-soft); color: var(--ink); border-radius: .15rem; font-size: 0.8em; overflow-wrap: anywhere; }
@@ -2004,18 +2030,18 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
 .prefs-table { width: 100%; border-collapse: collapse; font-size: 0.85em; }
 .prefs-table th { text-align: left; color: var(--mut); font-size: 0.82em; font-weight: 600; text-transform: uppercase; letter-spacing: 0.06em; padding: 4px 8px 4px 0; border-bottom: 1px solid var(--line); }
 .prefs-table td { padding: 5px 8px 5px 0; border-bottom: 1px solid var(--line-soft); vertical-align: top; overflow-wrap: anywhere; }
-.prefs-table td.mono { color: var(--code-ink); font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; }
+.prefs-table td.mono { color: var(--code-ink); font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; }
 .prefs-found { display: flex; flex-direction: column; gap: 10px; }
-.prefs-found h4 { color: var(--mut); font-size: 0.75em; font-weight: 600; font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; }
+.prefs-found h4 { color: var(--mut); font-size: 0.75em; font-weight: 600; font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; }
 .prefs-found .pick-list { margin-top: 4px; }
 /* The path a page reads, and the one-bullet warnings (what, then why) of the Types and Prefixes pages. */
 .prefs-pathbar { display: flex; align-items: center; gap: 8px; min-width: 0; }
-.prefs-pathtext { flex: 1 1 auto; min-width: 0; color: var(--code-ink); font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-size: 0.8em; overflow-wrap: anywhere; user-select: all; }
+.prefs-pathtext { flex: 1 1 auto; min-width: 0; color: var(--code-ink); font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-size: 0.8em; overflow-wrap: anywhere; user-select: all; }
 .prefs-copy { flex: 0 0 auto; font-size: 0.8em; padding: 3px 9px; }
 .prefs-bullets { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .prefs-bullet { padding: 6px 9px; border: 1px solid var(--line); border-left: 3px solid var(--warn); background: var(--warn-soft); border-radius: .15rem; color: var(--ink); font-size: 0.8em; line-height: 1.45; overflow-wrap: anywhere; }
 .prefs-bullet.is-error { border-left-color: var(--crit); background: var(--crit-soft); }
-.prefs-cell { width: 100%; min-width: 0; padding: 4px 6px; background: var(--paper); border: 1px solid var(--line); border-radius: .15rem; color: var(--ink); font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-size: 0.95em; }
+.prefs-cell { width: 100%; min-width: 0; padding: 4px 6px; background: var(--paper); border: 1px solid var(--line); border-radius: .15rem; color: var(--ink); font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-size: 0.95em; }
 .prefs-cell:focus { outline: none; border-color: var(--accent); }
 /* The Types page: two lists of rows, a drop target each. */
 .types-area { display: flex; flex-direction: column; gap: 6px; padding-top: 14px; border-top: 1px solid var(--line-soft); }
@@ -2025,7 +2051,7 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
 .types-row.is-dragging { border-style: dashed; border-color: var(--accent); }
 .types-handle { color: var(--mut); cursor: grab; user-select: none; letter-spacing: -2px; }
 .types-name { flex: 1 1 8em; min-width: 6em; padding: 4px 6px; background: var(--paper); border: 1px solid var(--line); border-radius: .15rem; color: var(--ink); font-size: 0.9em; }
-.types-hex { width: 6.5em; padding: 4px 6px; background: var(--paper); border: 1px solid var(--line); border-radius: .15rem; color: var(--ink); font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-size: 0.85em; }
+.types-hex { width: 6.5em; padding: 4px 6px; background: var(--paper); border: 1px solid var(--line); border-radius: .15rem; color: var(--ink); font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-size: 0.85em; }
 .types-name:focus, .types-hex:focus { outline: none; border-color: var(--accent); }
 .types-swatches { display: inline-flex; flex-wrap: wrap; gap: 3px; }
 .types-swatch { box-sizing: border-box; min-width: 1.4em; height: 1.4em; padding: 0; border: 1px solid var(--line-strong); border-radius: .15rem; background: currentColor; cursor: pointer; }
@@ -2044,13 +2070,13 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
 .types-act:disabled { opacity: .45; cursor: default; }
 .types-chip-warn { flex: 1 1 auto; padding: 2px 8px; border: 1px solid var(--warn); background: var(--warn-soft); border-radius: .15rem; color: var(--ink); font-size: 0.85em; }
 .types-found { display: flex; align-items: center; gap: 10px; padding: 4px 0; border-bottom: 1px solid var(--line-soft); }
-.types-found .mono { flex: 1 1 auto; color: var(--code-ink); font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; }
+.types-found .mono { flex: 1 1 auto; color: var(--code-ink); font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; }
 .types-row .prefs-error { flex: 1 1 100%; }
 .hotkeys-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
 .hotkey-row { display: grid; grid-template-columns: minmax(84px, 34%) 1fr; gap: 2px 12px; padding: 8px 0; border-top: 1px solid var(--line-soft); font-size: 0.85em; }
 .hotkey-row:first-child { border-top: 0; }
 .hotkey-keys { display: flex; flex-wrap: wrap; align-content: flex-start; gap: 4px; }
-.hotkey-key { font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-size: 0.9em; line-height: 1.6; color: var(--ink); background: var(--raised); border: 1px solid var(--line-strong); border-radius: .15rem; padding: 0 5px; }
+.hotkey-key { font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-size: 0.9em; line-height: 1.6; color: var(--ink); background: var(--raised); border: 1px solid var(--line-strong); border-radius: .15rem; padding: 0 5px; }
 .hotkey-what { color: var(--ink); line-height: 1.45; }
 .hotkey-state { grid-column: 2; color: var(--accent); font-size: 0.9em; }
 /* End preferences sheet */
@@ -2091,7 +2117,7 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
 .ask-modal { width: min(420px, 92vw); }
 .ask-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .ask-text { margin: 0; color: var(--ink); line-height: 1.45; overflow-wrap: anywhere; }
-.ask-text code { background: var(--raised); color: var(--code-ink); border-radius: .15rem; padding: 0.08em 0.32em; font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-size: 0.86em; }
+.ask-text code { background: var(--raised); color: var(--code-ink); border-radius: .15rem; padding: 0.08em 0.32em; font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-size: 0.86em; }
 .ask-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 4px; }
 .ask-yes { background: var(--crit); border-color: var(--crit); color: var(--on-fill); }
 .ask-yes:hover { background: var(--crit); border-color: var(--ink-strong); color: var(--on-fill); }
@@ -2156,7 +2182,7 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
    where the toolbar is narrow), the list of notes by day and card, then the note bar pinned at the bottom
    (the subject line while focus is in it, the box) and the hint line while the box has focus. */
 :root { --np-dock-w: clamp(340px, 34vw, 480px); }
-.card-notes { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; padding: 0 5px; border: 1px solid transparent; border-radius: .15rem; background: transparent; color: var(--mut); font-size: 0.72em; line-height: 1.6; font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; cursor: pointer; }
+.card-notes { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; padding: 0 5px; border: 1px solid transparent; border-radius: .15rem; background: transparent; color: var(--mut); font-size: 0.72em; line-height: 1.6; font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; cursor: pointer; }
 .card-notes:hover, .card-notes:focus-visible { border-color: var(--line-strong); color: var(--accent); }
 .card-notes svg { width: 11px; height: 11px; }
 .notes-palette { position: fixed; z-index: 19; top: calc(var(--board-header-h, 64px) + 16px); right: 0; bottom: 0; width: var(--np-dock-w); display: flex; flex-direction: column; background: var(--surface); border: 0 solid var(--line-strong); border-left-width: 1px; border-radius: 0; box-shadow: var(--shadow-pop); font-size: 15px; overflow: hidden; }
@@ -2177,7 +2203,7 @@ body.notes-docked main#board, body.notes-docked .map-view, body.notes-docked .ca
 .np-chip-x:hover { background: transparent; color: var(--accent); }
 .np-when { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px; min-width: 0; color: var(--mut); font-size: 0.82em; } /* wraps where a phone has no room for the date, time, duration, tick and picker on one line */
 .np-date-wrap { display: inline-flex; align-items: center; gap: 2px; }
-.np-date { width: 6.2em; padding: 3px 6px; border: 1px solid var(--line); border-radius: .15rem; background: var(--paper); color: var(--ink-strong); font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-size: 1em; text-align: center; }
+.np-date { width: 6.2em; padding: 3px 6px; border: 1px solid var(--line); border-radius: .15rem; background: var(--paper); color: var(--ink-strong); font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-size: 1em; text-align: center; }
 .np-date-btn { padding: 1px 4px; border: 0; background: transparent; cursor: pointer; font-size: 1em; line-height: 1; }
 .np-time-wrap { display: inline-flex; align-items: center; gap: 4px; position: relative; }
 .np-mode-btn { padding: 0 5px; border: 1px solid var(--line); border-radius: .15rem; background: transparent; color: var(--mut); font: inherit; font-size: .92em; line-height: 1.3; cursor: pointer; }
@@ -2187,7 +2213,7 @@ body.notes-docked main#board, body.notes-docked .map-view, body.notes-docked .ca
 .np-pick { position: relative; display: inline-flex; min-width: 0; }
 .np-pick-input { width: 14em; max-width: 100%; padding: 3px 6px; border: 1px solid var(--line); border-radius: .15rem; background: var(--paper); color: var(--ink-strong); font: inherit; font-size: 1em; text-overflow: ellipsis; }
 .combobox-menu.np-pick-menu { position: fixed; right: auto; z-index: 40; max-width: min(40em, 92vw); }
-.np-time, .np-duration { width: 4.6em; padding: 3px 6px; border: 1px solid var(--line); border-radius: .15rem; background: var(--paper); color: var(--ink-strong); font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-size: 1em; text-align: center; }
+.np-time, .np-duration { width: 4.6em; padding: 3px 6px; border: 1px solid var(--line); border-radius: .15rem; background: var(--paper); color: var(--ink-strong); font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-size: 1em; text-align: center; }
 .np-time:focus, .np-duration:focus, .np-date:focus, .np-pick-input:focus, .np-input:focus, .np-filter:focus, .np-edit input:focus, .np-edit textarea:focus { outline: none; border-color: var(--accent); }
 .np-time:disabled { opacity: .45; }
 .np-duration-wrap { display: inline-flex; align-items: center; position: relative; }
@@ -2196,7 +2222,7 @@ body.notes-docked main#board, body.notes-docked .map-view, body.notes-docked .ca
 .np-input { padding: 6px 9px; border: 1px solid var(--line); border-radius: .15rem; background: var(--paper); color: var(--ink-strong); font: inherit; font-size: 1.02em; line-height: 1.4; resize: none; overflow-y: hidden; }
 .np-input::placeholder, .np-filter::placeholder { color: var(--mut); }
 .np-prev { display: none; align-items: baseline; gap: 6px; padding: 3px 12px; border-top: 1px solid var(--line-soft); background: var(--raised); color: var(--ink); font-size: 0.8em; min-width: 0; }
-.np-prev-key { flex: 0 0 auto; padding: 0 5px; border: 1px solid var(--line-strong); border-radius: .15rem; color: var(--mut); font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-size: 0.85em; }
+.np-prev-key { flex: 0 0 auto; padding: 0 5px; border: 1px solid var(--line-strong); border-radius: .15rem; color: var(--mut); font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-size: 0.85em; }
 .notes-palette.np-typing .np-prev { display: flex; }
 .np-prev-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .np-prev-hint { margin-left: auto; flex: 0 0 auto; color: var(--mut); }
@@ -2239,7 +2265,7 @@ button.np-nhead-label { cursor: pointer; }
 button.np-nhead-label:hover { color: var(--accent); }
 .np-nday { color: var(--mut); white-space: nowrap; }
 .np-nday.np-nday-only { color: var(--ink-strong); font-weight: 600; }
-.np-nhead-count { margin-left: auto; color: var(--mut); font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; }
+.np-nhead-count { margin-left: auto; color: var(--mut); font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; }
 /* A note's time column; a list with a range in it (10:30–11:15) widens it for every row, so they stay aligned. */
 .np-notes.np-ranges { --np-time-col: 6.9em; }
 .np-note { -webkit-touch-callout: none; display: grid; grid-template-columns: var(--np-time-col, 4.2em) auto minmax(0, 1fr); align-items: baseline; gap: 2px 8px; padding: 3px 4px; border-radius: .15rem; font-size: 0.85em; min-width: 0; outline: none; }
@@ -2252,7 +2278,7 @@ button.np-nhead-label:hover { color: var(--accent); }
 button.np-note-card { cursor: pointer; }
 button.np-note-card:hover { color: var(--accent); }
 .np-note.editing { display: block; background: var(--raised); }
-.np-note-time { color: var(--mut); font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; white-space: nowrap; }
+.np-note-time { color: var(--mut); font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; white-space: nowrap; }
 .np-note-time.untimed { font-style: italic; font-family: inherit; }
 .np-note.np-new .np-note-time { color: var(--accent); font-weight: 600; }
 .np-note-by { color: var(--mut); font-size: 0.9em; white-space: nowrap; }
@@ -2285,7 +2311,7 @@ button.np-note-card:hover { color: var(--accent); }
 .np-muted, .np-empty { color: var(--mut); }
 .np-empty { font-size: 0.85em; font-style: italic; margin: 0; }
 .np-foot { display: flex; flex-wrap: wrap; gap: 4px 14px; padding: 6px 14px; border-top: 1px solid var(--line-soft); color: var(--mut); font-size: 0.72em; }
-.np-foot kbd { font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; padding: 0 4px; border: 1px solid var(--line-strong); border-radius: .15rem; color: var(--ink); background: var(--surface); }
+.np-foot kbd { font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; padding: 0 4px; border: 1px solid var(--line-strong); border-radius: .15rem; color: var(--ink); background: var(--surface); }
 /* Fullscreen, as the card details have it: the palette fills the window, and the list, the Scratchpad tab's
    box and its Preview take the height the header, the note bar and the filter rows leave. */
 .np-head { display: flex; align-items: flex-end; gap: 8px; padding-right: 8px; }
@@ -2322,14 +2348,14 @@ button.np-note-card:hover { color: var(--accent); }
 .gp-meta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; color: var(--mut); }
 .gp-chip { padding: 0 6px; border: 1px solid var(--line-strong); border-radius: .15rem; color: var(--ink); font-size: 0.9em; }
 .gp-chip.run { border-color: var(--accent); color: var(--accent); }
-.gp-path { margin: 0; color: var(--mut); font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-size: 0.85em; overflow-wrap: anywhere; }
+.gp-path { margin: 0; color: var(--mut); font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-size: 0.85em; overflow-wrap: anywhere; }
 .gp-form { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); gap: 6px 10px; align-items: center; }
 .gp-k { color: var(--mut); font-size: 0.9em; }
 .gp-v { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-width: 0; }
 .gp-form input[type="text"], .gp-form input[type="date"] { padding: 4px 7px; background: var(--paper); border: 1px solid var(--line); border-radius: .15rem; color: var(--ink); font: inherit; min-width: 0; }
 .gp-form input[type="text"]:focus, .gp-form input[type="date"]:focus { outline: none; border-color: var(--accent); }
 .gp-form .gp-v > input[type="text"] { flex: 1 1 8em; }
-.gp-extra-raw { margin: 0; flex: 1 1 100%; padding: 4px 7px; background: var(--paper); border: 1px dashed var(--line); border-radius: .15rem; color: var(--mut); font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-size: 0.9em; white-space: pre-wrap; overflow-wrap: anywhere; }
+.gp-extra-raw { margin: 0; flex: 1 1 100%; padding: 4px 7px; background: var(--paper); border: 1px dashed var(--line); border-radius: .15rem; color: var(--mut); font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-size: 0.9em; white-space: pre-wrap; overflow-wrap: anywhere; }
 .gp-extra-rm { padding: 2px 6px; border: 1px solid var(--line); border-radius: .15rem; background: transparent; color: var(--mut); cursor: pointer; }
 .gp-extra-rm:hover { border-color: var(--accent); color: var(--accent); }
 .gp-save, .gp-note, .gp-scratch, .gp-show { justify-self: start; padding: 3px 10px; border: 1px solid var(--line-strong); border-radius: .15rem; background: var(--raised); color: var(--ink); cursor: pointer; }
@@ -2346,12 +2372,12 @@ button.np-note-card:hover { color: var(--accent); }
 .gp-btns { display: flex; flex-wrap: wrap; gap: 8px; }
 .sp { display: flex; flex-direction: column; gap: 8px; font-size: 0.85em; min-width: 0; }
 .sp-title { margin: 0; color: var(--ink-strong); font-weight: 600; overflow-wrap: anywhere; }
-.sp-path { margin: 0; color: var(--mut); font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-size: 0.85em; overflow-wrap: anywhere; }
+.sp-path { margin: 0; color: var(--mut); font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-size: 0.85em; overflow-wrap: anywhere; }
 .sp-refs p { margin: 0; }
-.sp-ref-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-size: 0.9em; overflow-wrap: anywhere; }
+.sp-ref-list { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 2px; font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-size: 0.9em; overflow-wrap: anywhere; }
 .sp-ref-list li { padding: 1px 4px; border-radius: .15rem; }
 .sp-ref-list code.mention { color: var(--mention); background: var(--mention-bg); }
-.sp-text { box-sizing: border-box; width: 100%; min-height: 12em; resize: vertical; padding: 6px 8px; background: var(--paper); border: 1px solid var(--line); border-radius: .15rem; color: var(--ink); font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-size: 1em; line-height: 1.45; }
+.sp-text { box-sizing: border-box; width: 100%; min-height: 12em; resize: vertical; padding: 6px 8px; background: var(--paper); border: 1px solid var(--line); border-radius: .15rem; color: var(--ink); font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-size: 1em; line-height: 1.45; }
 .sp-text:focus { outline: none; border-color: var(--accent); }
 .sp-text[hidden], .sp-preview[hidden] { display: none; }
 .sp-modes { display: flex; gap: 4px; }
@@ -2449,7 +2475,7 @@ button.np-note-card:hover { color: var(--accent); }
 .td-pane { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
 .td-pane[hidden], .td > .sp-bar[hidden] { display: none; }
 .td-title { margin: 0; color: var(--ink-strong); font-weight: 600; overflow-wrap: anywhere; }
-.td-path { margin: 0; color: var(--mut); font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-size: 0.85em; overflow-wrap: anywhere; }
+.td-path { margin: 0; color: var(--mut); font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-size: 0.85em; overflow-wrap: anywhere; }
 .td-bar { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .td-add { flex: 1 1 auto; min-width: 0; padding: 5px 8px; background: var(--paper); border: 1px solid var(--line); border-radius: .15rem; color: var(--ink); font: inherit; }
 .td-add:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
@@ -2488,7 +2514,7 @@ button.np-note-card:hover { color: var(--accent); }
 .td-row:hover .td-acts, .td-row:focus-within .td-acts { visibility: visible; }
 @media (hover: none) { .td-acts { visibility: visible; } }
 .td-plain { padding: 2px 4px; overflow-wrap: anywhere; white-space: pre-wrap; }
-.card-todos { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; padding: 0 5px; border: 1px solid transparent; border-radius: .15rem; background: transparent; color: var(--mut); font-size: 0.72em; line-height: 1.6; font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; cursor: pointer; }
+.card-todos { display: inline-flex; align-items: center; gap: 3px; margin-left: auto; padding: 0 5px; border: 1px solid transparent; border-radius: .15rem; background: transparent; color: var(--mut); font-size: 0.72em; line-height: 1.6; font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-variant-numeric: tabular-nums; cursor: pointer; }
 .card-scratch { display: inline-flex; align-items: center; margin-left: auto; font-size: 0.72em; padding: 0 5px; border: 1px solid transparent; border-radius: .15rem; background: transparent; color: var(--mut); line-height: 1.6; cursor: pointer; }
 .card-scratch:hover, .card-scratch:focus-visible { border-color: var(--line-strong); color: var(--accent); }
 .card-scratch svg { width: 11px; height: 11px; }
@@ -2543,7 +2569,7 @@ button.np-note-card:hover { color: var(--accent); }
 .context-menu button.ctx-parent { display: flex; justify-content: space-between; align-items: center; }
 .ctx-parent::after { content: "▸"; content: "▸" / ""; margin-left: 18px; color: var(--mut); }
 .context-menu button[data-hint] { display: flex; justify-content: space-between; align-items: center; }
-.context-menu button[data-hint]::after { content: attr(data-hint); content: attr(data-hint) / ""; margin-left: 24px; color: var(--mut); font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-size: 0.85em; }
+.context-menu button[data-hint]::after { content: attr(data-hint); content: attr(data-hint) / ""; margin-left: 24px; color: var(--mut); font-family: "Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-size: 0.85em; }
 .ctx-sub-panel { display: none; position: absolute; left: 100%; top: -5px; z-index: 1; min-width: 180px; flex-direction: column; padding: 4px; background: var(--surface); border: 1px solid var(--line); border-radius: .2rem; box-shadow: var(--shadow-pop); }
 .ctx-sub.open > .ctx-sub-panel { display: flex; }
 .ctx-sub-panel.flip { left: auto; right: 100%; }

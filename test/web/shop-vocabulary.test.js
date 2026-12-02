@@ -16,7 +16,9 @@ const path = require('node:path');
 const css = fs.readFileSync(path.join(__dirname, '..', '..', 'plugin', 'skills', 'web', 'web', 'app.css'), 'utf8');
 
 const SANS = 'ui-sans-serif,-apple-system,"Segoe UI Variable Text","Segoe UI",system-ui,sans-serif';
-const MONO = 'ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace';
+// "Kanban Joining" leads it and covers only the joined scripts (Arabic and its kin), so Latin keeps the
+// mono face and an Arabic value is drawn joined (app.css, the @font-face beside body).
+const MONO = '"Kanban Joining",ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace';
 
 function escapeRegex(s) {
   return s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
