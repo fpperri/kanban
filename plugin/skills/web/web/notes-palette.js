@@ -9,8 +9,10 @@
 // time with each row naming its card, and the note bar pinned at the bottom: the subject line (the card
 // picker, which is the one subject control, with its clear button, the date, time and duration fields and
 // the untimed tick) while focus is in the bar, the note box, and the preview line that says what Enter will
-// write while the box has focus. From 760 px the palette is a dock on the right under the header and the
-// board shrinks beside it (notesDockSync); full screen and a phone are the whole window. The range is
+// write while the box has focus. From 760 px the palette has a place, chosen from the menu of the place button
+// in its head: a dock on the right or on the left under the header, with the board shrinking beside it
+// (notesDockSync), or a floating panel over the board that its head drags and its corner sizes; full screen
+// (from any place) and a phone are the whole window. The range is
 // set each time the palette opens (notes.js noteRangeFor) and is no memory: a card, a group or
 // several cards open on All, nothing aimed at on Day today or on what the Calendar asked for. The filter field reads `by:@handle`
 // too; a note written in this palette stays listed whatever the filter and the switches say.
@@ -46,7 +48,7 @@ const notesUi = {
   duration: null, durationWrap: null, durationMenu: null, listMenus: new Map(),
   range: { mode: 'day', anchor: '' }, rangeTouched: false, rangeRow: null, rangeBtns: [], rangeStepBtns: [], rangeLabel: null, rangeLive: null,
   filter: null, filterRow: null, when: null, tabsEl: null, bySlot: null, byBtns: [], by: 'all', layoutSlot: null, layoutBtns: [], layout: 'grouped', layoutFor: null, body: null, foot: null,
-  head: null, fsBtn: null, bar: null, selects: [], leaveTimers: { typing: 0, focus: 0 },
+  head: null, fsBtn: null, placeBtn: null, grip: null, place: 'right', box: null, placeFor: null, placeMenu: null, bar: null, selects: [], leaveTimers: { typing: 0, focus: 0 },
   menu: null, sub: null, scoped: null, finding: false, tab: 'notes', groupSig: '', hi: -1, written: [], editing: 0, writing: false, opener: null,
 };
 
@@ -443,14 +445,21 @@ function notesBuild() {
   u.foot = notesEl('div', 'np-foot');
   u.fsBtn = notesButton('icon-btn np-fs-btn', '', '', () => toggleModalFullscreen('notes')); // app.js applyModalFullscreen gives it its icon, label and pressed state
   u.fsBtn.id = 'notes-fullscreen-btn';
+  u.placeBtn = notesButton('icon-btn np-place-btn', '', '', () => notesPlaceMenuToggle());
+  u.placeBtn.setAttribute('aria-haspopup', 'menu');
+  u.placeBtn.setAttribute('aria-expanded', 'false');
   u.head = notesEl('div', 'np-head');
-  u.head.append(u.tabsEl, u.fsBtn);
+  u.head.append(u.tabsEl, u.placeBtn, u.fsBtn);
+  u.head.addEventListener('pointerdown', (e) => notesDragStart(e, 'move'));
+  u.grip = notesEl('div', 'np-grip');
+  u.grip.setAttribute('aria-hidden', 'true');
+  u.grip.addEventListener('pointerdown', (e) => notesDragStart(e, 'size'));
   u.el = notesEl('section', 'notes-palette hidden');
   u.el.id = 'notes-palette';
   u.el.setAttribute('role', 'dialog');
   u.el.setAttribute('aria-label', 'Notes');
   u.el.dataset.keepsSelection = '';
-  u.el.append(u.head, filterRow, u.body, bar, u.prev, u.foot);
+  u.el.append(u.head, filterRow, u.body, bar, u.prev, u.foot, u.grip);
   document.body.append(u.el);
 
   u.input.addEventListener('input', () => {
@@ -562,10 +571,181 @@ function notesOnTop() {
 }
 
 // From the width the palette has a choice (NOTES_FULLSCREEN_MIN_WIDTH), the open palette that is not full screen
-// is a dock on the right, and the page is told so that the board gives it the room (body.notes-docked,
-// app.css). A phone never docks: its palette is always full screen.
+// has its place (notes-place.js): a dock on the right or on the left, under the header, and the page is told so
+// that the board gives it the room (body.notes-docked, with body.notes-dock-left for the left; app.css), or a
+// floating panel over the board, from which nothing shrinks. A phone never docks or floats: its palette is
+// always full screen, and the place button is not shown.
 function notesDockSync() {
-  document.body.classList.toggle('notes-docked', notesIsOpen() && !notesUi.el.classList.contains('fullscreen'));
+  const u = notesUi;
+  const open = notesIsOpen();
+  const place = open ? notesPlace() : 'right';
+  const full = open && u.el.classList.contains('fullscreen');
+  document.body.classList.toggle('notes-docked', open && !full && place !== 'float');
+  document.body.classList.toggle('notes-dock-left', open && !full && place === 'left');
+  if (!open) return;
+  u.el.classList.toggle('np-left', place === 'left');
+  u.el.classList.toggle('np-float', place === 'float');
+  u.placeBtn.hidden = notesFullscreenLocked() !== null;
+  if (u.placeBtn.hidden) notesPlaceMenuClose(false);
+  const label = NOTES_PLACES.find(([name]) => name === place)[1];
+  u.placeBtn.innerHTML = NOTES_PLACE_ICON[place];
+  u.placeBtn.dataset.place = place;
+  u.placeBtn.title = `Place: ${label}`;
+  u.placeBtn.setAttribute('aria-label', `Place: ${label}`);
+  notesPaintBox();
+}
+
+// ---------- the place ----------
+
+const NOTES_PLACES = [['right', 'Dock right'], ['left', 'Dock left'], ['float', 'Floating']];
+const nplSvg = (view, inner) => `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${view}" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round">${inner}</svg>`;
+const NOTES_PLACE_ICON = {
+  right: nplSvg('0 0 16 16', '<rect x="1.5" y="2.5" width="13" height="11" rx="1"/><path d="M10 2.5v11"/>'),
+  left: nplSvg('0 0 16 16', '<rect x="1.5" y="2.5" width="13" height="11" rx="1"/><path d="M6 2.5v11"/>'),
+  float: nplSvg('0 0 16 16', '<rect x="1.5" y="2.5" width="13" height="11" rx="1"/><rect x="7" y="6.5" width="5.5" height="5" rx=".6"/>'),
+};
+const NPL_FRAME = '<rect x="1" y="1.5" width="20" height="13" rx="1.5"/>';
+const NOTES_PLACE_MENU_ICON = {
+  right: nplSvg('0 0 22 16', `${NPL_FRAME}<rect x="13.5" y="1.5" width="7.5" height="13" fill="currentColor" stroke="none" opacity=".55"/>`),
+  left: nplSvg('0 0 22 16', `${NPL_FRAME}<rect x="1" y="1.5" width="7.5" height="13" fill="currentColor" stroke="none" opacity=".55"/>`),
+  float: nplSvg('0 0 22 16', `${NPL_FRAME}<rect x="10.5" y="5.5" width="8" height="7" rx="1" fill="currentColor" stroke="none" opacity=".55"/>`),
+  full: nplSvg('0 0 22 16', '<rect x="1" y="1.5" width="20" height="13" rx="1.5" fill="currentColor" fill-opacity=".55"/>'),
+};
+const NOTES_BOX_VARS = [['--np-fx', 'x'], ['--np-fy', 'y'], ['--np-fw', 'w'], ['--np-fh', 'h']];
+
+const notesWindow = () => ({ w: window.innerWidth, h: window.innerHeight });
+
+// The board's place and floating box, kept in this browser (notes-place.js); read once per board, like the layout.
+function notesPlace() {
+  const u = notesUi;
+  if (u.placeFor !== state.projectName) {
+    const storage = prefsStorage();
+    u.place = storage ? notePlaceLoad(storage, state.projectName) : 'right';
+    u.box = storage ? notePlaceBoxLoad(storage, state.projectName) : null;
+    u.placeFor = state.projectName;
+  }
+  return u.place;
+}
+
+// The floating box as it is drawn: the kept one, or the first, held inside the window as it is now. What is kept
+// stays as it was saved, so a window that grows again gives the box back its place.
+const notesBox = () => notePlaceBoxClamp(notesUi.box || notePlaceBoxFirst(notesWindow()), notesWindow());
+
+function notesPaintBox() {
+  const style = notesUi.el.style;
+  if (notesPlace() !== 'float') {
+    for (const [name] of NOTES_BOX_VARS) style.removeProperty(name);
+    return;
+  }
+  const box = notesBox();
+  for (const [name, key] of NOTES_BOX_VARS) style.setProperty(name, `${box[key]}px`);
+}
+
+function notesSetPlace(place) {
+  const u = notesUi;
+  if (!NOTE_PLACES.includes(place)) return;
+  notesPlace();
+  u.place = place;
+  const storage = prefsStorage();
+  if (storage) notePlaceSave(storage, state.projectName, place);
+  if (u.el.classList.contains('fullscreen')) toggleModalFullscreen('notes'); // a place is chosen to be seen: it leaves full screen
+  else notesDockSync();
+}
+
+// A drag of the head moves a floating palette, a drag of the corner grip sizes it; both are held inside the
+// window, and the box is kept when the pointer lifts. A press on a button or a field of the head is theirs.
+function notesDragStart(e, mode) {
+  const u = notesUi;
+  if (!u.sub || e.button || notesPlace() !== 'float' || u.el.classList.contains('fullscreen') || notesFullscreenLocked() !== null) return;
+  if (mode === 'move' && e.target && e.target.closest && e.target.closest('button, input, select, textarea, a')) return;
+  const from = { x: e.clientX, y: e.clientY, box: notesBox() };
+  const move = (ev) => {
+    const dx = ev.clientX - from.x;
+    const dy = ev.clientY - from.y;
+    u.box = mode === 'move' ? notePlaceBoxMove(from.box, dx, dy, notesWindow()) : notePlaceBoxResize(from.box, dx, dy, notesWindow());
+    notesPaintBox();
+  };
+  const end = () => {
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', end);
+    window.removeEventListener('pointercancel', end);
+    const storage = prefsStorage();
+    if (storage && u.box) notePlaceBoxSave(storage, state.projectName, u.box);
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', end);
+  window.addEventListener('pointercancel', end);
+}
+
+// The Place menu (the card menu's look: .context-menu): the three places as radio items with a check on the
+// current one, a divider, and Full screen with its key. It opens with the focus on the current place; the
+// arrows move, Enter or Space press the item, Esc closes the menu and not the palette.
+function notesPlaceMenuToggle() {
+  if (notesUi.placeMenu) notesPlaceMenuClose(true);
+  else notesPlaceMenuOpen();
+}
+
+function notesPlaceMenuClose(refocus) {
+  const u = notesUi;
+  const m = u.placeMenu;
+  if (!m) return;
+  u.placeMenu = null;
+  m.el.remove();
+  u.placeBtn.setAttribute('aria-expanded', 'false');
+  if (refocus && !u.placeBtn.hidden) u.placeBtn.focus();
+}
+
+function notesPlaceMenuOpen() {
+  const u = notesUi;
+  notesMenuClose();
+  hideContextMenu(); // app.js: the card menu closes on a click, which a right-click never makes
+  const place = notesPlace();
+  const el = notesEl('div', 'context-menu np-place-menu');
+  el.setAttribute('role', 'menu');
+  el.setAttribute('aria-label', 'Place');
+  el.tabIndex = -1;
+  const item = (cls, text, icon, onclick) => {
+    const b = notesEl('button', `np-place-item ${cls}`.trim());
+    b.type = 'button';
+    b.innerHTML = icon;
+    b.append(notesEl('span', 'np-place-label', text));
+    b.addEventListener('click', (e) => { e.stopPropagation(); onclick(); });
+    return b;
+  };
+  const places = NOTES_PLACES.map(([name, label]) => {
+    const b = item('', label, NOTES_PLACE_MENU_ICON[name], () => { notesPlaceMenuClose(true); notesSetPlace(name); });
+    b.dataset.place = name;
+    b.setAttribute('role', 'menuitemradio');
+    b.setAttribute('aria-checked', String(name === place));
+    return b;
+  });
+  const full = item('np-place-full', 'Full screen', NOTES_PLACE_MENU_ICON.full, () => { notesPlaceMenuClose(true); toggleModalFullscreen('notes'); });
+  full.setAttribute('role', 'menuitem');
+  full.dataset.hint = 'Alt+Enter';
+  const sep = notesEl('div', 'ctx-sep');
+  sep.setAttribute('role', 'separator');
+  el.append(notesEl('div', 'np-place-title', 'Place'), ...places, sep, full);
+  document.body.append(el);
+  const items = [...places, full];
+  u.placeMenu = { el, items };
+  u.placeBtn.setAttribute('aria-expanded', 'true');
+  const at = u.placeBtn.getBoundingClientRect();
+  const rect = el.getBoundingClientRect();
+  el.style.left = `${Math.max(4, Math.min(at.left, window.innerWidth - rect.width - 8))}px`;
+  el.style.top = `${Math.max(4, Math.min(at.bottom + 4, window.innerHeight - rect.height - 8))}px`;
+  items[NOTES_PLACES.findIndex(([name]) => name === place)].focus();
+}
+
+function onNotesPlaceMenuKey(e) {
+  const m = notesUi.placeMenu;
+  if (!m) return;
+  if (e.key === 'Enter' || e.key === ' ') { e.stopPropagation(); return; } // the focused item's own press
+  e.preventDefault();
+  e.stopImmediatePropagation();
+  const at = m.items.indexOf(document.activeElement);
+  if (e.key === 'ArrowDown') m.items[(at + 1) % m.items.length].focus();
+  else if (e.key === 'ArrowUp') m.items[(at <= 0 ? m.items.length : at) - 1].focus();
+  else if (e.key === 'Escape' || e.key === 'Tab') notesPlaceMenuClose(true);
 }
 
 // The boxes are measured at the width fullscreen changed, and the room they may take has changed too.
@@ -653,6 +833,7 @@ function notesFocusGroupPanel() {
 function notesClose() {
   const u = notesUi;
   notesMenuClose();
+  notesPlaceMenuClose(false);
   notesDropListMenus();
   if (!u.sub) return false;
   u.sub = null;
@@ -1654,6 +1835,7 @@ function onNotesEscape(e) {
 function onNotesPointer(e) {
   const u = notesUi;
   if (u.menu && !u.menu.el.contains(e.target) && !notesPressEcho()) notesMenuClose();
+  if (u.placeMenu && !u.placeMenu.el.contains(e.target) && !u.placeBtn.contains(e.target)) notesPlaceMenuClose(false);
 }
 
 // ---------- the board payload ----------
@@ -1687,6 +1869,7 @@ window.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('keydown', onNotesKey);
   document.addEventListener('contextmenu', onNotesMenuContext, true);
   document.addEventListener('keydown', onNotesMenuKey, true); // key-guard: exempt (acts only while a note's menu is open, and then owns every key)
+  document.addEventListener('keydown', onNotesPlaceMenuKey, true); // key-guard: exempt (acts only while the Place menu is open, and then owns every key)
   document.addEventListener('keydown', onNotesEscape, true);
   document.addEventListener('keydown', onNotesTabKey);
   window.addEventListener('resize', () => {
