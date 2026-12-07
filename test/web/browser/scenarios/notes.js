@@ -415,6 +415,28 @@ module.exports = {
     check('notes: a duration that is no length is said and the row stays open', await waitFor(`/soon is not a duration/.test(${toastText})`, 3000) && await ev(`!!${q('.np-edit-text')}&&${NOTES}.some((n)=>n.note==='typed untimed length'&&n.duration==='20m')`), await ev(toastText));
     await key('Escape');
     check('notes: Esc leaves the edit row and nothing of its menu stays on the page', await waitFor(`!${q('.np-edit-text')}&&document.querySelectorAll('.np-edit-duration-menu').length===0`, 3000));
+    await ev(`${rowOf('typed untimed length')}.focus()`);
+    await key('e');
+    await waitFor(`!!${q('.np-edit-time')}`, 2500);
+    let tp = await centre('#notes-palette .np-edit-time');
+    await click(tp.x, tp.y);
+    const TIME_ITEMS = `[...document.querySelectorAll('.np-edit-time-menu .combobox-item')]`;
+    check('notes: the time field of the edit row opens the time menu under it, Now first', await waitFor(`${TIME_ITEMS}.length===97&&${TIME_ITEMS}[0].textContent==='Now'&&${TIME_ITEMS}[1].textContent==='00:00'`, 3000)
+      && await ev(`(()=>{const m=document.querySelector('.np-edit-time-menu').getBoundingClientRect();const f=${q('.np-edit-time')}.getBoundingClientRect();return m.top>=f.bottom-1&&Math.abs(m.left-f.left)<=2&&m.height>0})()`));
+    await shot('edit-row-time');
+    tp = await centre('.np-edit-time-menu .combobox-item');
+    await click(tp.x, tp.y);
+    check('notes: picking Now puts Now in the field and closes the menu', await waitFor(`${q('.np-edit-time')}.value==='Now'&&document.querySelector('.np-edit-time-menu').hidden`, 3000), await ev(`${q('.np-edit-time')}.value`));
+    await key('Enter');
+    const CLOCK = await ev('noteClock()');
+    const AT_CLOCK = `${NOTES}.some((n)=>n.note==='typed untimed length'&&n.duration==='20m'&&n.at===${JSON.stringify(CLOCK)})`;
+    check('notes: Enter saves the note at the time of the clock, its length kept', await waitFor(AT_CLOCK, 4000) && await waitFor(`!${q('.np-edit-text')}&&document.querySelectorAll('.np-edit-time-menu').length===0`, 3000), await ev(notesOf('7')));
+    await ev(`${rowOf('typed untimed length')}.focus()`);
+    await key('e');
+    await waitFor(`!!${q('.np-edit-time')}`, 2500);
+    await ev(`(()=>{const t=${q('.np-edit-time')};t.value='';t.dispatchEvent(new Event('input',{bubbles:true}));${q('.np-edit-text')}.focus()})()`);
+    await key('Enter');
+    check('notes: a blank time saves the note untimed again', await waitFor(noteWith('typed untimed length', null, '20m'), 4000) && await waitFor(`!${q('.np-edit-text')}`, 3000), await ev(notesOf('7')));
     await ev(`${q('.np-input')}.focus()`);
 
     // --- the Grouped | Timeline switch-------------------------------------------------------------------------
