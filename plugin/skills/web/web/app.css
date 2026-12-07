@@ -2169,9 +2169,8 @@ body.notes-docked main#board, body.notes-docked .map-view, body.notes-docked .ca
    from the saved box (--np-fx, --np-fy, --np-fw, --np-fh), which nothing shrinks for. Full screen wins over all three. */
 .notes-palette.np-left:not(.fullscreen) { left: 0; right: auto; border-left-width: 0; border-right-width: 1px; }
 body.notes-docked.notes-dock-left main#board, body.notes-docked.notes-dock-left .map-view, body.notes-docked.notes-dock-left .calendar-view, body.notes-docked.notes-dock-left .gantt-view, body.notes-docked.notes-dock-left .graph-view { margin-right: 0; margin-left: var(--np-dock-w); }
-.notes-palette.np-float:not(.fullscreen) { top: var(--np-fy); left: var(--np-fx); right: auto; bottom: auto; width: var(--np-fw); height: var(--np-fh); border-width: 1px; border-radius: .3rem; box-shadow: var(--shadow-pop); }
-.np-grip { display: none; position: absolute; right: 0; bottom: 0; z-index: 1; width: 16px; height: 16px; cursor: nwse-resize; touch-action: none; }
-.np-grip::after { content: ""; position: absolute; right: 3px; bottom: 3px; width: 8px; height: 8px; border-right: 2px solid var(--mut); border-bottom: 2px solid var(--mut); }
+.notes-palette.np-float:not(.fullscreen) { top: var(--np-fy); left: var(--np-fx); right: auto; bottom: auto; width: var(--np-fw); height: var(--np-fh); border-width: 1px; border-radius: .2rem; box-shadow: var(--shadow-pop); }
+.np-grip { display: none; position: absolute; right: 0; bottom: 0; z-index: 1; width: 14px; height: 14px; cursor: nwse-resize; touch-action: none; background: linear-gradient(135deg, transparent 0 50%, var(--mut) 50% 62%, transparent 62% 76%, var(--mut) 76% 88%, transparent 88%); }
 .notes-palette.np-float:not(.fullscreen) .np-grip { display: block; }
 .notes-palette.np-float:not(.fullscreen) .np-head { cursor: move; user-select: none; touch-action: none; }
 .notes-palette.np-float:not(.fullscreen) .np-head button { cursor: pointer; }

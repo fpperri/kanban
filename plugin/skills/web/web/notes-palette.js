@@ -606,10 +606,10 @@ const NOTES_PLACE_ICON = {
 };
 const NPL_FRAME = '<rect x="1" y="1.5" width="20" height="13" rx="1.5"/>';
 const NOTES_PLACE_MENU_ICON = {
-  right: nplSvg('0 0 22 16', `${NPL_FRAME}<rect x="13.5" y="1.5" width="7.5" height="13" fill="currentColor" stroke="none" opacity=".55"/>`),
-  left: nplSvg('0 0 22 16', `${NPL_FRAME}<rect x="1" y="1.5" width="7.5" height="13" fill="currentColor" stroke="none" opacity=".55"/>`),
-  float: nplSvg('0 0 22 16', `${NPL_FRAME}<rect x="10.5" y="5.5" width="8" height="7" rx="1" fill="currentColor" stroke="none" opacity=".55"/>`),
-  full: nplSvg('0 0 22 16', '<rect x="1" y="1.5" width="20" height="13" rx="1.5" fill="currentColor" fill-opacity=".55"/>'),
+  right: nplSvg('0 0 22 16', `${NPL_FRAME}<rect x="13.5" y="1.5" width="7.5" height="13" fill="currentColor" stroke="none"/>`),
+  left: nplSvg('0 0 22 16', `${NPL_FRAME}<rect x="1" y="1.5" width="7.5" height="13" fill="currentColor" stroke="none"/>`),
+  float: nplSvg('0 0 22 16', `${NPL_FRAME}<rect x="10.5" y="5.5" width="8" height="7" rx="1" fill="currentColor" stroke="none"/>`),
+  full: nplSvg('0 0 22 16', '<rect x="1" y="1.5" width="20" height="13" rx="1.5" fill="currentColor"/>'),
 };
 const NOTES_BOX_VARS = [['--np-fx', 'x'], ['--np-fy', 'y'], ['--np-fw', 'w'], ['--np-fh', 'h']];
 
