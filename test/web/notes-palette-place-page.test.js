@@ -393,6 +393,17 @@ test('Alt+Enter with the Place menu open toggles full screen and takes the menu 
   assert.strictEqual(p.placeBtn().getAttribute('aria-expanded'), 'false');
 });
 
+test('a press on the floating palette head or grip closes the open Place menu, though the drag cancels the press', async () => {
+  for (const which of ['head', 'grip']) {
+    const p = await open({ stored: { [PLACE]: 'float' } });
+    p.openOn();
+    p.placeBtn().click();
+    assert.ok(p.menu());
+    p.down(p[which](), 1300, 400);
+    assert.strictEqual(p.menu(), null, `the menu closes on a ${which} press`);
+  }
+});
+
 test('a place set while the menu is open takes the menu away', async () => {
   const p = await open();
   p.openOn();

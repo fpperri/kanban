@@ -661,6 +661,7 @@ function notesDragStart(e, mode, holder) {
   const u = notesUi;
   if (!u.sub || e.button || notesPlace() !== 'float' || u.el.classList.contains('fullscreen') || notesFullscreenLocked() !== null) return;
   if (mode === 'move' && e.target && e.target.closest && e.target.closest('button, input, select, textarea, a')) return;
+  notesPlaceMenuClose(false); // the cancelled press below never becomes the mousedown that closes it
   const from = { x: e.clientX, y: e.clientY, box: notesBox() };
   if (e.preventDefault) e.preventDefault(); // no text selection begins under the drag
   try { holder.setPointerCapture(e.pointerId); } catch (err) { /* a synthetic pointer can't be captured */ }
