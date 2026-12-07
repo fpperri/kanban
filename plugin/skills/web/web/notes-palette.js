@@ -1013,10 +1013,11 @@ function notesRow(note, named = false, one = false) {
     clearTimeout(sureTimer);
     notesDo('DELETE', '/api/notes', { ref: noteRef(note) }, row);
   };
-  let editMenu = null;
+  let editMenus = [];
+  const dropEditMenus = () => { for (const m of editMenus) notesDropListMenus(m); editMenus = []; };
   const view = () => {
     if (row.classList.contains('editing')) { notesUi.editing -= 1; row.classList.remove('editing'); }
-    if (editMenu) { notesDropListMenus(editMenu); editMenu = null; }
+    dropEditMenus();
     const time = notesEl('span', `np-note-time${note.at || note.duration ? '' : ' untimed'}`, noteTimeLabel(note));
     const by = notesEl('span', 'np-note-by', note.by || '');
     by.title = note.by || '';
@@ -1031,15 +1032,21 @@ function notesRow(note, named = false, one = false) {
   const edit = () => {
     enter();
     const t = notesEl('input', 'np-edit-time');
-    Object.assign(t, { type: 'text', value: note.at || '', placeholder: 'untimed', maxLength: 5 });
+    Object.assign(t, { type: 'text', value: note.at || '', placeholder: 'untimed', maxLength: 5, autocomplete: 'off' });
     t.setAttribute('aria-label', 'Time, blank for untimed');
+    const tWrap = notesEl('span', 'np-edit-time-wrap');
+    tWrap.append(t);
     const d = notesEl('input', 'np-edit-duration');
     Object.assign(d, { type: 'text', value: note.duration || '', placeholder: 'duration', maxLength: 6, autocomplete: 'off' });
     d.setAttribute('aria-label', 'Duration, blank for none');
     const dWrap = notesEl('span', 'np-edit-duration-wrap');
     dWrap.append(d);
-    if (editMenu) notesDropListMenus(editMenu);
-    editMenu = notesHangMenu(d, () => noteDurationOptions(noteFieldTime(t.value)).map((value) => ({ value })), 'np-edit-duration-menu', { inList: true }); // the create row's menu, to what ends by midnight from the time in this row
+    dropEditMenus();
+    const timeAt = () => (noteIsNow(t.value) ? notesNow() : noteFieldTime(t.value)); // Now is the clock's time, as the write bar reads it
+    editMenus = [
+      notesHangMenu(t, notesTimeOptions, 'np-edit-time-menu', { inList: true }), // the write bar's menu: Now, then every 15 minutes
+      notesHangMenu(d, () => noteDurationOptions(timeAt()).map((value) => ({ value })), 'np-edit-duration-menu', { inList: true }), // the create row's menu, to what ends by midnight from the time in this row
+    ];
     const x = notesEl('textarea', 'np-edit-text');
     x.value = note.note;
     x.rows = 1;
@@ -1049,17 +1056,17 @@ function notesRow(note, named = false, one = false) {
     const save = notesButton('np-edit-save', 'Save', '', () => submit());
     const cancel = notesButton('np-edit-cancel', 'Cancel', '', () => { view(); row.focus(); });
     const form = notesEl('div', 'np-edit');
-    form.append(t, dWrap, x, save, cancel);
+    form.append(tWrap, dWrap, x, save, cancel);
     const submit = () => {
-      const at = t.value.trim() === '' ? '' : noteFieldTime(t.value);
-      if (at === null) { toast(`${t.value.trim()} is not a time; a time reads HH:MM.`); return; }
+      const at = t.value.trim() === '' ? '' : timeAt();
+      if (at === null) { toast(`${t.value.trim()} is not a time; a time reads HH:MM or Now.`); return; }
       const length = noteEditDuration(d.value, at || null, note.duration);
       if (length.bad) { toast(length.bad); return; }
       notesDo('PATCH', '/api/notes', { ref: noteRef(note), at, ...(length.change ? { duration: length.duration } : {}), note: x.value }, row);
     };
     form.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); view(); row.focus(); }
-      else if (e.key === 'Enter' && !e.shiftKey && e.target !== cancel && e.target !== save) { e.preventDefault(); submit(); } // an open duration menu has already put its highlighted length in the field
+      else if (e.key === 'Enter' && !e.shiftKey && e.target !== cancel && e.target !== save) { e.preventDefault(); submit(); } // an open menu has already put its highlighted time or length in the field
     });
     row.replaceChildren(form);
     x.focus();

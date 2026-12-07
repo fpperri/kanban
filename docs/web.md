@@ -945,10 +945,15 @@ is set each time the palette opens and is no memory. It only chooses which notes
 field decides the day a note is written to, and a note written outside the range stays listed.
 `Alt+1` to `Alt+4` switch the open palette's first to fourth tab (Notes, Group, Scratchpad,
 Todos, as the tab row shows them; each tab carries its key), from the note box too. On a listed
-note, `e` edits it (its time, its duration and its text: the duration field is the create row's, with
-the same menu trimmed to what ends by midnight from the time in the row, and a length typed as there;
-one Enter in the field saves the row with its menu open, taking the highlighted length first, and the
-menu closes when the list scrolls or the field leaves the list's view;
+note, `e` edits it (its time, its duration and its text: the time field has the write bar's time menu,
+Now first and then every 15 minutes, and Now, picked or typed in any case, saves the note at the clock's
+time when Save or Enter is pressed (the note keeps its day; blank is untimed, anything but HH:MM or Now is
+refused); the duration field is the create row's, with
+the same menu trimmed to what ends by midnight from the time in the row (Now read as the clock's time),
+and a length typed as there;
+one Enter in either field saves the row with its menu open, taking the highlighted time or length first,
+only one of the two menus is open at a time, and they close when the list scrolls or their field leaves
+the list's view, and when the edit ends;
 clearing it and saving removes the duration; the save sends the duration only when it changed, and
 names the duration the page read in its ref, so a note whose duration changed at the desk since is refused
 as one whose time changed is), `a` assigns it to another card (or to none) and `d d` deletes it. The palette's

@@ -2274,6 +2274,7 @@ button.np-note-card:hover { color: var(--accent); }
 .np-act.sure { color: var(--crit); border-color: var(--crit); }
 .np-edit { position: relative; display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; }
 .np-edit input, .np-edit textarea { padding: 4px 7px; background: var(--paper); border: 1px solid var(--line); border-radius: .15rem; color: var(--ink); font: inherit; min-width: 0; }
+.np-edit-time-wrap { position: relative; display: inline-flex; }
 .np-edit-time { width: 5em; text-align: center; }
 .np-edit-duration-wrap { position: relative; display: inline-flex; }
 .np-edit-duration { width: 6.4em; text-align: center; }
