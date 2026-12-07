@@ -247,6 +247,21 @@ test('a press on the head or the grip captures the pointer, so a drag out of the
   }
 });
 
+test('a press that starts a drag is cancelled, so the browser starts no text selection under it; a press that is none is left alone', async () => {
+  const p = await open();
+  p.openOn();
+  p.choose('float');
+  for (const [el, at] of [[p.head(), 1300], [p.grip(), 1584]]) {
+    let cancelled = 0;
+    p.down(el, at, 400, { preventDefault() { cancelled++; } });
+    assert.strictEqual(cancelled, 1);
+    p.pointer('pointerup', at, 400);
+  }
+  let left = 0;
+  p.down(p.placeBtn(), 1300, 400, { preventDefault() { left++; } });
+  assert.strictEqual(left, 0);
+});
+
 test('a press on a button or a tab of the head does not drag', async () => {
   const p = await open();
   p.openOn();
@@ -525,6 +540,8 @@ test('Floating is a panel from the saved box with a shadow, and the grip shows o
   assert.match(css, /\.np-grip\s*\{[^}]*display: none;[^}]*cursor: nwse-resize;/);
   assert.match(css, /\.notes-palette\.np-float:not\(\.fullscreen\) \.np-grip\s*\{[^}]*display: block/);
   assert.match(css, /\.notes-palette\.np-float:not\(\.fullscreen\) \.np-head\s*\{[^}]*cursor: move;/);
+  assert.match(css, /\.notes-palette\.np-float:not\(\.fullscreen\) \.np-head\s*\{[^}]*user-select: none;/);
+  assert.match(css, /\.np-grip\s*\{[^}]*user-select: none;/);
 });
 
 test('the dock rules stand under the shared fullscreen box: the place rules are all for a palette that is not full screen', () => {
