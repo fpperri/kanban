@@ -4,7 +4,7 @@ const c = require('../../plugin/skills/web/web/notes-calendar');
 const n = require('../../plugin/skills/web/web/notes');
 const h = require('../../plugin/skills/web/web/hour-scale');
 
-const note = (day, at, target, text, index = 0) => ({ day, at, target, note: text, by: '@human', index });
+const note = (day, at, target, text, index = 0) => ({ day, at, target, note: text, by: '@human', index, file: `/logbook/${day}.md` });
 
 // --- what the Calendar draws for one day --------------------------------------------------------------
 
@@ -119,7 +119,7 @@ test('a range at 10:30 of 1h30m is one block from the 10:30 line to the 12:00 li
 test('a block opens the half hour its range starts in, as the note\'s chip did', () => {
   const [block] = strip([ranged(DAY, '10:40', '45m', 'x')], false);
   assert.deepStrictEqual([block.slot.fromMin, block.slot.toMin], [630, 660]);
-  assert.deepStrictEqual(c.noteChipRequest({ ...block.note, target: '' }, block.slot), { kind: 'slot', day: DAY, fromMin: 630, toMin: 660 });
+  assert.deepStrictEqual(c.noteChipRequest({ ...block.note, target: '' }, block.slot), { kind: 'slot', day: DAY, fromMin: 630, toMin: 660, focus: { file: block.note.file, index: block.note.index } });
 });
 
 test('a short range at the end of the day is a chip tall and ends at midnight, not below the grid', () => {
@@ -239,13 +239,13 @@ test('a chip opens the palette on the card or group of its note at the time of t
   const is = { today: '2026-10-19', isGroup: (id) => id === 'I2' };
   const card = note('2026-10-15', '09:42', '7', 'a');
   const req = c.noteChipRequest(card, null);
-  assert.deepStrictEqual(req, { target: '7', day: '2026-10-15', at: '09:42' });
+  assert.deepStrictEqual(req, { target: '7', day: '2026-10-15', at: '09:42', focus: { file: '/logbook/2026-10-15.md', index: 0 } });
   assert.deepStrictEqual(n.noteSubjectFrom(req, is), { kind: 'card', id: '7', day: '2026-10-15', at: '09:42' });
   const group = c.noteChipRequest(note('2026-10-15', '10:00', 'I2', 'b'), null);
   assert.deepStrictEqual(n.noteSubjectFrom(group, is), { kind: 'group', id: 'I2', day: '2026-10-15', at: '10:00' });
   const loose = note('2026-10-15', '09:42', '', 'c');
   const slot = c.noteCalendarDay([loose], '2026-10-15').slots[0];
-  assert.deepStrictEqual(c.noteChipRequest(loose, slot), c.noteSlotRequest('2026-10-15', slot));
+  assert.deepStrictEqual(c.noteChipRequest(loose, slot), { ...c.noteSlotRequest('2026-10-15', slot), focus: { file: loose.file, index: 0 } });
 });
 
 test('the untimed box opens the palette on the day\'s untimed notes', () => {

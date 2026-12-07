@@ -782,7 +782,8 @@ function notesOnFullscreenKey(e) {
 
 // Open the palette. `req` is what asks for it (notes.js, noteSubjectFrom): a card's notes
 // ({ kind: 'card-notes', id }), a day's slot or untimed box, a card or group to write on
-// ({ target }), or nothing ({}) to start on no card.
+// ({ target }), or nothing ({}) to start on no card. A `focus` ({ file, index }, a Calendar chip's
+// note) focuses that note's row instead of the write box, when the list holds it.
 function openNotes(req) {
   if (!notesOn() && !state.groups && !scratchpadOn() && !todosOn()) return;
   notesBuild();
@@ -815,7 +816,9 @@ function openNotes(req) {
   u.el.classList.remove('hidden');
   notesDockSync();
   notesPaint();
-  if (u.tab !== 'notes') notesFocusGroupPanel(); else u.input.focus();
+  const row = u.tab === 'notes' && req && req.focus ? notesRowOf(req.focus) : -1;
+  if (row >= 0) notesFocusRow(row);
+  else if (u.tab !== 'notes') notesFocusGroupPanel(); else u.input.focus();
   notesFocusSync();
   scheduleBackSync(); // over the card details a Back closes it, so the page keeps an entry for it
 }
@@ -1181,6 +1184,8 @@ function notesRow(note, named = false, one = false) {
   row.tabIndex = -1;
   row.dataset.day = note.day;
   row.dataset.target = note.target;
+  row.dataset.noteFile = note.file;
+  row.dataset.noteIndex = String(note.index);
   let sureTimer = 0;
   let sure = false;
   const sureMark = () => notesEl('span', 'np-sure', 'Sure?');
@@ -1660,6 +1665,11 @@ function notesRangeToday() {
 
 function notesRows() {
   return notesUi.body ? [...notesUi.body.querySelectorAll('.np-note')] : [];
+}
+
+// The index of the listed row of the note in `focus.file` at `focus.index`, or -1 when the list does not hold it.
+function notesRowOf(focus) {
+  return notesRows().findIndex((r) => r.dataset.noteFile === focus.file && r.dataset.noteIndex === String(focus.index));
 }
 
 function notesFocusRow(i) {
