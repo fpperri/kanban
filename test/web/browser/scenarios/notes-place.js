@@ -177,10 +177,10 @@ module.exports = {
     check('tabs: the todos board draws', await waitFor(`document.querySelectorAll('#board .card-el').length>20`, 10000));
     await ev(`openNotes({ kind: 'group', gid: 'I2' })`);
     check('tabs: the group opens its palette with four tabs', await palUp() && await ev(`[...document.querySelectorAll('#notes-palette .np-tab')].map((b)=>b.textContent).join()`) === 'Notes,Group,Scratchpad,Todos');
-    const HEAD = `(()=>{const r=(e)=>{const b=e.getBoundingClientRect();return {l:Math.round(b.left),t:Math.round(b.top),r:Math.round(b.right),b:Math.round(b.bottom)}};const row=${q('#notes-palette .np-tabs')};return {w:Math.round(${PAL}.getBoundingClientRect().width),row:r(row),rowScroll:[row.scrollWidth,row.clientWidth],tabs:[...row.children].map(r),place:r(${q('.np-place-btn')}),fs:r(${q('#notes-fullscreen-btn')}),head:r(${q('#notes-palette .np-head')})}})()`;
-    const headFits = (m, scrolls) => m.tabs.length === 4 && m.tabs.every((t) => t.t === m.tabs[0].t && t.b === m.tabs[0].b) && m.tabs.every((t, i) => i === 0 || t.l >= m.tabs[i - 1].r) && m.row.r <= m.place.l && m.place.r <= m.fs.l && (scrolls ? m.rowScroll[0] > m.rowScroll[1] : m.tabs[3].r <= m.row.r);
+    const HEAD = `(()=>{const r=(e)=>{const b=e.getBoundingClientRect();return {l:Math.round(b.left),t:Math.round(b.top),r:Math.round(b.right),b:Math.round(b.bottom)}};const row=${q('#notes-palette .np-tabs')};return {w:Math.round(${PAL}.getBoundingClientRect().width),row:r(row),rowScroll:[row.scrollWidth,row.clientWidth],tabs:[...row.children].map(r),place:r(${q('.np-place-btn')}),fs:r(${q('#notes-fullscreen-btn')}),close:r(${q('#notes-palette .np-close-btn')}),head:r(${q('#notes-palette .np-head')})}})()`;
+    const headFits = (m, scrolls) => m.tabs.length === 4 && m.tabs.every((t) => t.t === m.tabs[0].t && t.b === m.tabs[0].b) && m.tabs.every((t, i) => i === 0 || t.l >= m.tabs[i - 1].r) && m.row.r <= m.place.l && m.place.r <= m.fs.l && m.fs.r <= m.close.l && m.close.r <= m.head.r && (scrolls ? m.rowScroll[0] > m.rowScroll[1] : m.tabs[3].r <= m.row.r);
     const right4 = await ev(HEAD);
-    check('tabs: in the 340 px Right dock the four tabs stand on one line, apart from each other and from the place and full screen buttons', near(right4.w, 340) && headFits(right4), right4);
+    check('tabs: in the 340 px Right dock the four tabs stand on one line, apart from each other and from the place, full screen and close buttons', near(right4.w, 340) && headFits(right4), right4);
     await choose('left');
     const left4 = await ev(HEAD);
     check('tabs: and in the 340 px Left dock', near(left4.w, 340) && headFits(left4), left4);

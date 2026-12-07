@@ -2303,6 +2303,7 @@ button.np-note-card:hover { color: var(--accent); }
 .np-fs-btn { margin: 6px 0 0 auto; }
 .np-place-btn { margin: 6px 0 0 auto; }
 .np-place-btn + .np-fs-btn { margin-left: -4px; }
+.np-fs-btn + .np-close-btn { margin: 6px 0 0 -4px; }
 /* The Place menu is the card menu's look with an icon before each item; the check and the key sit at the right. */
 .context-menu.np-place-menu { min-width: 190px; }
 .np-place-title { padding: 2px 10px 4px; color: var(--mut); font-size: 0.68em; letter-spacing: .06em; text-transform: uppercase; }
@@ -2338,9 +2339,10 @@ button.np-note-card:hover { color: var(--accent); }
    below 420 px the tabs lose their key hints (their titles keep them) and some padding, and what still does not fit scrolls in its row,
    never under the buttons. */
 @container (max-width: 420px) {
-  .np-tabs { padding-left: 8px; padding-right: 4px; }
-  .np-tab { padding-left: 6px; padding-right: 6px; flex: none; }
+  .np-tabs { padding-left: 4px; padding-right: 2px; gap: 0; }
+  .np-tabs .np-tab { padding-left: 6px; padding-right: 6px; flex: none; }
   .np-tab::after { display: none; }
+  .np-head .icon-btn { width: 26px; }
 }
 .np-tab { padding: 3px 10px; font-size: 0.78em; background: transparent; border: 1px solid transparent; border-bottom: 0; border-radius: .2rem .2rem 0 0; color: var(--mut); cursor: pointer; }
 .np-tab::after { content: attr(data-key); content: attr(data-key) / ""; margin-left: 6px; color: var(--mut); font-size: 0.85em; font-weight: 400; }

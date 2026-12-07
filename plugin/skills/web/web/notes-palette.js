@@ -448,8 +448,10 @@ function notesBuild() {
   u.placeBtn = notesButton('icon-btn np-place-btn', '', '', () => notesPlaceMenuToggle());
   u.placeBtn.setAttribute('aria-haspopup', 'menu');
   u.placeBtn.setAttribute('aria-expanded', 'false');
+  u.closeBtn = notesButton('icon-btn np-close-btn', '✕', 'Close (Esc)', () => notesClose());
+  u.closeBtn.setAttribute('aria-label', 'Close');
   u.head = notesEl('div', 'np-head');
-  u.head.append(u.tabsEl, u.placeBtn, u.fsBtn);
+  u.head.append(u.tabsEl, u.placeBtn, u.fsBtn, u.closeBtn);
   u.head.addEventListener('pointerdown', (e) => notesDragStart(e, 'move', u.head));
   u.grip = notesEl('div', 'np-grip');
   u.grip.setAttribute('aria-hidden', 'true');

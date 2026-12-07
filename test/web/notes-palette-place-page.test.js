@@ -64,6 +64,30 @@ test('the head has a place button just left of the full screen button, and its i
   assert.strictEqual(icons.size, 3, 'one icon for each place');
 });
 
+test('the head ends with a close button, after full screen, that closes the palette from every place and from full screen', async () => {
+  const p = await open();
+  p.openOn();
+  const kids = p.head().children;
+  const x = p.find('.np-close-btn');
+  assert.ok(x, 'no close button');
+  assert.strictEqual(kids.indexOf(x), kids.length - 1);
+  assert.strictEqual(kids.indexOf(x), kids.indexOf(p.fs()) + 1);
+  assert.strictEqual(x.tag, 'button');
+  assert.ok(x.classes.includes('icon-btn'));
+  assert.strictEqual(x.getAttribute('aria-label'), 'Close');
+  assert.match(x.title, /Esc/);
+  for (const place of ['right', 'left', 'float']) {
+    p.openOn();
+    p.choose(place);
+    x.click();
+    assert.strictEqual(p.isOpen(), false, `closed from ${place}`);
+  }
+  p.openOn();
+  p.fs().click();
+  x.click();
+  assert.strictEqual(p.isOpen(), false, 'closed from full screen');
+});
+
 test('the place button says the place it is on, and the menu is closed until it is pressed', async () => {
   const p = await open();
   p.openOn();
