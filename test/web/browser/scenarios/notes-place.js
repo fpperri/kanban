@@ -106,7 +106,7 @@ module.exports = {
     check('drag: the head moves the palette by the pointer\'s move, and its size stays', near(moved.l, first.l - 200) && near(moved.t, first.t - 150) && near(moved.w, first.w) && near(moved.h, first.h), { first, moved });
     check('drag: and it selected no text', await ev(`window.getSelection().toString()===''`));
     const edge = await grabPoint();
-    await drag(edge, -edge.x, -edge.y);
+    await drag(edge, -3000, -3000);
     const corner = await pal();
     check('drag: it is held in the window: never left outside it', corner.l === 0 && corner.t === 0, corner);
     const back = await grabPoint();
@@ -127,11 +127,11 @@ module.exports = {
     const grown = await pal();
     check('size: the corner grip sizes it, the top-left stays', near(grown.l, placed.l) && near(grown.t, placed.t) && near(grown.w, placed.w + 100) && near(grown.h, placed.h + 30), { placed, grown });
     const grip2 = await centre('.np-grip');
-    await drag(grip2, -grip2.x, -grip2.y);
+    await drag(grip2, -3000, -3000);
     const least = await pal();
     check('size: it stops at 300 x 260', near(least.w, 300) && near(least.h, 260), least);
     const grip3 = await centre('.np-grip');
-    await drag(grip3, win.w - 1 - grip3.x, win.h - 1 - grip3.y);
+    await drag(grip3, 3000, 3000);
     const most = await pal();
     check('size: and at the window\'s edges', near(most.r, win.w) && near(most.b, win.h), most);
     const grip4 = await centre('.np-grip');
