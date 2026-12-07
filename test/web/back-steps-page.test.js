@@ -1090,6 +1090,12 @@ function noteMenuStandIn(s) {
   s.page.run('notesUi.menu = __noteMenu');
   return seen;
 }
+function placeMenuStandIn(s) {
+  const seen = { removed: 0 };
+  s.page.ctx.__placeMenu = { el: { contains: () => false, remove() { seen.removed++; } }, items: [] };
+  s.page.run('notesUi.placeMenu = __placeMenu');
+  return seen;
+}
 function fileListStandIn(s) {
   const seen = { open: true, bar: [] };
   const bar = { setAttribute: (name, value) => seen.bar.push([name, value]), focus() { seen.focused = true; } };
@@ -1134,6 +1140,18 @@ test('a note\'s own menu in the notes palette is closed by Back alone, before th
   await afterPopup(s);
 });
 
+test('the Place menu is closed by Back alone, before the palette it stands over', async () => {
+  const s = await selectedWithEntry({ palette: true });
+  s.activate();
+  s.page.run('openNotes({})');
+  const menu = placeMenuStandIn(s);
+  await s.back();
+  assert.deepStrictEqual([menu.removed, s.page.run('notesUi.placeMenu'), s.page.run('notesIsOpen()')], [1, null, true], 'the menu went and the palette stays');
+  await s.back();
+  assert.strictEqual(s.page.run('notesIsOpen()'), false, 'the next Back closes the palette');
+  await afterPopup(s);
+});
+
 test('the scratchpad\'s narrow file list is closed by Back alone, before the palette it stands in, and a row menu in it before the list', async () => {
   const s = await selectedWithEntry({ palette: true });
   s.activate();
@@ -1149,8 +1167,8 @@ test('the scratchpad\'s narrow file list is closed by Back alone, before the pal
   await afterPopup(s);
 });
 
-test('Back takes all sixteen layers down in the order Esc keeps, one per Back, with the four popups and the three inner layers among them', async () => {
-  const names = ['date-picker', 'group-dialog', 'tray', 'more-menu', 'menu-panel', 'menu', 'notifications', 'settings', 'edit-form', 'bulk-popup', 'note-menu', 'scratch-list', 'notes-palette', 'search-panel', 'light', 'selection'];
+test('Back takes all seventeen layers down in the order Esc keeps, one per Back, with the four popups and the four inner layers among them', async () => {
+  const names = ['date-picker', 'group-dialog', 'tray', 'more-menu', 'menu-panel', 'menu', 'notifications', 'settings', 'edit-form', 'bulk-popup', 'note-menu', 'place-menu', 'scratch-list', 'notes-palette', 'search-panel', 'light', 'selection'];
   const s = await selectedWithEntry({ palette: true, menu: true });
   atPhoneWidth(s);
   s.activate();
@@ -1161,6 +1179,7 @@ test('Back takes all sixteen layers down in the order Esc keeps, one per Back, w
   s.page.run('setSearchPanelOpen(true)');
   s.page.run('openNotes({})');
   const note = noteMenuStandIn(s);
+  const place = placeMenuStandIn(s);
   const list = fileListStandIn(s);
   for (const sel of ['#notif-modal', '#prefs-sheet', '#modal', '#bulk-status', '#tray-sheet']) s.elements[sel].classList.remove('hidden');
   s.page.run('openGroupDialog("Group", { querySelector: () => null })');
@@ -1168,7 +1187,7 @@ test('Back takes all sixteen layers down in the order Esc keeps, one per Back, w
   const up = () => names.filter((name) => ({
     'date-picker': s.page.run('datePickerFor') !== null, 'group-dialog': s.shown('#group-dialog'), tray: s.shown('#tray-sheet'),
     'more-menu': s.page.run('moreMenuIsOpen()'), 'menu-panel': s.page.run('menuNestOpenTopGroup() !== null'), menu: s.menuOpen(), notifications: s.shown('#notif-modal'), settings: s.shown('#prefs-sheet'),
-    'edit-form': s.shown('#modal'), 'bulk-popup': s.shown('#bulk-status'), 'note-menu': note.removed === 0, 'scratch-list': list.open, 'notes-palette': s.page.run('notesUi.sub') !== null,
+    'edit-form': s.shown('#modal'), 'bulk-popup': s.shown('#bulk-status'), 'note-menu': note.removed === 0, 'place-menu': place.removed === 0, 'scratch-list': list.open, 'notes-palette': s.page.run('notesUi.sub') !== null,
     'search-panel': s.page.run('searchPanelOpen'), light: s.litId() !== null, selection: s.picked().length > 0,
   })[name]);
   const seen = [up().join()];
