@@ -645,6 +645,7 @@ function notesSetPlace(place) {
   const u = notesUi;
   if (!NOTE_PLACES.includes(place)) return;
   notesPlace();
+  notesPlaceMenuClose(false);
   u.place = place;
   const storage = prefsStorage();
   if (storage) notePlaceSave(storage, state.projectName, place);
@@ -757,6 +758,7 @@ function onNotesPlaceMenuKey(e) {
 // The boxes are measured at the width fullscreen changed, and the room they may take has changed too.
 function notesFullscreenChanged() {
   const u = notesUi;
+  notesPlaceMenuClose(true); // a menu open under Alt+Enter would stand at the old box's button
   notesDockSync();
   if (!u.sub) return;
   notesGrow();
@@ -1836,8 +1838,8 @@ function onNotesEscape(e) {
   notesEscape();
 }
 
-// A mouse press outside the palette closes a note's menu and nothing else: the dock leaves the board in
-// use beside it, so a press there does not close the palette (Esc does).
+// A mouse press outside the palette closes a note's menu or the Place menu and nothing else: the palette's
+// place leaves the board in use beside it, so a press there does not close the palette (Esc does).
 function onNotesPointer(e) {
   const u = notesUi;
   if (u.menu && !u.menu.el.contains(e.target) && !notesPressEcho()) notesMenuClose();

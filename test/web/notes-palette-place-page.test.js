@@ -366,6 +366,26 @@ test('the Full screen item of the menu toggles full screen, as the button does',
   assert.strictEqual(p.stored[FULL] && JSON.parse(p.stored[FULL]).notes, true);
 });
 
+test('Alt+Enter with the Place menu open toggles full screen and takes the menu away, so it is never left at a stale position', async () => {
+  const p = await open();
+  p.openOn();
+  p.placeBtn().click();
+  assert.ok(p.menu());
+  p.page.run("toggleModalFullscreen('notes')"); // what the document's Alt+Enter listener calls, with the focus in the menu
+  assert.ok(p.has('fullscreen'));
+  assert.strictEqual(p.menu(), null);
+  assert.strictEqual(p.placeBtn().getAttribute('aria-expanded'), 'false');
+});
+
+test('a place set while the menu is open takes the menu away', async () => {
+  const p = await open();
+  p.openOn();
+  p.placeBtn().click();
+  p.page.run("notesSetPlace('left')");
+  assert.strictEqual(p.menu(), null);
+  assert.strictEqual(p.dockedLeft(), true);
+});
+
 test('a place chosen from full screen leaves full screen for that place', async () => {
   const p = await open({ stored: { [FULL]: JSON.stringify({ notes: true }) } });
   p.openOn();
