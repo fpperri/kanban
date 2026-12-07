@@ -147,7 +147,7 @@ module.exports = {
     check('reload: the palette opens Floating where it was, as big as it was', await ev(`${PAL}.classList.contains('np-float')`) && near(again.l, kept.l) && near(again.t, kept.t) && near(again.w, kept.w) && near(again.h, kept.h), { kept, again });
 
     // --- the board stays in use; full screen and back; Esc ------------------------------------------------
-    const cardHead = await centre('#board .column-header');
+    const cardHead = await centre('#board .column-header .column-name'); // the name, never the header's sort dropdown, which would keep the next key
     await click(cardHead.x, cardHead.y);
     check('float: a click on the board leaves the palette open', await ev(PAL_UP));
     await key('Enter', { alt: true });
