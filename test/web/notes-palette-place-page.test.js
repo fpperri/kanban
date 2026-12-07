@@ -219,6 +219,34 @@ test('dragging is held in the window', async () => {
   p.pointer('pointerup', 0, 0);
 });
 
+test('a drag whose lift was never heard ends at the first move without a button, and keeps the box', async () => {
+  const p = await open();
+  p.openOn();
+  p.choose('float');
+  p.down(p.head(), 1300, 400);
+  p.pointer('pointermove', 1250, 350, { buttons: 1 });
+  p.pointer('pointermove', 900, 100, { buttons: 0 });
+  assert.deepStrictEqual(JSON.parse(p.stored[BOX]), { x: 1054, y: 234, w: 480, h: 700 }, 'kept as it stood at the last move with a button down');
+  p.pointer('pointermove', 100, 100, { buttons: 0 });
+  assert.strictEqual(p.vars().x, px(1054), 'a hover moves nothing');
+  assert.strictEqual(p.page.windowListeners.pointermove.length, 0, 'and no listener is left on the window');
+});
+
+test('a press on the head or the grip captures the pointer, so a drag out of the window is still heard, and lifting lets it go', async () => {
+  const p = await open();
+  p.openOn();
+  p.choose('float');
+  for (const [el, at] of [[p.head(), 1300], [p.grip(), 1584]]) {
+    const log = [];
+    el.setPointerCapture = (id) => log.push(['capture', id]);
+    el.releasePointerCapture = (id) => log.push(['release', id]);
+    p.down(el, at, 400, { pointerId: 7 });
+    assert.deepStrictEqual(log, [['capture', 7]]);
+    p.pointer('pointerup', at, 400, { pointerId: 7 });
+    assert.deepStrictEqual(log, [['capture', 7], ['release', 7]]);
+  }
+});
+
 test('a press on a button or a tab of the head does not drag', async () => {
   const p = await open();
   p.openOn();

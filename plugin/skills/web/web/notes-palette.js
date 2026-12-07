@@ -450,10 +450,10 @@ function notesBuild() {
   u.placeBtn.setAttribute('aria-expanded', 'false');
   u.head = notesEl('div', 'np-head');
   u.head.append(u.tabsEl, u.placeBtn, u.fsBtn);
-  u.head.addEventListener('pointerdown', (e) => notesDragStart(e, 'move'));
+  u.head.addEventListener('pointerdown', (e) => notesDragStart(e, 'move', u.head));
   u.grip = notesEl('div', 'np-grip');
   u.grip.setAttribute('aria-hidden', 'true');
-  u.grip.addEventListener('pointerdown', (e) => notesDragStart(e, 'size'));
+  u.grip.addEventListener('pointerdown', (e) => notesDragStart(e, 'size', u.grip));
   u.el = notesEl('section', 'notes-palette hidden');
   u.el.id = 'notes-palette';
   u.el.setAttribute('role', 'dialog');
@@ -653,13 +653,18 @@ function notesSetPlace(place) {
 }
 
 // A drag of the head moves a floating palette, a drag of the corner grip sizes it; both are held inside the
-// window, and the box is kept when the pointer lifts. A press on a button or a field of the head is theirs.
-function notesDragStart(e, mode) {
+// window, and the box is kept when the pointer lifts. A press on a button or a field of the head is theirs. The
+// pressed element captures the pointer, so a drag past the window's edge is still heard; a move that finds no
+// button down means the lift was missed (let go outside the page), and ends the drag as the lift would.
+function notesDragStart(e, mode, holder) {
   const u = notesUi;
   if (!u.sub || e.button || notesPlace() !== 'float' || u.el.classList.contains('fullscreen') || notesFullscreenLocked() !== null) return;
   if (mode === 'move' && e.target && e.target.closest && e.target.closest('button, input, select, textarea, a')) return;
   const from = { x: e.clientX, y: e.clientY, box: notesBox() };
+  if (e.preventDefault) e.preventDefault(); // no text selection begins under the drag
+  try { holder.setPointerCapture(e.pointerId); } catch (err) { /* a synthetic pointer can't be captured */ }
   const move = (ev) => {
+    if (ev.buttons === 0) { end(); return; }
     const dx = ev.clientX - from.x;
     const dy = ev.clientY - from.y;
     u.box = mode === 'move' ? notePlaceBoxMove(from.box, dx, dy, notesWindow()) : notePlaceBoxResize(from.box, dx, dy, notesWindow());
@@ -669,6 +674,7 @@ function notesDragStart(e, mode) {
     window.removeEventListener('pointermove', move);
     window.removeEventListener('pointerup', end);
     window.removeEventListener('pointercancel', end);
+    try { holder.releasePointerCapture(e.pointerId); } catch (err) { /* it was let go already */ }
     const storage = prefsStorage();
     if (storage && u.box) notePlaceBoxSave(storage, state.projectName, u.box);
   };
