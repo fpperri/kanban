@@ -2298,7 +2298,7 @@ button.np-note-card:hover { color: var(--accent); }
 .np-foot kbd { font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; padding: 0 4px; border: 1px solid var(--line-strong); border-radius: .15rem; color: var(--ink); background: var(--surface); }
 /* Fullscreen, as the card details have it: the palette fills the window, and the list, the Scratchpad tab's
    box and its Preview take the height the header, the note bar and the filter rows leave. */
-.np-head { display: flex; align-items: flex-end; gap: 8px; padding-right: 8px; }
+.np-head { display: flex; align-items: flex-end; gap: 8px; padding-right: 8px; container-type: inline-size; }
 .np-head .np-tabs { flex: 1 1 auto; min-width: 0; }
 .np-fs-btn { margin: 6px 0 0 auto; }
 .np-place-btn { margin: 6px 0 0 auto; }
@@ -2333,7 +2333,15 @@ button.np-note-card:hover { color: var(--accent); }
 .group-badge:hover, .group-badge:focus-visible { border-color: var(--accent); color: var(--accent); }
 .group-more { color: var(--mut); font-size: 0.72em; cursor: default; }
 .notes-palette [hidden] { display: none !important; }
-.np-tabs { display: flex; gap: 2px; padding: 8px 12px 0; }
+.np-tabs { display: flex; gap: 2px; padding: 8px 12px 0; overflow-x: auto; scrollbar-width: thin; }
+/* A group's four tabs and the head's two buttons are wider than the narrowest dock (340 px) or the least floating box (300 px):
+   below 420 px the tabs lose their key hints (their titles keep them) and some padding, and what still does not fit scrolls in its row,
+   never under the buttons. */
+@container (max-width: 420px) {
+  .np-tabs { padding-left: 8px; padding-right: 4px; }
+  .np-tab { padding-left: 6px; padding-right: 6px; flex: none; }
+  .np-tab::after { display: none; }
+}
 .np-tab { padding: 3px 10px; font-size: 0.78em; background: transparent; border: 1px solid transparent; border-bottom: 0; border-radius: .2rem .2rem 0 0; color: var(--mut); cursor: pointer; }
 .np-tab::after { content: attr(data-key); content: attr(data-key) / ""; margin-left: 6px; color: var(--mut); font-size: 0.85em; font-weight: 400; }
 .np-tab:hover { background: var(--hover-wash); color: var(--ink); }

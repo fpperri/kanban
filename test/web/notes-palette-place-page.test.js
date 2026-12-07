@@ -542,6 +542,9 @@ test('Floating is a panel from the saved box with a shadow, and the grip shows o
   assert.match(css, /\.notes-palette\.np-float:not\(\.fullscreen\) \.np-head\s*\{[^}]*cursor: move;/);
   assert.match(css, /\.notes-palette\.np-float:not\(\.fullscreen\) \.np-head\s*\{[^}]*user-select: none;/);
   assert.match(css, /\.np-grip\s*\{[^}]*user-select: none;/);
+  assert.match(css, /\.np-head \{[^}]*container-type: inline-size;/, 'the head is the container the narrow tab rules read');
+  assert.match(css, /\.np-tabs \{[^}]*overflow-x: auto;/, 'tabs that do not fit scroll in their row, never under the buttons');
+  assert.match(css, /@container \(max-width: 420px\) \{[\s\S]*?\.np-tab::after \{ display: none; \}/, 'a narrow head drops the key hints of its tabs');
 });
 
 test('the dock rules stand under the shared fullscreen box: the place rules are all for a palette that is not full screen', () => {

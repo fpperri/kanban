@@ -23,9 +23,10 @@ const ITEM = (place) => `${MENU} [data-place="${place}"]`;
 module.exports = {
   name: 'notes-place',
   board: 'notes',
+  alsoBoards: ['todos'],
   timeoutMs: 120000,
   async run(page) {
-    const { ev, open, waitFor, centre, click, key, mouse, check, shot } = page;
+    const { ev, send, open, waitFor, centre, click, key, mouse, check, shot } = page;
     const palUp = (ms) => waitFor(PAL_UP, ms || 3000);
     const openCard = async () => { await ev(`openNotes({ kind: 'card-notes', id: '7' })`); return palUp(); };
     const menuUp = (ms) => waitFor(`!!${q(MENU)}`, ms || 2500);
@@ -47,8 +48,9 @@ module.exports = {
       await mouse('mouseReleased', from.x + dx, from.y + dy);
     };
     const near = (a, b, tol = 2) => Math.abs(a - b) <= tol;
-    // A point on the head that is none of its buttons or tabs: the first one, from the left, whose element is the head or its tab row.
-    const grabPoint = () => ev(`(()=>{const h=${q('#notes-palette .np-head')}.getBoundingClientRect();const stop=${q('.np-place-btn')}.getBoundingClientRect().left-4;const y=h.bottom-6;for(let x=h.left+8;x<stop;x+=8){const t=document.elementFromPoint(x,y);if(t&&${PAL}.contains(t)&&!t.closest('button,input,select'))return {x,y,ok:true}}return {x:h.left+8,y,ok:false}})()`);
+    // A point on the head that is none of its buttons or tabs: scanned over the head's whole box, from the left and the top, for the
+    // first one whose element is the head or its tab row and not a control; ok is false only where there is none.
+    const grabPoint = () => ev(`(()=>{const h=${q('#notes-palette .np-head')}.getBoundingClientRect();const stop=${q('.np-place-btn')}.getBoundingClientRect().left-4;for(let y=h.bottom-4;y>h.top+2;y-=4){for(let x=h.left+6;x<stop;x+=6){const t=document.elementFromPoint(x,y);if(t&&${PAL}.contains(t)&&!t.closest('button,input,select,textarea,a'))return {x,y,ok:true}}}return {x:h.left+8,y:h.bottom-6,ok:false}})()`);
 
     await open('/', 'notes');
     check('place: the Board draws', await waitFor(`document.querySelectorAll('#board .card-el').length>20`, 10000));
@@ -102,12 +104,13 @@ module.exports = {
     await drag(grab, -200, -150);
     const moved = await pal();
     check('drag: the head moves the palette by the pointer\'s move, and its size stays', near(moved.l, first.l - 200) && near(moved.t, first.t - 150) && near(moved.w, first.w) && near(moved.h, first.h), { first, moved });
+    check('drag: and it selected no text', await ev(`window.getSelection().toString()===''`));
     const edge = await grabPoint();
-    await drag(edge, -3000, -3000);
+    await drag(edge, -edge.x, -edge.y);
     const corner = await pal();
     check('drag: it is held in the window: never left outside it', corner.l === 0 && corner.t === 0, corner);
     const back = await grabPoint();
-    await drag(back, 340, 260);
+    await drag(back, 340 - corner.l, 260 - corner.t);
     const placed = await pal();
     check('drag: and moved again from there', near(placed.l, 340) && near(placed.t, 260), placed);
     await ev(`${q('.np-place-btn')}.focus()`);
@@ -120,15 +123,15 @@ module.exports = {
 
     // --- size by the corner -------------------------------------------------------------------------------
     const grip = await centre('.np-grip');
-    await drag(grip, 100, 60);
+    await drag(grip, 100, 30);
     const grown = await pal();
-    check('size: the corner grip sizes it, the top-left stays', near(grown.l, placed.l) && near(grown.t, placed.t) && near(grown.w, placed.w + 100) && near(grown.h, placed.h + 60), { placed, grown });
+    check('size: the corner grip sizes it, the top-left stays', near(grown.l, placed.l) && near(grown.t, placed.t) && near(grown.w, placed.w + 100) && near(grown.h, placed.h + 30), { placed, grown });
     const grip2 = await centre('.np-grip');
-    await drag(grip2, -3000, -3000);
+    await drag(grip2, -grip2.x, -grip2.y);
     const least = await pal();
     check('size: it stops at 300 x 260', near(least.w, 300) && near(least.h, 260), least);
     const grip3 = await centre('.np-grip');
-    await drag(grip3, 3000, 3000);
+    await drag(grip3, win.w - 1 - grip3.x, win.h - 1 - grip3.y);
     const most = await pal();
     check('size: and at the window\'s edges', near(most.r, win.w) && near(most.b, win.h), most);
     const grip4 = await centre('.np-grip');
@@ -167,5 +170,24 @@ module.exports = {
       return false;
     })());
     check('esc: and the board has its room back', await waitFor(`!${BODY_HAS('notes-docked')}`, 2500) && near((await board()).w, before.w));
+
+    // --- the head of a group's palette, with four tabs and two buttons, in the narrowest dock and the least floating box --------
+    await send('Emulation.setDeviceMetricsOverride', { width: 1000, height: 800, deviceScaleFactor: 1, mobile: false });
+    await open('/?view=board', 'todos');
+    check('tabs: the todos board draws', await waitFor(`document.querySelectorAll('#board .card-el').length>20`, 10000));
+    await ev(`openNotes({ kind: 'group', gid: 'I2' })`);
+    check('tabs: the group opens its palette with four tabs', await palUp() && await ev(`[...document.querySelectorAll('#notes-palette .np-tab')].map((b)=>b.textContent).join()`) === 'Notes,Group,Scratchpad,Todos');
+    const HEAD = `(()=>{const r=(e)=>{const b=e.getBoundingClientRect();return {l:Math.round(b.left),t:Math.round(b.top),r:Math.round(b.right),b:Math.round(b.bottom)}};const row=${q('#notes-palette .np-tabs')};return {w:Math.round(${PAL}.getBoundingClientRect().width),row:r(row),rowScroll:[row.scrollWidth,row.clientWidth],tabs:[...row.children].map(r),place:r(${q('.np-place-btn')}),fs:r(${q('#notes-fullscreen-btn')}),head:r(${q('#notes-palette .np-head')})}})()`;
+    const headFits = (m, scrolls) => m.tabs.length === 4 && m.tabs.every((t) => t.t === m.tabs[0].t && t.b === m.tabs[0].b) && m.tabs.every((t, i) => i === 0 || t.l >= m.tabs[i - 1].r) && m.row.r <= m.place.l && m.place.r <= m.fs.l && (scrolls ? m.rowScroll[0] > m.rowScroll[1] : m.tabs[3].r <= m.row.r);
+    const right4 = await ev(HEAD);
+    check('tabs: in the 340 px Right dock the four tabs stand on one line, apart from each other and from the place and full screen buttons', near(right4.w, 340) && headFits(right4), right4);
+    await choose('left');
+    const left4 = await ev(HEAD);
+    check('tabs: and in the 340 px Left dock', near(left4.w, 340) && headFits(left4), left4);
+    await choose('float');
+    const grip5 = await centre('.np-grip');
+    await drag(grip5, -grip5.x, -grip5.y);
+    const least4 = await ev(HEAD);
+    check('tabs: and in Floating at its least width, 300 px, where the row scrolls beside the buttons and not under them', near(least4.w, 300) && headFits(least4, true), least4);
   },
 };
