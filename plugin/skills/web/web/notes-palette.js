@@ -746,6 +746,7 @@ function notesPlaceMenuOpen() {
 function onNotesPlaceMenuKey(e) {
   const m = notesUi.placeMenu;
   if (!m) return;
+  if (e.key === 'Enter' && e.altKey) return; // Alt+Enter is the page's full screen key, whatever has the focus
   if (e.key === 'Enter' || e.key === ' ') { e.stopPropagation(); return; } // the focused item's own press
   e.preventDefault();
   e.stopImmediatePropagation();

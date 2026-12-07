@@ -386,7 +386,8 @@ test('Alt+Enter with the Place menu open toggles full screen and takes the menu 
   p.openOn();
   p.placeBtn().click();
   assert.ok(p.menu());
-  p.page.run("toggleModalFullscreen('notes')"); // what the document's Alt+Enter listener calls, with the focus in the menu
+  p.page.run("document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.altKey) toggleModalFullscreen('notes'); })"); // the page's own Alt+Enter listener (app.js), which this page does not load
+  p.page.fireDocument('keydown', { key: 'Enter', altKey: true, shiftKey: false, ctrlKey: false, metaKey: false, target: p.menu().querySelector('.np-place-item') }, { honorStop: true });
   assert.ok(p.has('fullscreen'));
   assert.strictEqual(p.menu(), null);
   assert.strictEqual(p.placeBtn().getAttribute('aria-expanded'), 'false');
