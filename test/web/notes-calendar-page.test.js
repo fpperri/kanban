@@ -366,7 +366,7 @@ test('a click on a block opens what a click on that note\'s chip opens: its card
     return JSON.parse(JSON.stringify(opened)); // each page is its own VM, with its own Object
   };
   for (const target of ['7', '']) {
-    const asBlock = await clicked([ranged('2026-10-15', target, '10:40', '45m', 'work')], '.cal-note-block');
+    const asBlock = await clicked([ranged('2026-10-15', target, '10:40', '45m', 'work', 0)], '.cal-note-block');
     const asChip = await clicked([note('2026-10-15', target, '10:40', '@human', 'work')], '.cal-note-chip');
     assert.strictEqual(asBlock.length, 1);
     assert.deepStrictEqual(asBlock, asChip, target ? 'a card' : 'no card');
@@ -684,4 +684,105 @@ test('a press on a range\'s block body still moves it, edge handles or not', asy
   const p = await dragPage([block]);
   await p.drag(p.blocks()[0], [350, 430], [350, 490]);
   assert.deepStrictEqual(p.calls.map((c) => c.body.at), ['12:00']);
+});
+
+// --- a chip opens its note's row focused ---------------------------------------------------------------
+
+const FOCUS_NOTES = [
+  note('2026-10-15', '7', '09:30', '@human', 'first on seven', 0),
+  note('2026-10-15', '7', '11:00', '@human', 'second on seven', 1),
+  note('2026-10-15', '22', '14:10', '@afk', 'on twenty-two', 2),
+  note('2026-10-15', '', '16:00', '@human', 'on nothing', 3),
+  ranged('2026-10-15', '7', '12:30', '45m', 'a range on seven', 4),
+];
+const rowOf = (p, text) => p.all('.np-note').find((r) => p.text(r.querySelector('.np-note-text')) === text);
+const chipOf = (p, text) => p.col('2026-10-15').querySelectorAll('.cal-note-chip').find((c) => c.title.endsWith(text));
+
+async function focusPage(over = {}) {
+  const p = await weekWith(FOCUS_NOTES, over.mode);
+  p.all = (sel) => p.page.run('notesUi').el.querySelectorAll(sel);
+  p.text = (el) => el.textContent + el.children.map(p.text).join('');
+  p.ui = () => p.page.run('notesUi');
+  p.active = () => p.doc.activeElement;
+  return p;
+}
+
+test('a chip of a note about a card opens the palette on that card with the note\'s row focused, and the write box has not the focus', async () => {
+  const p = await focusPage();
+  chipOf(p, 'second on seven').click();
+  const row = rowOf(p, 'second on seven');
+  assert.ok(row, 'the row is listed');
+  assert.strictEqual(p.active().uid, row.uid);
+  assert.notStrictEqual(p.active().uid, p.ui().input.uid);
+  assert.strictEqual(p.ui().hi, p.all('.np-note').indexOf(row));
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(p.ui().sub)), { kind: 'card', id: '7', day: '2026-10-15', at: '11:00' });
+});
+
+test('a block of a range opens the palette with the range note\'s row focused', async () => {
+  const p = await focusPage();
+  p.blocks()[0].click();
+  assert.strictEqual(p.active().uid, rowOf(p, 'a range on seven').uid);
+});
+
+test('a chip of a note about no card opens its half hour with that note\'s row focused', async () => {
+  const p = await focusPage();
+  chipOf(p, 'on nothing').click();
+  assert.strictEqual(p.ui().sub.kind, 'slot');
+  assert.strictEqual(p.active().uid, rowOf(p, 'on nothing').uid);
+});
+
+test('with the palette already open, a click on another note\'s chip moves the focus to that note\'s row', async () => {
+  const p = await focusPage();
+  p.page.ctx.innerWidth = 1200;
+  chipOf(p, 'first on seven').click();
+  assert.strictEqual(p.active().uid, rowOf(p, 'first on seven').uid);
+  chipOf(p, 'second on seven').click();
+  assert.strictEqual(p.active().uid, rowOf(p, 'second on seven').uid);
+  assert.ok(p.doc.body.classList.contains('notes-docked'), 'still the dock');
+  chipOf(p, 'on twenty-two').click();
+  assert.strictEqual(p.ui().sub.id, '22');
+  assert.strictEqual(p.active().uid, rowOf(p, 'on twenty-two').uid);
+});
+
+test('a row the kept filter hides is not focused: the write box takes the focus, as before', async () => {
+  const p = await focusPage();
+  chipOf(p, 'first on seven').click();
+  p.ui().filter.value = 'second';
+  p.page.run('notesPaint()');
+  chipOf(p, 'first on seven').click();
+  assert.strictEqual(p.ui().filter.value, 'second', 'the filter is kept for the same subject');
+  assert.deepStrictEqual(p.all('.np-note').map((r) => p.text(r.querySelector('.np-note-text'))), ['second on seven'], 'the list still holds the note the filter lets through');
+  assert.strictEqual(p.active().uid, p.ui().input.uid);
+  assert.strictEqual(p.ui().hi, -1);
+});
+
+test('a count bubble, the untimed box and an empty hour open with the write box focused and no row focused', async () => {
+  const notes = [...FOCUS_NOTES, note('2026-10-15', '3', '09:40', '@human', 'beside the first', 5), note('2026-10-15', '3', null, '@human', 'untimed one', 6)];
+  const p = await weekWith(notes);
+  p.all = (sel) => p.page.run('notesUi').el.querySelectorAll(sel);
+  const bubble = p.col('2026-10-15').querySelectorAll('.cal-note-bubble')[0];
+  bubble.click();
+  assert.strictEqual(p.doc.activeElement.uid, p.page.run('notesUi').input.uid);
+  assert.strictEqual(p.page.run('notesUi.hi'), -1);
+  p.page.run('notesClose()');
+  p.host.querySelectorAll('.cal-tg-allday .cal-note-untimed')[0].click();
+  assert.strictEqual(p.doc.activeElement.uid, p.page.run('notesUi').input.uid);
+  assert.strictEqual(p.page.run('notesUi.hi'), -1);
+});
+
+test('from the focused row the row keys work: an arrow moves to the next row', async () => {
+  const p = await focusPage();
+  chipOf(p, 'second on seven').click();
+  const start = p.all('.np-note').findIndex((r) => r.uid === p.active().uid);
+  assert.strictEqual(start, 1, 'between the other two');
+  p.ui().body.fire('keydown', { key: 'ArrowDown', shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, repeat: false, target: p.active(), preventDefault() {}, stopPropagation() {} });
+  assert.strictEqual(p.ui().hi, 2);
+  assert.strictEqual(p.active().uid, p.all('.np-note')[2].uid);
+});
+
+test('a card\'s note count, and the n key, open the palette with no row focused', async () => {
+  const p = await focusPage();
+  p.page.run("openNotes({ kind: 'card-notes', id: '7' })");
+  assert.strictEqual(p.active().uid, p.ui().input.uid);
+  assert.strictEqual(p.ui().hi, -1);
 });

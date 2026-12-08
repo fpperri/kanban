@@ -319,8 +319,10 @@ function noteSlotRequest(day, slot) {
 
 // A chip is one note: the palette opens on that note's card or group, at the note's time. A
 // note about nothing has no subject to open on, so it opens its half hour, as a bubble does.
+// `focus` names the note, by its file and its place in it, so the palette focuses its row.
 function noteChipRequest(note, slot) {
-  return note.target ? { target: note.target, day: note.day, at: note.at } : noteSlotRequest(note.day, slot);
+  const focus = { file: note.file, index: note.index };
+  return note.target ? { target: note.target, day: note.day, at: note.at, focus } : { ...noteSlotRequest(note.day, slot), focus };
 }
 
 function noteUntimedRequest(day) {
