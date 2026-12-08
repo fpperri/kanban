@@ -98,9 +98,11 @@ module.exports = {
     check('calnotes: a chip opens the palette on its note\'s card, at the chip\'s time', await palUp() && await ev(CHIP) === '#7 Port the zephyr schema' && await ev(DATE) === '2026-10-15', await ev(CHIP));
     check('calnotes: with the notes of that card, headed by day', JSON.stringify(await ev(SECTIONS)) === JSON.stringify(['2026-10-14|7|1', '2026-10-15|7|2']), await ev(SECTIONS));
     check('calnotes: and the time field starts at the chip\'s time', await ev(`${q('.np-time')}.value`) === '09:30');
+    check('calnotes: the clicked note has its row focused, and the write box has not the focus', await ev(`(()=>{const a=document.activeElement;const c=document.querySelector(${JSON.stringify(slotEl('2026-10-15', 570))});return !!a&&!!c&&a.classList.contains('np-note')&&a.dataset.noteFile===c.dataset.noteFile&&a.dataset.noteIndex===c.dataset.noteIndex})()`), await ev(`document.activeElement.className`));
     check('calnotes: Esc closes the palette, which would cover the next one', await closePalette());
     await press(slotEl('2026-10-15', 600));
     check('calnotes: a count bubble opens it on that half hour', await waitFor(`${CHIP}==='no card'&&${DATE}==='2026-10-15'&&${q('.np-time')}.value==='10:00'`, 3000), await ev(CHIP));
+    check('calnotes: and focuses no row', await ev(`!document.activeElement.classList.contains('np-note')`), await ev(`document.activeElement.className`));
     check('calnotes: with both notes, headed by their cards', JSON.stringify(await ev(SECTIONS)) === JSON.stringify(['2026-10-15|22|1', '2026-10-15|3|1']), await ev(SECTIONS));
     check('calnotes: Esc closes it again', await closePalette());
     await press('#calendar-view .cal-note-untimed');
