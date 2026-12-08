@@ -3672,7 +3672,7 @@ function scheduleBackSync() {
 // The layers above the page that Esc and a Back both close, by the names back-steps.js puts in Esc's order
 // (BACK_STEP_ORDER): the in-page question, the popups that take Esc in a listener of their own (the date
 // picker, the group dialog, the tray), the menus (an open panel of the card menu before the menu), the popups, a
-// note's own menu and the scratchpad's narrow file list (each takes Esc in a listener of its own, before the
+// note's own menu, the palette's Place menu and the scratchpad's narrow file list (each takes Esc in a listener of its own, before the
 // palette that holds them), the notes palette, the search panel. The Esc
 // listener walks the same list, with the card details (a Back leaves them to the browser's history) and a
 // popup it has no closer for, so there is one order and one set of closers. The four popups with a listener
@@ -3695,6 +3695,7 @@ function standingLayers(forEsc) {
   if (bulkPopupOpen()) layers.push('bulk-popup');
   if (forEsc && anyModalOpen()) layers.push('other-popup'); // defensive catch-all: any future .modal-backdrop popup not listed above
   if (notesUi.menu) layers.push('note-menu');
+  if (notesUi.placeMenu) layers.push('place-menu');
   if (spfOpenList()) layers.push('scratch-list');
   if (notesIsOpen()) layers.push('notes-palette');
   if (searchPanelOpen) layers.push('search-panel');
@@ -3720,6 +3721,7 @@ function takeLayer(step, e) {
   else if (step === 'menu-panel') menuNestStepBack();
   else if (step === 'menu') hideContextMenu();
   else if (step === 'note-menu') notesMenuClose();
+  else if (step === 'place-menu') notesPlaceMenuClose(true);
   else if (step === 'scratch-list') spfCloseList(true);
   else if (step === 'notifications') closeNotifModal();
   else if (step === 'settings') settingsStepBack();

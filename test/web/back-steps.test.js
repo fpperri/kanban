@@ -113,10 +113,10 @@ test('the entry waits out the double-tap window before it is kept, so a double t
 // listener), the date picker, the group dialog and the tray (document listeners that run before the chain),
 // then the chain the keydown listener walks: the More menu, the open panel of the card menu (a listener of its own
 // in the menu, taken first), the card menu, the notifications, the preferences sheet, the card details, the edit
-// form, a bulk popup, any other popup, then a note's own menu and the scratchpad's narrow file list (listeners of
+// form, a bulk popup, any other popup, then a note's own menu, the palette's Place menu and the scratchpad's narrow file list (listeners of
 // their own, ahead of the palette), the notes palette (which yields to every popup above it), the search panel,
 // the light and the selection.
-const ESC_ORDER = ['ask', 'date-picker', 'group-dialog', 'tray', 'more-menu', 'menu-panel', 'menu', 'notifications', 'settings', 'details', 'edit-form', 'bulk-popup', 'other-popup', 'note-menu', 'scratch-list', 'notes-palette', 'search-panel', 'light', 'selection'];
+const ESC_ORDER = ['ask', 'date-picker', 'group-dialog', 'tray', 'more-menu', 'menu-panel', 'menu', 'notifications', 'settings', 'details', 'edit-form', 'bulk-popup', 'other-popup', 'note-menu', 'place-menu', 'scratch-list', 'notes-palette', 'search-panel', 'light', 'selection'];
 
 test("Back takes the first thing standing in Esc's order, one at a time, and nothing when nothing stands", () => {
   ESC_ORDER.forEach((step, i) => {
@@ -156,6 +156,7 @@ test('the three inner layers close alone, each before the layer around it: a pan
   assert.strictEqual(backStep(['menu', 'menu-panel']), 'menu-panel', 'a panel closes before its menu');
   assert.strictEqual(backStep(['more-menu', 'menu-panel']), 'more-menu', 'the More menu is above the card menu and its panels');
   assert.strictEqual(backStep(['notes-palette', 'note-menu']), 'note-menu', 'a note\'s menu closes before the palette');
+  assert.strictEqual(backStep(['notes-palette', 'place-menu']), 'place-menu', 'the Place menu closes before the palette, as a note menu does');
   assert.strictEqual(backStep(['notes-palette', 'scratch-list']), 'scratch-list', 'the file list closes before the palette, which it stands in');
   assert.strictEqual(backStep(['scratch-list', 'note-menu']), 'note-menu', 'a row menu in the list keeps its own Esc, ahead of the list');
   for (const popup of ['menu', 'notifications', 'settings', 'edit-form', 'bulk-popup']) {
@@ -163,7 +164,7 @@ test('the three inner layers close alone, each before the layer around it: a pan
     assert.strictEqual(backStep(['scratch-list', popup]), popup, `and before the file list: ${popup}`);
   }
   assert.strictEqual(backStep(['light', 'search-panel', 'note-menu']), 'note-menu');
-  for (const step of ['menu-panel', 'note-menu', 'scratch-list']) {
+  for (const step of ['menu-panel', 'note-menu', 'place-menu', 'scratch-list']) {
     for (const over of [{ modalOpen: false, details: false }, { modalOpen: true, details: false }, { modalOpen: false, details: true }, { modalOpen: true, details: true }]) {
       assert.strictEqual(backPopAction({ phone: true, step, ...over }), 'step', `${step} is closed by a Back whatever stands under it: ${JSON.stringify(over)}`);
     }

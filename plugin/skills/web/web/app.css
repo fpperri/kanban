@@ -2168,6 +2168,16 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
 .text-edit-hint[hidden] { display: none; }
 .notes-palette.np-over-detail { z-index: 31; } /* over the card details, which sit at 30 */
 body.notes-docked main#board, body.notes-docked .map-view, body.notes-docked .calendar-view, body.notes-docked .gantt-view, body.notes-docked .graph-view { margin-right: var(--np-dock-w); }
+/* The palette's place (notes-palette.js notesDockSync, notes-place.js): Right is the dock above; Left is the same dock on the
+   left edge, and body.notes-dock-left gives the views their room on that side; Floating is a panel over the board
+   from the saved box (--np-fx, --np-fy, --np-fw, --np-fh), which nothing shrinks for. Full screen wins over all three. */
+.notes-palette.np-left:not(.fullscreen) { left: 0; right: auto; border-left-width: 0; border-right-width: 1px; }
+body.notes-docked.notes-dock-left main#board, body.notes-docked.notes-dock-left .map-view, body.notes-docked.notes-dock-left .calendar-view, body.notes-docked.notes-dock-left .gantt-view, body.notes-docked.notes-dock-left .graph-view { margin-right: 0; margin-left: var(--np-dock-w); }
+.notes-palette.np-float:not(.fullscreen) { top: var(--np-fy); left: var(--np-fx); right: auto; bottom: auto; width: var(--np-fw); height: var(--np-fh); border-width: 1px; border-radius: .2rem; box-shadow: var(--shadow-pop); }
+.np-grip { display: none; position: absolute; user-select: none; right: 0; bottom: 0; z-index: 1; width: 14px; height: 14px; cursor: nwse-resize; touch-action: none; background: linear-gradient(135deg, transparent 0 50%, var(--mut) 50% 62%, transparent 62% 76%, var(--mut) 76% 88%, transparent 88%); }
+.notes-palette.np-float:not(.fullscreen) .np-grip { display: block; }
+.notes-palette.np-float:not(.fullscreen) .np-head { cursor: move; user-select: none; touch-action: none; }
+.notes-palette.np-float:not(.fullscreen) .np-head button { cursor: pointer; }
 .np-bar { display: flex; flex-direction: column; gap: 4px; padding: 6px 10px; border-top: 1px solid var(--line); }
 .np-subject-row { display: none; align-items: center; gap: 4px 8px; flex-wrap: wrap; min-width: 0; }
 .notes-palette.np-focus .np-subject-row, .notes-palette.np-panel .np-subject-row { display: flex; }
@@ -2292,9 +2302,20 @@ button.np-note-card:hover { color: var(--accent); }
 .np-foot kbd { font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; padding: 0 4px; border: 1px solid var(--line-strong); border-radius: .15rem; color: var(--ink); background: var(--surface); }
 /* Fullscreen, as the card details have it: the palette fills the window, and the list, the Scratchpad tab's
    box and its Preview take the height the header, the note bar and the filter rows leave. */
-.np-head { display: flex; align-items: flex-end; gap: 8px; padding-right: 8px; }
+.np-head { display: flex; align-items: flex-end; gap: 8px; padding-right: 8px; container-type: inline-size; }
 .np-head .np-tabs { flex: 1 1 auto; min-width: 0; }
 .np-fs-btn { margin: 6px 0 0 auto; }
+.np-place-btn { margin: 6px 0 0 auto; }
+.np-place-btn + .np-fs-btn { margin-left: -4px; }
+.np-fs-btn + .np-close-btn { margin: 6px 0 0 -4px; }
+/* The Place menu is the card menu's look with an icon before each item; the check and the key sit at the right. */
+.context-menu.np-place-menu { min-width: 190px; }
+.np-place-title { padding: 2px 10px 4px; color: var(--mut); font-size: 0.68em; letter-spacing: .06em; text-transform: uppercase; }
+.context-menu.np-place-menu button { display: flex; align-items: center; justify-content: flex-start; gap: 10px; }
+.np-place-menu svg { width: 22px; height: 16px; flex: none; }
+.np-place-menu button[aria-checked="true"] { color: var(--accent); }
+.np-place-menu button[aria-checked="true"]::after { content: "✓"; content: "✓" / ""; margin-left: auto; }
+.context-menu.np-place-menu button[data-hint]::after { margin-left: auto; padding-left: 24px; }
 /* The shared box is the .modal.fullscreen rule above. Whether the palette has a choice at a width, or is
    always full screen (a phone, as the card details are), is notes-palette.js's NOTES_FULLSCREEN_MIN_WIDTH,
    not a media query: the class is set from it. */
@@ -2317,7 +2338,16 @@ button.np-note-card:hover { color: var(--accent); }
 .group-badge:hover, .group-badge:focus-visible { border-color: var(--accent); color: var(--accent); }
 .group-more { color: var(--mut); font-size: 0.72em; cursor: default; }
 .notes-palette [hidden] { display: none !important; }
-.np-tabs { display: flex; gap: 2px; padding: 8px 12px 0; }
+.np-tabs { display: flex; gap: 2px; padding: 8px 12px 0; overflow-x: auto; scrollbar-width: thin; }
+/* A group's four tabs and the head's two buttons are wider than the narrowest dock (340 px) or the least floating box (300 px):
+   below 420 px the tabs lose their key hints (their titles keep them) and some padding, and what still does not fit scrolls in its row,
+   never under the buttons. */
+@container (max-width: 420px) {
+  .np-tabs { padding-left: 4px; padding-right: 2px; gap: 0; }
+  .np-tabs .np-tab { padding-left: 6px; padding-right: 6px; flex: none; }
+  .np-tab::after { display: none; }
+  .np-head .icon-btn { width: 26px; }
+}
 .np-tab { padding: 3px 10px; font-size: 0.78em; background: transparent; border: 1px solid transparent; border-bottom: 0; border-radius: .2rem .2rem 0 0; color: var(--mut); cursor: pointer; }
 .np-tab::after { content: attr(data-key); content: attr(data-key) / ""; margin-left: 6px; color: var(--mut); font-size: 0.85em; font-weight: 400; }
 .np-tab:hover { background: var(--hover-wash); color: var(--ink); }

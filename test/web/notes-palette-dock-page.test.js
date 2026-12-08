@@ -127,7 +127,7 @@ test('the dock keeps writing as it was: Enter writes the note, and the box is em
 test('the box is pinned at the bottom: the notes fill the space above it, the preview and the keys go under it', async () => {
   const p = await open();
   p.openOn('7');
-  const order = p.pal().children.map((c) => c.classes.find((k) => /^np-(head|filter-row|body|bar|prev|foot)$/.test(k)));
+  const order = p.pal().children.map((c) => c.classes.find((k) => /^np-(head|filter-row|body|bar|prev|foot)$/.test(k))).filter(Boolean); // the floating grip is the palette's last child and no row
   assert.deepStrictEqual(order, ['np-head', 'np-filter-row', 'np-body', 'np-bar', 'np-prev', 'np-foot']);
 });
 
