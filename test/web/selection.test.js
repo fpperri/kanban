@@ -372,3 +372,30 @@ test('in a view whose plain click already opens the card, Enter adds nothing', (
 test('Enter with Shift, Ctrl or Cmd held is part of building a selection and opens nothing', () => {
   for (const mod of [{ shiftKey: true }, { ctrlKey: true }, { metaKey: true }]) assert.strictEqual(open(mod, 'selects'), 'none', JSON.stringify(mod));
 });
+
+// --- a box drawn in the Graph adds the cards inside it -----------------------------------------
+
+test('selectionAfterBox adds the cards not yet selected after the ones already selected, and removes none', () => {
+  const { selectionAfterBox } = require('../../plugin/skills/web/web/selection');
+  const start = addPart(addPart(NO_SELECTION, cardPart('5')), cardPart('7'));
+  const next = selectionAfterBox(['7', '9', '3'], { selection: start, resolved: new Set(['5', '7']), rangeStart: '7' });
+  assert.deepStrictEqual(next.selection.anchor, cardPart('5'));
+  assert.deepStrictEqual(next.selection.additions, [cardPart('7'), cardPart('9'), cardPart('3')]);
+  assert.strictEqual(next.rangeStart, '7', 'the range start stays');
+});
+
+test('selectionAfterBox on an empty selection makes the first card inside the anchor; no cards inside change nothing', () => {
+  const { selectionAfterBox } = require('../../plugin/skills/web/web/selection');
+  const next = selectionAfterBox(['4', '2'], { selection: NO_SELECTION, resolved: new Set(), rangeStart: null });
+  assert.deepStrictEqual(next.selection, { anchor: cardPart('4'), additions: [cardPart('2')] });
+  assert.strictEqual(next.rangeStart, '4');
+  const same = selectionAfterBox([], { selection: NO_SELECTION, resolved: new Set(), rangeStart: null });
+  assert.strictEqual(same.selection, NO_SELECTION);
+});
+
+test('selectionAfterBox leaves a card a query already selects to the query', () => {
+  const { selectionAfterBox } = require('../../plugin/skills/web/web/selection');
+  const start = { anchor: { kind: 'query', text: 'tag:web' }, additions: [] };
+  const next = selectionAfterBox(['1', '2'], { selection: start, resolved: new Set(['1']), rangeStart: null });
+  assert.deepStrictEqual(next.selection.additions, [cardPart('2')]);
+});

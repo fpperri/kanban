@@ -415,6 +415,14 @@ function selectionAfterClick(action, clicked, { selection, resolved, rangeStart,
   return { selection, rangeStart };
 }
 
+// A box drawn in the Graph (Shift+left drag) over the cards `ids`: each one not selected yet joins at the
+// end, as Shift+click adds one, so the box only adds. The range start stays, or is the anchor the box
+// made when nothing was selected.
+function selectionAfterBox(ids, { selection, resolved, rangeStart }) {
+  const next = ids.map(partId).filter((id) => !resolved.has(id)).reduce((sel, id) => addPart(sel, cardPart(id)), selection);
+  return { selection: next, rangeStart: selection.anchor ? rangeStart : rangeStartOf(next) };
+}
+
 // --- A search typed in the Graph is the anchor ----------------------------------
 // The Graph lights a selection and dims the rest, so a search typed there does not
 // hide cards: its text becomes the anchor, and its matches are the lit cards. An
@@ -679,7 +687,7 @@ function loneCard(selection) {
 }
 
 if (typeof module !== 'undefined' && module.exports) {
-  module.exports = { NO_SELECTION, selectionAfterPill, selectionAfterBoxEdit, pillQueriesDropped, pillQueriesAdded, typedQueryPart, isTypedAnchor, selectionAfterTyping, selectionOnViewSwitch, loneCard, cardPart, pathPart, treePart, queryPart, setAnchor, addPart, selectionFromParts, rangeStartOf, partsOf, partCards, resolveSelection, selectionWithoutCard, stepBack, selectionAfterEscape, escapeStage, pruneSelectionParts, isolateAfterWrite, boxHidingTerms, boxLightsMatches, typingTurnsIsolateOn, ISOLATING_REASONS, SELECTION_OWN_REASONS, PILL_EDITING_REASONS, writeKeepsSelection, writeIsCut, writeEditsPills, writeIsIsolateSwitch, writeSkipsJump, linkWriteReason, isolateRecord, isolateKeptFrom, cardMenuFor, selectionMenuFor, canvasMenuFor, partitionByMovable, dragPlan, archiveNeedsConfirm, rangeSelection, shownMatchIds, isHoverHighlighted, plainClickBehaviour, plainTapBehaviour, plainBehaviour, cardClickAction, graphDblClickOpens, selectionBeforeTap, cardOpenAction, shiftAddsRange, selectionAfterClick };
+  module.exports = { NO_SELECTION, selectionAfterPill, selectionAfterBoxEdit, pillQueriesDropped, pillQueriesAdded, typedQueryPart, isTypedAnchor, selectionAfterTyping, selectionOnViewSwitch, loneCard, cardPart, pathPart, treePart, queryPart, setAnchor, addPart, selectionFromParts, rangeStartOf, partsOf, partCards, resolveSelection, selectionWithoutCard, stepBack, selectionAfterEscape, escapeStage, pruneSelectionParts, isolateAfterWrite, boxHidingTerms, boxLightsMatches, typingTurnsIsolateOn, ISOLATING_REASONS, SELECTION_OWN_REASONS, PILL_EDITING_REASONS, writeKeepsSelection, writeIsCut, writeEditsPills, writeIsIsolateSwitch, writeSkipsJump, linkWriteReason, isolateRecord, isolateKeptFrom, cardMenuFor, selectionMenuFor, canvasMenuFor, partitionByMovable, dragPlan, archiveNeedsConfirm, rangeSelection, shownMatchIds, isHoverHighlighted, plainClickBehaviour, plainTapBehaviour, plainBehaviour, cardClickAction, graphDblClickOpens, selectionBeforeTap, cardOpenAction, shiftAddsRange, selectionAfterClick, selectionAfterBox };
 } else {
   window.NO_SELECTION = NO_SELECTION;
   window.selectionAfterPill = selectionAfterPill;
@@ -737,4 +745,5 @@ if (typeof module !== 'undefined' && module.exports) {
   window.cardOpenAction = cardOpenAction;
   window.shiftAddsRange = shiftAddsRange;
   window.selectionAfterClick = selectionAfterClick;
+  window.selectionAfterBox = selectionAfterBox;
 }

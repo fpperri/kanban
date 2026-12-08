@@ -6,7 +6,7 @@ const {
   graphLayoutHierarchy,
   graphLayout, graphSignature, graphLayoutCacheClear, graphFit,
   graphVisibleIds, graphZoomAt, graphPlan,
-  graphLinkPaths,
+  graphLinkPaths, graphBoxPick,
 } = require('../../plugin/skills/web/web/graph-model');
 const { sliceCards, sliceDepths } = require('../../plugin/skills/web/web/slices');
 
@@ -498,4 +498,12 @@ test('plan: no class, title or attribute the plan emits carries the icon name', 
   assert.ok(!/star/.test(node.cls));
   assert.ok(!/star/.test(node.title));
   assert.ok(!/star/.test(node.d));
+});
+
+test('graphBoxPick: the ids whose point is inside the box, from either corner, edges included, in the order given', () => {
+  const pts = [{ id: '1', x: 10, y: 10 }, { id: '2', x: 50, y: 50 }, { id: '3', x: 100, y: 20 }, { id: '4', x: 30, y: 30 }];
+  assert.deepStrictEqual(graphBoxPick(pts, { x: 0, y: 0 }, { x: 50, y: 50 }), ['1', '2', '4']);
+  assert.deepStrictEqual(graphBoxPick(pts, { x: 50, y: 50 }, { x: 0, y: 0 }), ['1', '2', '4'], 'dragged up and left');
+  assert.deepStrictEqual(graphBoxPick(pts, { x: 60, y: 0 }, { x: 120, y: 5 }), [], 'nothing inside');
+  assert.deepStrictEqual(graphBoxPick([], { x: 0, y: 0 }, { x: 9, y: 9 }), []);
 });
