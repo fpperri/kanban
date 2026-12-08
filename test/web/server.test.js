@@ -878,7 +878,8 @@ test('the detail popup title falls back to the prompt via cardTitleDisplay', asy
     const js = await (await fetch(`${base}/app.js`)).text();
     const fn = js.match(/async function openDetailModal\([\s\S]*?\n\}/)[0];
     assert.match(fn, /cardTitleDisplay\(data\)/, 'reuses the shared helper, no forked title-fallback logic');
-    assert.match(fn, /detail-title'\)\.textContent = `#\$\{data\.id\} \$\{titleDisplay\.text\}`/, 'the popup H2 uses the fallback text');
+    assert.match(fn, /detail-title-id'\)\.textContent = `#\$\{data\.id\}`/, 'the popup H2 leads with the id');
+    assert.match(fn, /detail-title-text'\)\.textContent = titleDisplay\.text/, 'the popup H2 uses the fallback text');
   });
 });
 

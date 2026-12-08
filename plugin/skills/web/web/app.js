@@ -3440,7 +3440,10 @@ async function openDetailModal(id, { quiet, onFail } = {}) {
   // view uses (cardTitleDisplay, card-title.js) — cardDetail (card-store.js)
   // carries `prompt` alongside title for exactly this.
   const titleDisplay = cardTitleDisplay(data);
-  $('#detail-title').textContent = `#${data.id} ${titleDisplay.text}`;
+  // The id rides its own left-to-right isolate (app.html), so it reads as one unit and the
+  // title alone decides which side the heading starts on (card-rendering.md, Text direction).
+  $('#detail-title-id').textContent = `#${data.id}`;
+  $('#detail-title-text').textContent = titleDisplay.text;
   $('#detail-title').classList.toggle('detail-title--prompt-fallback', titleDisplay.isPromptFallback);
   renderDetailKit();
   // Folders quiet, the file name in full ink: the part a reader looks for.

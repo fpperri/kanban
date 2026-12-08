@@ -94,6 +94,19 @@ test('markdown board: the fixture board plus card 22, whose body holds the const
   }
 });
 
+test('rtl board: the fixture board plus card 30, whose Arabic title, review, tag and body the text-direction scenario reads', () => {
+  const b = load('rtl');
+  assert.strictEqual(b.cards.length, 22);
+  const c = b.byId.get('30');
+  assert.strictEqual(c.title, 'مرحبا بالعالم (PR #12)');
+  assert.strictEqual(c.review, '«راجع الملخص» (PR #12) قبل الدمج');
+  assert.deepStrictEqual(c.tags, ['واجهة']);
+  for (const marker of ['مرحبا بالعالم (PR #12).', 'Hello world (PR #12).', '- البند الأول (PR #12)', '| العمود | القيمة |', '> اقتباس عربي (PR #12).', '```js']) {
+    assert.ok(c._rawBody.includes(marker), `card 30 holds ${marker}`);
+  }
+  assert.strictEqual(b.byId.get('1').title, 'Zephyr platform migration', 'card 1 is the English card the scenario compares with');
+});
+
 test('plan board config: a four-tier hierarchy, and story, task and bug types outside it', () => {
   const b = load('plan');
   const hierarchy = b.config.hierarchy;

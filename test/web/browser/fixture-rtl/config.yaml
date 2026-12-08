@@ -1,0 +1,4 @@
+name: rtl
+nextId: 31
+statuses: [backlog, todo, doing, done]
+priorities: [High, Normal, Low]
