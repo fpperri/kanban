@@ -388,16 +388,16 @@ test('the row\'s duration menu closes when its field leaves the list\'s view, an
   };
   const row = p.edit(1);
   const menu = () => p.doc.body.querySelectorAll('.np-edit-duration-menu')[0];
-  const [watch] = watchers;
+  const watch = watchers.find((w) => w.targets[0].classes.includes('np-edit-duration'));
   assert.ok(watch, 'the row watches its duration field');
-  assert.deepStrictEqual([watch.root === p.ui().body, watch.targets.map((t) => t.classes.join(' '))], [true, ['np-edit-duration']]);
+  assert.deepStrictEqual(watchers.map((w) => [w.root === p.ui().body, w.targets.map((t) => t.classes.join(' '))]), [[true, ['np-edit-time']], [true, ['np-edit-duration']]]);
   row.duration.fire('focus', {});
   watch.seen([{ isIntersecting: true }]);
   assert.strictEqual(menu().hidden, false);
   watch.seen([{ isIntersecting: false }]);
   assert.strictEqual(menu().hidden, true);
   p.find('.np-edit-cancel').click();
-  assert.strictEqual(watch.off, true);
+  assert.deepStrictEqual(watchers.map((w) => w.off), [true, true]);
 });
 
 test('Enter in the row\'s other fields saves it as before, and Shift+Enter in the text saves nothing', async () => {
@@ -417,4 +417,108 @@ test('Enter in the row\'s other fields saves it as before, and Shift+Enter in th
 test('the stylesheet gives the edit row\'s duration a field of its own', () => {
   assert.match(css, /^\.np-edit-duration-wrap \{[^}]*position: relative/m);
   assert.match(css, /^\.np-edit-duration \{[^}]*width: [\d.]+em/m);
+});
+
+// ---------- the edit row's time menu ----------
+
+const timeMenu = (p) => p.doc.body.querySelectorAll('.np-edit-time-menu')[0];
+const durationMenu = (p) => p.doc.body.querySelectorAll('.np-edit-duration-menu')[0];
+
+test('the row\'s time field has the write bar\'s time menu: Now, then every 15 minutes, open on focus', async () => {
+  const p = await openEdit();
+  const row = p.edit(0);
+  row.time.fire('focus', {});
+  assert.strictEqual(timeMenu(p).hidden, false);
+  const rows = timeMenu(p).children.map((c) => c.textContent);
+  assert.deepStrictEqual([rows[0], rows[1], rows[2], rows[rows.length - 1], rows.length], ['Now', '00:00', '00:15', '23:45', 97]);
+});
+
+test('picking Now in the row saves the note at the clock\'s time and keeps its day', async () => {
+  const p = await openEdit();
+  const row = p.edit(0);
+  row.time.fire('focus', {});
+  timeMenu(p).children[0].fire('mousedown', { preventDefault() {} });
+  assert.strictEqual(row.time.value, 'Now');
+  await p.save();
+  assert.deepStrictEqual(p.patches.map((b) => [b.at, b.ref.day]), [['16:40', '2026-11-03']]);
+  assert.strictEqual('day' in p.patches[0], false);
+});
+
+test('typing now, in any case, saves at the clock\'s time as it is when Save is pressed', async () => {
+  const p = await openEdit();
+  const row = p.edit(0);
+  p.type(row.time, 'NoW');
+  p.page.run('kanbanDays.setClock(() => new Date(2026, 10, 3, 17, 5))');
+  await p.save();
+  assert.deepStrictEqual(p.patches.map((b) => b.at), ['17:05']);
+});
+
+test('a time picked from the 15-minute steps is saved, and a typed HH:MM still is', async () => {
+  const p = await openEdit();
+  const row = p.edit(0);
+  row.time.fire('focus', {});
+  timeMenu(p).children[3].fire('mousedown', { preventDefault() {} });
+  assert.strictEqual(row.time.value, '00:30');
+  await p.save();
+  const again = p.edit(1);
+  p.type(again.time, '9.45');
+  await p.save();
+  assert.deepStrictEqual(p.patches.map((b) => b.at), ['00:30', '09:45']);
+});
+
+test('a blank time still saves the note untimed, and a bad one is refused with a toast that names Now', async () => {
+  const p = await openEdit();
+  const row = p.edit(1);
+  p.type(row.time, '');
+  await p.save();
+  assert.deepStrictEqual(p.patches.map((b) => b.at), ['']);
+  const bad = p.edit(1);
+  p.type(bad.time, '25:00');
+  await p.save();
+  assert.deepStrictEqual(p.toasts, ['25:00 is not a time; a time reads HH:MM or Now.']);
+  assert.strictEqual(p.patches.length, 1);
+});
+
+test('the duration menu reads Now as the clock\'s time, so it offers only lengths that end by midnight', async () => {
+  const p = await openEdit();
+  const row = p.edit(1);
+  p.page.run('kanbanDays.setClock(() => new Date(2026, 10, 3, 23, 10))');
+  p.type(row.time, 'now');
+  row.duration.fire('focus', {});
+  assert.deepStrictEqual(durationMenu(p).children.map((c) => c.textContent), ['15m', '30m', '45m']);
+});
+
+test('Enter with the time menu open puts its highlighted time in the field first, and the same Enter saves; Esc closes the menu before it cancels the edit', async () => {
+  const p = await openEdit();
+  const row = p.edit(1);
+  row.time.fire('focus', {});
+  rowKey(p, row.time, 'ArrowDown');
+  rowKey(p, row.time, 'Enter');
+  await p.page.settle();
+  assert.strictEqual(row.time.value, 'Now');
+  assert.deepStrictEqual(p.patches.map((b) => b.at), ['16:40']);
+  const second = p.edit(1);
+  second.time.fire('focus', {});
+  const esc = p.press(second.time, 'Escape');
+  assert.strictEqual(esc.stopped, true);
+  assert.strictEqual(timeMenu(p).hidden, true);
+  assert.ok(p.find('.np-edit-text'), 'the edit is still open');
+});
+
+test('only one menu of the edit row is open at a time, and both go when the edit ends', async () => {
+  const p = await openEdit();
+  const row = p.edit(1);
+  row.time.fire('focus', {});
+  row.time.fire('blur', {});
+  row.duration.fire('focus', {});
+  assert.deepStrictEqual([timeMenu(p).hidden, durationMenu(p).hidden], [true, false]);
+  row.duration.fire('blur', {});
+  row.time.fire('focus', {});
+  assert.deepStrictEqual([timeMenu(p).hidden, durationMenu(p).hidden], [false, true]);
+  p.find('.np-edit-cancel').click();
+  assert.strictEqual(p.page.run('notesUi.listMenus.size'), 0, 'neither menu is kept for the row');
+});
+
+test('the stylesheet gives the edit row\'s time a wrapper its menu hangs from', () => {
+  assert.match(css, /^\.np-edit-time-wrap \{[^}]*position: relative/m);
 });
