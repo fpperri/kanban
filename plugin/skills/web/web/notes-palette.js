@@ -789,7 +789,7 @@ function openNotes(req) {
   notesBuild();
   const u = notesUi;
   const ctx = notesCtx();
-  const sub = noteSubjectFrom(req || {}, { today: ctx.today, isGroup: (id) => notesGroup(id) !== null });
+  const sub = noteSubjectKept(u.sub, noteSubjectFrom(req || {}, { today: ctx.today, isGroup: (id) => notesGroup(id) !== null }), req);
   if (sub.kind === 'card' && !notesCard(sub.id)) return;
   if (sub.kind === 'group' && !notesGroup(sub.id)) return;
   if (!notesOn() && sub.kind !== 'group' && !(sub.kind === 'card' && (scratchpadOn() || todosOn()))) return;

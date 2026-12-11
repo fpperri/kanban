@@ -204,3 +204,54 @@ for (const layout of ['grouped', 'timeline']) {
     assert.ok(p.all('.np-note').find((r) => p.text(r.querySelector('.np-note-text')) === 'wrote late').classes.includes('np-new'));
   });
 }
+
+// --- an empty hour keeps the card ---------------------------------------------------------------------
+
+const HOUR = (day, h) => `openNotes(noteHourRequest('${day}', ${h * 60}))`;
+const writeNote = async (p, text) => { setBox(p, text); p.page.run('notesWrite()'); await p.settle(); };
+
+test('aimed at a card from an hour, the next empty hour clicked keeps the card: each note goes to it at its own hour', async () => {
+  const p = await open();
+  p.page.run(HOUR('2026-10-21', 10));
+  p.page.run("notesAim('7')");
+  await writeNote(p, 'first');
+  p.page.run(HOUR('2026-10-21', 11));
+  assert.deepStrictEqual([p.ui().sub.kind, p.ui().sub.id], ['card', '7']);
+  await writeNote(p, 'second');
+  assert.deepStrictEqual(p.calls.map((c) => [c.body.target, c.body.day, c.body.at, c.body.note]), [['7', '2026-10-21', '10:00', 'first'], ['7', '2026-10-21', '11:00', 'second']]);
+});
+
+test('opened on a card with n, an empty hour clicked keeps the card and takes the hour\'s day and time', async () => {
+  const p = await open();
+  p.page.run("openNotes({ kind: 'card-notes', id: '22' })");
+  p.page.run(HOUR('2026-10-22', 9));
+  await writeNote(p, 'kept');
+  assert.deepStrictEqual(p.calls.map((c) => [c.body.target, c.body.day, c.body.at]), [['22', '2026-10-22', '09:00']]);
+});
+
+test('closed, the palette lets the card go: the next empty hour opens on no card', async () => {
+  const p = await open();
+  p.page.run(HOUR('2026-10-21', 10));
+  p.page.run("notesAim('7')");
+  p.page.run('notesClose()');
+  p.page.run(HOUR('2026-10-21', 11));
+  assert.strictEqual(p.ui().sub.kind, 'slot');
+});
+
+test('the card cleared from its chip stays cleared: the next empty hour opens on no card', async () => {
+  const p = await open();
+  p.page.run(HOUR('2026-10-21', 10));
+  p.page.run("notesAim('7')");
+  p.page.run('notesClearChip()');
+  p.page.run(HOUR('2026-10-21', 11));
+  assert.strictEqual(p.ui().sub.kind, 'slot');
+});
+
+test('another card aimed at replaces the kept one, and the next empty hour keeps the new card', async () => {
+  const p = await open();
+  p.page.run(HOUR('2026-10-21', 10));
+  p.page.run("notesAim('7')");
+  p.page.run("notesAim('22')");
+  p.page.run(HOUR('2026-10-21', 12));
+  assert.deepStrictEqual([p.ui().sub.kind, p.ui().sub.id, p.ui().sub.at], ['card', '22', '12:00']);
+});

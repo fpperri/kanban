@@ -253,7 +253,7 @@ test('the untimed box opens the palette on the day\'s untimed notes', () => {
 });
 
 test('an empty hour opens the palette on that hour, and the time field starts at its first minute', () => {
-  assert.deepStrictEqual(c.noteHourRequest('2026-10-15', 613), { kind: 'slot', day: '2026-10-15', fromMin: 600, toMin: 660 });
+  assert.deepStrictEqual(c.noteHourRequest('2026-10-15', 613), { kind: 'slot', day: '2026-10-15', fromMin: 600, toMin: 660, keepsAim: true });
   const sub = n.noteSubjectFrom(c.noteHourRequest('2026-10-15', 659), { today: '2026-10-19', isGroup: () => false });
   assert.strictEqual(sub.at, '10:00');
 });
@@ -409,4 +409,49 @@ test('an edge drag leaves a range of 15 minutes at least, and the end may reach 
 test('an edge of a range that is already under 15 minutes can still be dragged longer, and one that is not on the grid keeps its other edge', () => {
   assert.deepStrictEqual(c.noteResizeFields(ranged(DAY, '10:00', '5m', 'short'), 'end', 630), { duration: '30m' });
   assert.deepStrictEqual(c.noteResizeFields(ranged(DAY, '10:07', '1h', 'off grid'), 'start', 585), { at: '09:45', duration: '1h22m' });
+});
+
+// An empty hour clicked while the palette is open on a card or a group keeps that card or group and
+// takes the hour's moment; every other request, and a palette on no card, opens what it names.
+test('an empty hour keeps the card the open palette is on and moves only the time', () => {
+  const o = { today: '2026-10-19', isGroup: () => false };
+  const was = n.noteSubjectAimed(n.noteSubjectFrom(c.noteHourRequest('2026-10-15', 601), o), '22');
+  const req = c.noteHourRequest('2026-10-15', 670);
+  const kept = n.noteSubjectKept(was, n.noteSubjectFrom(req, o), req);
+  assert.strictEqual(kept.kind, 'card');
+  assert.strictEqual(kept.id, '22');
+  assert.strictEqual(kept.at, '11:00');
+  assert.strictEqual(kept.day, '2026-10-15');
+});
+
+test('an empty hour on another day keeps the card and takes that day', () => {
+  const o = { today: '2026-10-19', isGroup: () => false };
+  const was = { kind: 'card', id: '7', day: '2026-10-19', clockDay: true };
+  const req = c.noteHourRequest('2026-10-16', 540);
+  const kept = n.noteSubjectKept(was, n.noteSubjectFrom(req, o), req);
+  assert.deepStrictEqual([kept.kind, kept.id, kept.day, kept.at], ['card', '7', '2026-10-16', '09:00']);
+});
+
+test('a group the palette is on is kept too', () => {
+  const o = { today: '2026-10-19', isGroup: () => true };
+  const req = c.noteHourRequest('2026-10-15', 600);
+  const kept = n.noteSubjectKept({ kind: 'group', id: 'g1', day: '2026-10-15' }, n.noteSubjectFrom(req, o), req);
+  assert.deepStrictEqual([kept.kind, kept.id, kept.at], ['group', 'g1', '10:00']);
+});
+
+test('no card kept: a closed palette, a palette on no card or on several, and any request but an empty hour', () => {
+  const o = { today: '2026-10-19', isGroup: () => false };
+  const hour = c.noteHourRequest('2026-10-15', 600);
+  const sub = n.noteSubjectFrom(hour, o);
+  const card = { kind: 'card', id: '7', day: '2026-10-15' };
+  assert.strictEqual(n.noteSubjectKept(null, sub, hour), sub);
+  assert.strictEqual(n.noteSubjectKept({ kind: 'slot', day: '2026-10-15', fromMin: 540, toMin: 600, at: '09:00' }, sub, hour), sub);
+  assert.strictEqual(n.noteSubjectKept({ kind: 'none', day: '2026-10-15' }, sub, hour), sub);
+  assert.strictEqual(n.noteSubjectKept({ kind: 'each', ids: ['7', '22'], day: '2026-10-15' }, sub, hour), sub);
+  const bubble = c.noteSlotRequest('2026-10-15', { fromMin: 600, toMin: 630 });
+  const bubbleSub = n.noteSubjectFrom(bubble, o);
+  assert.strictEqual(n.noteSubjectKept(card, bubbleSub, bubble), bubbleSub);
+  const untimed = c.noteUntimedRequest('2026-10-15');
+  const untimedSub = n.noteSubjectFrom(untimed, o);
+  assert.strictEqual(n.noteSubjectKept(card, untimedSub, untimed), untimedSub);
 });

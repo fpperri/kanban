@@ -330,9 +330,10 @@ function noteUntimedRequest(day) {
 }
 
 // A click on an empty part of a day's column, `rawMin` minutes from midnight: the hour it is in.
+// `keepsAim`: an open palette on a card or group stays on it and takes this hour (noteSubjectKept).
 function noteHourRequest(day, rawMin) {
   const hour = Math.max(0, Math.min(23, Math.floor(rawMin / 60)));
-  return { kind: 'slot', day, fromMin: hour * 60, toMin: hour * 60 + 60 };
+  return { kind: 'slot', day, fromMin: hour * 60, toMin: hour * 60 + 60, keepsAim: true };
 }
 
 const NOTES_CALENDAR_EXPORTS = {
