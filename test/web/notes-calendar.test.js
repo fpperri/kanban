@@ -388,11 +388,10 @@ test('the top edge changes the start and keeps the end, so it sends the time and
   assert.deepStrictEqual(c.noteResizeFields(block, 'end', 11 * 60), { duration: '30m' });
 });
 
-test('an edge drag that ends where it started sends nothing, and a note that is no range has no edge', () => {
+test('an edge drag that ends where it started sends nothing, and an untimed note has no edge', () => {
   const block = ranged(DAY, '10:30', '1h30m', 'block');
   assert.strictEqual(c.noteResizeFields(block, 'start', 630), null);
   assert.strictEqual(c.noteResizeFields(block, 'end', 720), null);
-  assert.strictEqual(c.noteResizeFields(note(DAY, '10:00', '7', 'point'), 'end', 700), null);
   assert.strictEqual(c.noteResizeFields(note(DAY, '', '7', 'untimed'), 'start', 600), null);
   assert.strictEqual(c.noteResizeFields(block, 'middle', 700), null);
 });
@@ -409,4 +408,33 @@ test('an edge drag leaves a range of 15 minutes at least, and the end may reach 
 test('an edge of a range that is already under 15 minutes can still be dragged longer, and one that is not on the grid keeps its other edge', () => {
   assert.deepStrictEqual(c.noteResizeFields(ranged(DAY, '10:00', '5m', 'short'), 'end', 630), { duration: '30m' });
   assert.deepStrictEqual(c.noteResizeFields(ranged(DAY, '10:07', '1h', 'off grid'), 'start', 585), { at: '09:45', duration: '1h22m' });
+});
+
+// --- a note with no duration has edges too -------------------------------------------------------------
+
+test('a point note\'s bottom edge dragged down gives it a length from its time to the edge', () => {
+  const point = note(DAY, '10:00', '7', 'point');
+  assert.deepStrictEqual(c.noteResizeFields(point, 'end', 11 * 60 + 30), { duration: '1h30m' });
+  assert.deepStrictEqual(c.noteResizeFields(point, 'end', 1500), { duration: '14h' }, 'as far as midnight');
+});
+
+test('a point note\'s top edge dragged up moves its time there and gives it the length back to where it was', () => {
+  const point = note(DAY, '10:00', '7', 'point');
+  assert.deepStrictEqual(c.noteResizeFields(point, 'start', 9 * 60), { at: '09:00', duration: '1h' });
+  assert.deepStrictEqual(c.noteResizeFields(point, 'start', -30), { at: '00:00', duration: '10h' });
+});
+
+test('a point note\'s edge dragged back to its time, or past it the wrong way, sends nothing', () => {
+  const point = note(DAY, '10:00', '7', 'point');
+  assert.strictEqual(c.noteResizeFields(point, 'end', 600), null);
+  assert.strictEqual(c.noteResizeFields(point, 'end', 9 * 60), null, 'the bottom edge dragged up');
+  assert.strictEqual(c.noteResizeFields(point, 'start', 600), null);
+  assert.strictEqual(c.noteResizeFields(point, 'start', 11 * 60), null, 'the top edge dragged down');
+});
+
+test('a point note\'s first length is 15 minutes at least, and one off the grid keeps its time', () => {
+  assert.deepStrictEqual(c.noteResizeFields(note(DAY, '10:10', '7', 'off grid'), 'end', 615), { duration: '15m' });
+  assert.deepStrictEqual(c.noteResizeFields(note(DAY, '10:10', '7', 'off grid'), 'end', 660), { duration: '50m' });
+  assert.deepStrictEqual(c.noteResizeFields(note(DAY, '10:10', '7', 'off grid'), 'start', 600), { at: '09:55', duration: '15m' });
+  assert.deepStrictEqual(c.noteResizeFields(note(DAY, '10:10', '7', 'off grid'), 'start', 540), { at: '09:00', duration: '1h10m' });
 });

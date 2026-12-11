@@ -161,13 +161,20 @@ function noteMoveFields(note, day, min) {
 // the minute the pointer put the edge at, already on the 15-minute grid. The top edge moves the start and
 // keeps the end, so it sends `at` and `duration`; the bottom edge moves the end and keeps the start, so it
 // sends `duration`. A range stays at least 15 minutes, and its end may reach 24:00 (a card's block stops at
-// 23:59). Null when the edge ends where it started, or for a note that is no range: a point note has no edge.
+// 23:59). A point note has edges too: its time is both ends, so either edge dragged away from it gives it a
+// length of 15 minutes at least. Null when the edge ends where it started, or for an untimed note.
 const NCAL_RANGE_MIN = 15;
 
 function noteResizeTarget(note, edge, min) {
   const start = nCalMinutes(note.at);
+  if (start === null) return null;
   const length = nCalLength(note);
-  if (start === null || length === null) return null;
+  // A note with no length grows from its time: an edge back at it, or dragged the wrong way past it, is no change.
+  if (length === null) {
+    if (edge === 'start') return min >= start ? start : Math.max(0, Math.min(start - NCAL_RANGE_MIN, min));
+    if (edge === 'end') return min <= start ? start : Math.max(start + NCAL_RANGE_MIN, Math.min(NCAL_DAY_MIN, min));
+    return null;
+  }
   if (edge === 'start') return Math.max(0, Math.min(start + length - NCAL_RANGE_MIN, min));
   if (edge === 'end') return Math.max(start + NCAL_RANGE_MIN, Math.min(NCAL_DAY_MIN, min));
   return null;
@@ -177,7 +184,7 @@ function noteResizeFields(note, edge, min) {
   const to = noteResizeTarget(note, edge, min);
   if (to === null) return null;
   const start = nCalMinutes(note.at);
-  const end = start + nCalLength(note);
+  const end = start + (nCalLength(note) || 0);
   if (edge === 'start') return to === start ? null : { at: NCAL_DURATIONS.hhmm(to), duration: NCAL_DURATIONS.formatDuration(end - to) };
   return to === end ? null : { duration: NCAL_DURATIONS.formatDuration(to - start) };
 }

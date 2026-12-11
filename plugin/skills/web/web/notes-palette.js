@@ -265,6 +265,7 @@ function notesCalendarSlot(day, slot, top, only) {
     if (note.target) el.append(notesEl('span', 'cal-note-id', `#${note.target}`));
     else el.append(notesGlyph());
     el.append(document.createTextNode(noteFirstWords(note.note, noteChipWords(calendarNotesStrip()))));
+    for (const edge of ['top', 'bottom']) el.append(notesEl('span', `cal-resize-handle ${edge}`)); // dragged, they give the note a length (onCalNoteDown)
   } else {
     el = notesCalendarButton('cal-note-bubble', noteSlotTip(slot), noteSlotRequest(day, slot));
     el.append(notesEl('b', 'cal-note-count', String(slot.notes.length)), notesEl('span', 'cal-note-ids', noteSlotTargets(slot.notes).join(' ')));
