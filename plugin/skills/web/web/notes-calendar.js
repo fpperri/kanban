@@ -172,11 +172,11 @@ function noteResizeTarget(note, edge, min) {
   // A note with no length grows from its time: an edge back at it, or dragged the wrong way past it, is no change.
   if (length === null) {
     if (edge === 'start') return min >= start ? start : Math.max(0, Math.min(start - NCAL_RANGE_MIN, min));
-    if (edge === 'end') return min <= start ? start : Math.max(start + NCAL_RANGE_MIN, Math.min(NCAL_DAY_MIN, min));
+    if (edge === 'end') return min <= start ? start : Math.min(NCAL_DAY_MIN, Math.max(start + NCAL_RANGE_MIN, min));
     return null;
   }
   if (edge === 'start') return Math.max(0, Math.min(start + length - NCAL_RANGE_MIN, min));
-  if (edge === 'end') return Math.max(start + NCAL_RANGE_MIN, Math.min(NCAL_DAY_MIN, min));
+  if (edge === 'end') return Math.min(NCAL_DAY_MIN, Math.max(start + NCAL_RANGE_MIN, min));
   return null;
 }
 
