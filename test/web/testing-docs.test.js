@@ -29,7 +29,7 @@ test('test:unit leaves the launcher test out and test:launcher runs it alone', (
   assert.strictEqual(pkg.scripts['test:launcher'], 'node --test test/web/launcher.test.js');
 });
 
-test('test:ci runs what the workflow runs, in order', () => {
+test('test:ci runs what the workflow runs on a push to main, in order', () => {
   const steps = pkg.scripts['test:ci'].split(' && ');
   assert.deepStrictEqual(steps, [
     'npm test', 'npm run test:browser', 'npm run test:browser -- --reverse',
@@ -58,7 +58,7 @@ test('the docs tests the testing doc lists are docs tests the check counts, and 
 
 test('the runner takes the flags the testing doc names, and reads the variables it names', () => {
   const flags = [...(/The browser runner takes ([^\n]*)/.exec(doc) || ['', ''])[1].matchAll(/`(--[\w-]+)/g)].map((m) => m[1]);
-  assert.deepStrictEqual(flags, ['--only', '--reverse', '--list', '--shots', '--plugin']);
+  assert.deepStrictEqual(flags, ['--only', '--reverse', '--shard', '--list', '--shots', '--plugin']);
   for (const flag of flags) assert.ok(runner.includes(flag), `run.js knows ${flag}`);
   for (const name of ['KANBAN_BROWSER_CPU_THROTTLE', 'CI']) {
     assert.ok(doc.includes(name), `the doc names ${name}`);

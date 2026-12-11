@@ -15,7 +15,7 @@ const names = (list) => list.map((s) => s.name);
 const ALL = [{ name: 'graph' }, { name: 'smoke' }, { name: 'third' }];
 
 test('no arguments run everything, with no screenshots and no fault', () => {
-  assert.deepStrictEqual(parseArgs([]), { shots: null, only: [], reverse: false, list: false, fault: null, plugin: null });
+  assert.deepStrictEqual(parseArgs([]), { shots: null, only: [], reverse: false, shard: null, list: false, fault: null, plugin: null });
 });
 
 test('--shots takes a directory and resolves it', () => {
@@ -31,6 +31,15 @@ test('--only names scenarios, comma separated or repeated', () => {
 test('--reverse and --list are switches', () => {
   assert.strictEqual(parseArgs(['--reverse']).reverse, true);
   assert.strictEqual(parseArgs(['--list']).list, true);
+});
+
+test('--shard takes <k>/<n>, the k-th of n parts', () => {
+  assert.deepStrictEqual(parseArgs(['--shard', '2/3']).shard, { index: 2, of: 3 });
+  assert.deepStrictEqual(parseArgs(['--shard', '1/1']).shard, { index: 1, of: 1 });
+  for (const bad of ['0/2', '3/2', '2', 'a/b', '1/0', '-1/2', '1/2/3']) {
+    assert.throws(() => parseArgs(['--shard', bad]), /--shard takes <k>\/<n>/, bad);
+  }
+  assert.throws(() => parseArgs(['--shard']), /--shard needs <k>\/<n>/);
 });
 
 test('--plugin names another checkout of the plugin, whose server serves the boards, and resolves it', () => {
@@ -90,6 +99,23 @@ test('an unknown scenario name is refused and the known names are listed', () =>
 test('--reverse runs the same scenarios last to first', () => {
   assert.deepStrictEqual(names(selectScenarios(ALL, { only: [], reverse: true })), ['third', 'smoke', 'graph']);
   assert.deepStrictEqual(names(selectScenarios(ALL, { only: ['graph', 'third'], reverse: true })), ['third', 'graph']);
+});
+
+const FIVE = ['a', 'b', 'c', 'd', 'e'].map((name) => ({ name }));
+const shard = (index, of, more = {}) => names(selectScenarios(FIVE, { shard: { index, of }, ...more }));
+
+test('--shard deals the scenarios out in turn, so the parts cover each one once and neighbours land apart', () => {
+  assert.deepStrictEqual(shard(1, 2), ['a', 'c', 'e']);
+  assert.deepStrictEqual(shard(2, 2), ['b', 'd']);
+  assert.deepStrictEqual([...shard(1, 3), ...shard(2, 3), ...shard(3, 3)].sort(), names(FIVE));
+  assert.deepStrictEqual(shard(1, 1), names(FIVE));
+});
+
+test('--shard deals out the scenarios --only names, and --reverse turns the part round', () => {
+  assert.deepStrictEqual(shard(1, 2, { only: ['b', 'c', 'e'] }), ['b', 'e']);
+  assert.deepStrictEqual(shard(1, 2, { reverse: true }), ['e', 'c', 'a']);
+  assert.deepStrictEqual(shard(3, 7), ['c']);
+  assert.deepStrictEqual(shard(7, 7), []);
 });
 
 const base = { cdpPort: 9222, profileDir: '/tmp/profile' };
