@@ -11,7 +11,7 @@
 // No dependencies; needs Node >= 22 (global fetch and WebSocket).
 //
 // Run:    npm run test:browser
-//         node test/web/browser/run.js [--only <name>[,<name>]] [--reverse]
+//         node test/web/browser/run.js [--only <name>[,<name>]] [--reverse] [--shard <k>/<n>]
 //                                             [--shots <dir>] [--list] [--plugin <dir>]
 // Chrome: found automatically; set CHROME_PATH to override or to point at a
 //         browser in a non-standard place. Chrome keeps its sandbox; set
@@ -21,6 +21,8 @@
 //         and what it printed.
 // --only  runs those scenarios alone; --reverse runs them last to first, which
 //         gives the same results; --list prints the names.
+// --shard <k>/<n> runs the k-th of n parts: every n-th scenario from the k-th, so the n
+//         runs cover each scenario once (CI runs a pull request's pass this way).
 // --shots saves a screenshot per step, and one for each scenario that fails.
 // --plugin serves the boards with the server of another checkout of the plugin, and the
 //         page that server serves, so a scenario can show that a board written for this
@@ -155,6 +157,7 @@ async function main(argv) {
     return EXIT.OK;
   }
   console.log(RATE > 1 ? `Browser run: page CPU throttled ${RATE}x, every timeout and wait lengthened ${RATE}x` : 'Browser run: page CPU not throttled');
+  if (args.shard) console.log(`Shard ${args.shard.index}/${args.shard.of}: ${picked.length} scenarios`);
   const serverJs = serverScriptOf(args.plugin);
   const chrome = findChrome();
   if (!chrome) {
