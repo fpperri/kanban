@@ -2308,8 +2308,8 @@ button.np-note-card:hover { color: var(--accent); }
   .np-edit-strip .np-edit-time { width: 4.2em; }
   .np-edit-strip .np-edit-duration { width: 5.4em; }
   .np-edit-strip .np-edit-save, .np-edit-strip .np-edit-cancel { padding: 4px 8px; font-size: 0; }
-  .np-edit-strip .np-edit-save::before { content: '✓'; font-size: .8rem; }
-  .np-edit-strip .np-edit-cancel::before { content: '✕'; font-size: .8rem; }
+  .np-edit-strip .np-edit-save::before { content: '✓'; content: '✓' / ''; font-size: .8rem; }
+  .np-edit-strip .np-edit-cancel::before { content: '✕'; content: '✕' / ''; font-size: .8rem; }
 }
 .np-assign-input { flex: 1 1 12em; }
 .np-edit.np-day { align-items: center; }
