@@ -116,3 +116,15 @@ test('a bar opened with a time filled in (a Calendar slot) starts at the default
   await p.enter();
   assert.deepStrictEqual(p.sent(), [['09:00', '30m']]);
 });
+
+test('aiming the bar anew from no time starts the field at the default; from a slot it keeps what the field held', async () => {
+  const aim = async (subject) => {
+    const p = await open('30m', { subject });
+    p.set('duration', '2h');
+    p.box('#7');
+    await p.enter();
+    return p.ui().duration.value;
+  };
+  assert.strictEqual(await aim('{}'), '30m');
+  assert.strictEqual(await aim("{ kind: 'slot', day: '2026-11-03', fromMin: 540, toMin: 600 }"), '2h');
+});
