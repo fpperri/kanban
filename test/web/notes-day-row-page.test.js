@@ -109,3 +109,55 @@ test('the row\'s menu holds Day… between Assign… and Delete, with its key', 
   assert.deepStrictEqual([...p.page.run('NOTES_MENU_ITEMS.map((i) => i.join("|"))')], ['edit|Edit|e', 'assign|Assign…|a', 'day|Day…|y', 'remove|Delete|d d']);
   assert.strictEqual(typeof p.all('.np-note')[0].npActs.day, 'function');
 });
+
+// ---------- the day in the edit box ----------
+
+// The edit box (e on a row): one strip of fields and buttons above the text, which has the row's width.
+const edit = (p, i = 0) => {
+  p.press(p.ui().body, 'e', { target: p.all('.np-note')[i] });
+  return { box: p.find('.np-edit-box'), day: p.find('.np-edit-day'), time: p.find('.np-edit-time'), text: p.find('.np-edit-text') };
+};
+const save = async (p) => { p.find('.np-edit-box .np-edit-save').click(); await p.page.settle(); };
+
+test('e opens a box of one strip above the text: the day, the date picker\'s button, the time, the duration, Save and Cancel', async () => {
+  const p = await open();
+  const { box, day } = edit(p);
+  assert.deepStrictEqual(box.children.map((c) => c.classes[0]), ['np-edit-strip', 'np-edit-text']);
+  const strip = box.children[0];
+  assert.deepStrictEqual(strip.children.map((c) => c.classes[0]), ['np-edit-day', 'np-date-btn', 'np-edit-time-wrap', 'np-edit-duration-wrap', 'np-edit-gap', 'np-edit-save', 'np-edit-cancel']);
+  assert.strictEqual(day.value, '2026-10-15');
+  assert.deepStrictEqual([strip.children[5].textContent, strip.children[6].textContent], ['Save', 'Cancel']);
+});
+
+test('saving with another day sends the day with the time and the text in one PATCH, and a toast names the day', async () => {
+  const p = await open();
+  const { day, time, text } = edit(p);
+  day.value = '2026-10-11';
+  time.value = '08:00';
+  text.value = 'late one, fixed';
+  await save(p);
+  assert.strictEqual(p.patches.length, 1);
+  const { ref, ...sent } = p.patches[0];
+  assert.deepStrictEqual(sent, { day: '2026-10-11', at: '08:00', note: 'late one, fixed' });
+  assert.strictEqual(ref.day, '2026-10-15');
+  assert.deepStrictEqual(p.toasts, ['Moved to 2026-10-11.']);
+});
+
+test('saving with the day as it was sends no day and says nothing', async () => {
+  const p = await open();
+  const { text } = edit(p);
+  text.value = 'late one, reworded';
+  await save(p);
+  assert.deepStrictEqual(p.patches.map(({ ref, ...sent }) => sent), [{ at: '16:00', note: 'late one, reworded' }]);
+  assert.deepStrictEqual(p.toasts, []);
+});
+
+test('a day that is not a date is refused in the edit box: a toast, nothing sent, the box still open', async () => {
+  const p = await open();
+  const { day } = edit(p);
+  day.value = 'tomorrow';
+  await save(p);
+  assert.deepStrictEqual(p.patches, []);
+  assert.deepStrictEqual(p.toasts, ['tomorrow is not a date; a date reads YYYY-MM-DD.']);
+  assert.strictEqual(p.all('.np-edit-text').length, 1);
+});

@@ -3,7 +3,8 @@
 // Day… in its menu, opens a row with one field holding the note's day; a date typed, or picked in the date
 // picker, and Enter move the note to that day with its time, its text and its card as they were, and a toast
 // names the day. A text that is not a date is refused and the row stays open; the note's own day changes
-// nothing; Esc puts the row back. The page's clock is set (window.kanbanDays.setClock), so the note is
+// nothing; Esc puts the row back. The edit box (e) holds the day too, in one strip with the time, the duration,
+// Save and Cancel above a text as wide as the row, in the wide dock and at 340 px. The page's clock is set (window.kanbanDays.setClock), so the note is
 // written on Wed 21 Oct 2026 at 12:00 whatever the day of the run.
 //
 // Page globals this scenario reads (listed in test/web/browser-globals.test.js):
@@ -82,5 +83,29 @@ module.exports = {
     await setDay('2026-10-01');
     await key('Escape');
     check('notes-day: Esc puts the row back, leaves the palette up and moves nothing', await waitFor(`!${DAY}`, 2500) && await ev(PAL_UP) && await ev(on('wrong day', '2026-10-14')));
+
+    // --- the edit box: one strip above the text, which has the row's width ----------------------------------
+    // The row's own geometry: the text as wide as the row, the strip above it and on one line, the picker's
+    // button shown or not, and how wide Save is drawn.
+    const GEO = `(()=>{const el=(s)=>document.querySelector('#notes-palette '+s);const r=(s)=>el(s).getBoundingClientRect();const row=r('.np-note.editing'),strip=r('.np-edit-strip'),text=r('.np-edit-text'),day=r('.np-edit-day'),save=r('.np-edit-save'),cancel=r('.np-edit-cancel');return{full:row.width-text.width<=12,above:strip.bottom<=text.top+1,line:Math.abs(day.top-cancel.top)<8&&cancel.right<=row.right+1,pick:getComputedStyle(el('.np-edit-strip .np-date-btn')).display!=='none',save:Math.round(save.width),list:Math.round(r('.np-notes').width)}})()`;
+    await focusRow('wrong day');
+    await key('e');
+    check('notes-day: e opens the edit box with the note\'s day in its day field', await waitFor(`!!${q('.np-edit-box')}`, 2500) && await ev(`${q('.np-edit-day')}.value==='2026-10-14'&&document.activeElement===${q('.np-edit-text')}`));
+    let g = await ev(GEO);
+    check('notes-day: in the wide dock the fields, Save and Cancel are one strip above the text, the text has the row\'s width and the picker\'s button shows', g.full && g.above && g.line && g.pick && g.save > 40, JSON.stringify(g));
+    await ev(`document.documentElement.style.setProperty('--np-dock-w','340px')`);
+    await waitFor(`${PAL}.getBoundingClientRect().width<=341`, 3000);
+    g = await ev(GEO);
+    check('notes-day: at 340 px the strip is still one line above a full-width text, the picker\'s button is gone and Save and Cancel are drawn small', g.full && g.above && g.line && !g.pick && g.save < 40 && await ev(`${q('.np-edit-save')}.textContent==='Save'&&${q('.np-edit-cancel')}.textContent==='Cancel'`), JSON.stringify(g));
+    await ev(`${q('.np-edit-day')}.click()`);
+    const opened = await waitFor(PICKER_UP, 3000);
+    if (opened) await ev(`document.querySelector('.date-picker-pop .dp-day[data-day="2026-10-13"]').click()`);
+    check('notes-day: there a click in the day field opens the date picker, and a day picked fills the field', opened && await waitFor(`${q('.np-edit-day')}.value==='2026-10-13'`, 3000));
+    await ev(`(()=>{const f=${q('.np-edit-time')};f.value='09:45';f.dispatchEvent(new Event('input',{bubbles:true}));${q('.np-edit-text')}.focus();return true})()`);
+    await key('Enter');
+    const MOVED = `${NOTES}.filter((n)=>n.note==='wrong day').map((n)=>[n.target,n.day,n.at].join('|')).join()`;
+    check('notes-day: Enter saves the day and the time together', await waitFor(`${MOVED}==='7|2026-10-13|09:45'`, 5000) && await waitFor(`/Moved to 2026-10-13\\./.test(${TOAST})`, 3000), await ev(MOVED));
+    check('notes-day: the box is closed and the date picker is gone', await waitFor(`!${q('.np-edit-box')}`, 3000) && !(await ev(PICKER_UP)));
+    await ev(`document.documentElement.style.removeProperty('--np-dock-w')`);
   },
 };

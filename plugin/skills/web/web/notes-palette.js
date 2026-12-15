@@ -1207,10 +1207,32 @@ function notesRow(note, named = false, one = false) {
     notesDo('DELETE', '/api/notes', { ref: noteRef(note) }, row);
   };
   let editMenus = [];
+  let dayField = null; // the day field of the edit box or of the Day row, while one is open
   const dropEditMenus = () => { for (const m of editMenus) notesDropListMenus(m); editMenus = []; };
+  const dropDayPicker = () => { if (dayField && datePickerFor === dayField) closeDatePicker(); dayField = null; };
+  // A day field with the date picker's button (app.js: the one date picker). Where the row has no room for the
+  // button it is hidden, and a click in the field opens the picker; a turn later, because the page's own click
+  // handler closes the picker on any click outside it and its buttons.
+  const dayInput = (className, label) => {
+    const input = notesEl('input', className);
+    Object.assign(input, { type: 'text', value: note.day, maxLength: 10, placeholder: 'YYYY-MM-DD', autocomplete: 'off', inputMode: 'numeric' });
+    input.setAttribute('aria-label', label);
+    input.setAttribute('data-date-only', ''); // the picker's grid without its clock row
+    const pick = notesButton('np-date-btn date-pick-btn', '📅', 'Pick the day', () => {});
+    pick.setAttribute('aria-label', 'Pick the day');
+    wireDatePickButton(pick, input);
+    input.addEventListener('click', () => {
+      if (pick.offsetParent !== null) return;
+      const was = datePickerFor === input;
+      setTimeout(() => { if (!was && input.isConnected) openDatePicker(input, input); }, 0);
+    });
+    dayField = input;
+    return { input, pick };
+  };
   const view = () => {
     if (row.classList.contains('editing')) { notesUi.editing -= 1; row.classList.remove('editing'); }
     dropEditMenus();
+    dropDayPicker();
     const time = notesEl('span', `np-note-time${note.at || note.duration ? '' : ' untimed'}`, noteTimeLabel(note));
     const by = notesEl('span', 'np-note-by', note.by || '');
     by.title = note.by || '';
@@ -1222,8 +1244,10 @@ function notesRow(note, named = false, one = false) {
   const enter = () => {
     if (!row.classList.contains('editing')) { row.classList.add('editing'); notesUi.editing += 1; }
   };
+  // The edit box: one strip of fields and buttons above the text, which so has the row's whole width.
   const edit = () => {
     enter();
+    const { input: dy, pick } = dayInput('np-edit-day', 'Day of the note');
     const t = notesEl('input', 'np-edit-time');
     Object.assign(t, { type: 'text', value: note.at || '', placeholder: 'untimed', maxLength: 5, autocomplete: 'off' });
     t.setAttribute('aria-label', 'Time, blank for untimed');
@@ -1248,18 +1272,23 @@ function notesRow(note, named = false, one = false) {
     x.setAttribute('aria-label', 'Note');
     const save = notesButton('np-edit-save', 'Save', '', () => submit());
     const cancel = notesButton('np-edit-cancel', 'Cancel', '', () => { view(); row.focus(); });
-    const form = notesEl('div', 'np-edit');
-    form.append(tWrap, dWrap, x, save, cancel);
+    const strip = notesEl('div', 'np-edit-strip');
+    strip.append(dy, pick, tWrap, dWrap, notesEl('span', 'np-edit-gap'), save, cancel);
+    const form = notesEl('div', 'np-edit np-edit-box');
+    form.append(strip, x);
     const submit = () => {
+      const to = noteDayMove(dy.value, note.day);
+      if (to.bad) { toast(to.bad); return; }
       const at = t.value.trim() === '' ? '' : timeAt();
       if (at === null) { toast(`${t.value.trim()} is not a time; a time reads HH:MM or Now.`); return; }
       const length = noteEditDuration(d.value, at || null, note.duration);
       if (length.bad) { toast(length.bad); return; }
-      notesDo('PATCH', '/api/notes', { ref: noteRef(note), at, ...(length.change ? { duration: length.duration } : {}), note: x.value }, row);
+      notesDo('PATCH', '/api/notes', { ref: noteRef(note), ...(to.day ? { day: to.day } : {}), at, ...(length.change ? { duration: length.duration } : {}), note: x.value }, row)
+        .then((saved) => { if (saved && to.day) toast(`Moved to ${to.day}.`); }); // the row may have left the days the list shows
     };
     form.addEventListener('keydown', (e) => {
       if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); view(); row.focus(); }
-      else if (e.key === 'Enter' && !e.shiftKey && e.target !== cancel && e.target !== save) { e.preventDefault(); submit(); } // an open menu has already put its highlighted time or length in the field
+      else if (e.key === 'Enter' && !e.shiftKey && e.target !== cancel && e.target !== save && e.target !== pick) { e.preventDefault(); submit(); } // an open menu has already put its highlighted time or length in the field
     });
     row.replaceChildren(form);
     x.focus();
@@ -1309,19 +1338,13 @@ function notesRow(note, named = false, one = false) {
   // write bar's day field with its date picker.
   const day = () => {
     enter();
-    const input = notesEl('input', 'np-day-input');
-    Object.assign(input, { type: 'text', value: note.day, maxLength: 10, placeholder: 'YYYY-MM-DD', autocomplete: 'off', inputMode: 'numeric' });
-    input.setAttribute('aria-label', 'Day to move the note to');
-    input.setAttribute('data-date-only', ''); // the picker's grid without its clock row
-    const pick = notesButton('np-date-btn date-pick-btn', '📅', 'Pick the day', () => {});
-    pick.setAttribute('aria-label', 'Pick the day to move the note to');
-    wireDatePickButton(pick, input); // app.js: the one date picker
-    const leave = () => { if (datePickerFor === input) closeDatePicker(); view(); row.focus(); };
+    const { input, pick } = dayInput('np-day-input', 'Day to move the note to');
+    const leave = () => { view(); row.focus(); };
     const submit = () => {
       const to = noteDayMove(input.value, note.day);
       if (to.bad) { toast(to.bad); return; }
       if (to.same) { leave(); return; }
-      if (datePickerFor === input) closeDatePicker();
+      dropDayPicker();
       notesDo('PATCH', '/api/notes', { ref: noteRef(note), day: to.day }, row).then((moved) => { if (moved) toast(`Moved to ${to.day}.`); }); // the row may have left the days the list shows
     };
     const move = notesButton('np-edit-save', 'Move', '', () => submit());

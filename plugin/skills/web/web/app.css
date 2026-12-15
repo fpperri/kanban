@@ -2295,6 +2295,22 @@ button.np-note-card:hover { color: var(--accent); }
 .np-edit-duration-wrap { position: relative; display: inline-flex; }
 .np-edit-duration { width: 6.4em; text-align: center; }
 .np-edit-text { flex: 1 1 12em; line-height: 1.4; resize: none; overflow-y: hidden; }
+/* The edit box: the fields and the buttons are one strip above the text, so the text has the row's width. The strip
+   stays at the top of the list while a note longer than the list scrolls under it. */
+.np-edit.np-edit-box { display: block; }
+.np-edit-strip { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-bottom: 6px; background: var(--raised); }
+.np-edit-gap { flex: 1 1 0; }
+.np-edit-day { width: 7.4em; text-align: center; }
+.np-edit-box .np-edit-text { display: block; width: 100%; }
+@container np-list (max-width: 27.5em) { /* a split screen: no picker button (a click in the day opens it), narrower fields, ✓ and ✕ for Save and Cancel */
+  .np-edit-strip { gap: 4px; }
+  .np-edit-strip .np-date-btn { display: none; }
+  .np-edit-strip .np-edit-time { width: 4.2em; }
+  .np-edit-strip .np-edit-duration { width: 5.4em; }
+  .np-edit-strip .np-edit-save, .np-edit-strip .np-edit-cancel { padding: 4px 8px; font-size: 0; }
+  .np-edit-strip .np-edit-save::before { content: '✓'; font-size: .8rem; }
+  .np-edit-strip .np-edit-cancel::before { content: '✕'; font-size: .8rem; }
+}
 .np-assign-input { flex: 1 1 12em; }
 .np-edit.np-day { align-items: center; }
 .np-day-input { width: 7.4em; text-align: center; font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; }
