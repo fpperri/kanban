@@ -135,6 +135,20 @@ function settingsDigitsProblem(text) {
   return /^[0-9]+$/.test(t) && Number(t) >= 1 && Number(t) <= SETTINGS_MAX_DIGITS ? '' : `idDigits is a whole number from 1 to ${SETTINGS_MAX_DIGITS}.`;
 }
 
+// The Logbook page's default duration (noteDuration): what the field's text plainly gets wrong, '' for a
+// duration or for nothing (which clears it), and the save, trimmed, with the version.
+function settingsNoteDurationProblem(text) {
+  const t = String(text).trim();
+  if (t === '') return '';
+  const durations = SETTINGS_NODE ? require('./durations') : window.kanbanDurations;
+  const minutes = durations.parseDuration(t);
+  return minutes !== null && !durations.durationProblem(minutes, null) ? '' : `${t} is not a duration; a duration reads like 15m, 1h or 1h30m, from 1 minute to 24h.`;
+}
+
+function settingsNoteDurationBody(text, version) {
+  return settingsWithVersion({ key: 'noteDuration', value: String(text).trim() }, version);
+}
+
 // How a file named with the board's idDigits starts: card 7, zero-padded.
 function settingsIdExample(digits) {
   return SETTINGS_IDS.formatId(7, Number.isInteger(digits) ? digits : undefined);
@@ -443,7 +457,7 @@ function settingsPrefixConfirm(kind, prefix, target) {
 
 const SETTINGS_EXPORTS = {
   settingsIsWide, settingsOpen, settingsResized, settingsEscape, settingsPageState, settingsSwitchBody,
-  settingsFolderBody, settingsFolderProblem, settingsIterationNotes, settingsHandWordsNote, SETTINGS_HAND_WORDS, SETTINGS_HAND_WORDS_LOCKED, SETTINGS_ITERATION_SAME, SETTINGS_ITERATION_ID, settingsDigitsBody, settingsDigitsProblem, settingsIdExample, settingsGroupsFound, settingsPrefixTarget,
+  settingsFolderBody, settingsFolderProblem, settingsIterationNotes, settingsHandWordsNote, SETTINGS_HAND_WORDS, SETTINGS_HAND_WORDS_LOCKED, SETTINGS_ITERATION_SAME, SETTINGS_ITERATION_ID, settingsDigitsBody, settingsDigitsProblem, settingsNoteDurationProblem, settingsNoteDurationBody, settingsIdExample, settingsGroupsFound, settingsPrefixTarget,
   settingsPagePath, settingsPageReads, settingsWithVersion, settingsDropIndex, settingsTypeKey, settingsTypeAreas, settingsTypeUseCount, settingsFoundOnCards, settingsMoveType, settingsDropType,
   settingsTypesAdd, settingsTypesRename, settingsTypesPatch, settingsTypesRemove, settingsBlockBody, settingsTypesOnBody, settingsSnapshotQueryBody, settingsSnapshotArchiveBody,
   settingsTypeNameProblem, settingsColorProblem, settingsPrefixOf, settingsIndexOf, settingsTypeWarnings, settingsPrefixWarnings, settingsPrefixClashWarnings,
