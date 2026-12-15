@@ -818,3 +818,32 @@ test('a card\'s note count, and the n key, open the palette with no row focused'
   assert.strictEqual(p.active().uid, p.ui().input.uid);
   assert.strictEqual(p.ui().hi, -1);
 });
+
+test('a point note\'s edge drag stays on its day whatever column the pointer is let go in', async () => {
+  const point = note('2026-10-15', '7', '10:00', '@human', 'point', 4);
+  const p = await dragPage([point]);
+  const chip = p.col('2026-10-15').querySelector('.cal-note-chip');
+  p.press(handle(chip, 'bottom'), 350, 418);
+  p.move(550, 461);
+  await p.release(550, 461);
+  assert.deepStrictEqual(p.calls.map((c) => c.body), [{ ref: p.ref(point), duration: '1h30m' }], 'no day in the body');
+});
+
+test('a refused edge drag of a point note\'s chip is shown as for a move', async () => {
+  const point = note('2026-10-15', '7', '10:00', '@human', 'point', 4);
+  const p = await dragPage([point]);
+  p.reject = 'That note has changed or is gone; reload and try again.';
+  await p.drag(handle(p.col('2026-10-15').querySelector('.cal-note-chip'), 'bottom'), [350, 418], [350, 461]);
+  assert.deepStrictEqual(p.toasts, ['Move failed: That note has changed or is gone; reload and try again.']);
+  assert.deepStrictEqual([p.redraws, p.page.run('pendingDrops'), p.page.run('isDragging')], [1, 0, false]);
+});
+
+test('a chip with edge handles still opens its note by a click', async () => {
+  const p = await weekWith([note('2026-10-15', '7', '10:40', '@human', 'work')]);
+  const opened = [];
+  p.page.ctx.openNotes = (req) => { opened.push(req); };
+  const chip = p.col('2026-10-15').querySelector('.cal-note-chip');
+  assert.strictEqual(chip.querySelectorAll('.cal-resize-handle').length, 2);
+  chip.click();
+  assert.strictEqual(opened.length, 1);
+});
