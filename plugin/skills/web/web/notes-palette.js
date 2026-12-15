@@ -77,7 +77,7 @@ function notesLabel(id) {
   if (id === '_board') return 'Board';
   if (id.startsWith('_iteration-')) {
     const group = notesGroup(id.slice(11));
-    return `Sprint ${group && group.name ? group.name : `#${id.slice(11)}`}`;
+    return `Iteration ${group && group.name ? group.name : `#${id.slice(11)}`}`;
   }
   const card = notesCard(id);
   if (card) return `#${id} ${card.title}`;
@@ -86,7 +86,7 @@ function notesLabel(id) {
 }
 
 // Who keeps the Scratchpad and Todos tabs of the subject: its own id for a card or group; for no card, the
-// picked sprint or the board (notes.js noteOwnerOf), by the folder each tab's path names.
+// picked iteration or the board (notes.js noteOwnerOf), by the folder each tab's path names.
 function notesPanelTarget(tab) {
   const sub = notesUi.sub;
   if (sub.kind !== 'none') return sub.id;
@@ -1968,7 +1968,7 @@ function notesOnBoard() {
   const missing = (sub.kind === 'card' && !notesCard(sub.id)) || (sub.kind === 'group' && !notesGroup(sub.id));
   if (missing || (!notesOn() && sub.kind !== 'group' && !(sub.kind === 'card' && (scratchpadOn() || todosOn())) && !notesOwnsPads(sub))) { notesClose(); return; }
   if (!notesTabs().includes(u.tab)) u.tab = notesTabs()[0];
-  if ((u.tab === 'scratch' || u.tab === 'todos') && sub.kind === 'none' && u.owner !== notesPanelTarget(u.tab)) { notesPaint(); return; } // another sprint was picked
+  if ((u.tab === 'scratch' || u.tab === 'todos') && sub.kind === 'none' && u.owner !== notesPanelTarget(u.tab)) { notesPaint(); return; } // another iteration was picked
   if (u.tab === 'scratch') return; // the page being written is not redrawn under the person's hands
   if (u.tab === 'todos') { todosOnBoard(); return; } // the list is read again, and redrawn only when it changed
   if (u.tab === 'group') {

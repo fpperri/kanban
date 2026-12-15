@@ -6,15 +6,15 @@ const path = require('node:path');
 const { createServer } = require('../../plugin/skills/web/scripts/server');
 
 // The todo list and the scratchpad of what the palette aimed at no card: `_board`, and `_iteration-<id>` for a
-// sprint, through the server's HTTP API, with POST .../carry moving a sprint's open todos to the next.
+// iteration, through the server's HTTP API, with POST .../carry moving a iteration's open todos to the next.
 
 const CONFIG = ['name: t', 'nextId: 30', 'groups: .groups', 'iterations: true', 'scratchpad: pads/<iteration>/<card>', 'todos: lists/<iteration>/<card>', 'prefixes:', '  I: .groups/iteration', ''].join('\n');
-const sprint = (id, name, start) => `---\nid: ${id}\nname: ${name}\nstart_date: ${start}\nend_date: ${start}\ncards: []\n---\n`;
+const iteration = (id, name, start) => `---\nid: ${id}\nname: ${name}\nstart_date: ${start}\nend_date: ${start}\ncards: []\n---\n`;
 
 function tmpBoard(files = {}) {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kanban-owner-srv-'));
   fs.writeFileSync(path.join(dir, 'config.yaml'), CONFIG);
-  const all = { '.groups/iteration/I0001.one.md': sprint('I1', 'one', '2026-10-01'), '.groups/iteration/I0002.two.md': sprint('I2', 'two', '2026-10-15'), ...files };
+  const all = { '.groups/iteration/I0001.one.md': iteration('I1', 'one', '2026-10-01'), '.groups/iteration/I0002.two.md': iteration('I2', 'two', '2026-10-15'), ...files };
   for (const [rel, text] of Object.entries(all)) {
     fs.mkdirSync(path.dirname(path.join(dir, rel)), { recursive: true });
     fs.writeFileSync(path.join(dir, rel), text);
@@ -38,7 +38,7 @@ async function req(base, method, url, body) {
 
 const read = (dir, rel) => fs.readFileSync(path.join(dir, rel), 'utf8');
 
-test('a sprint\'s list and page are read and written through their owner path', async () => {
+test('a iteration\'s list and page are read and written through their owner path', async () => {
   const dir = tmpBoard();
   await withServer(dir, async (base) => {
     const got = await req(base, 'GET', '/api/todos/_iteration-I2');
@@ -65,7 +65,7 @@ test('the board payload counts the owners and lists no owner as a card', async (
   });
 });
 
-test('POST .../carry moves the open todos of the earlier sprint to this one', async () => {
+test('POST .../carry moves the open todos of the earlier iteration to this one', async () => {
   const dir = tmpBoard({ 'lists/I0001.one/_iteration.todo.md': '- [ ] a\n- [x] b\n- [ ] c\n' });
   await withServer(dir, async (base) => {
     const here = await req(base, 'GET', '/api/todos/_iteration-I2');

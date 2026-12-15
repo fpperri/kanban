@@ -35,7 +35,7 @@ const SAMPLES = {
   'PUT /api/todos/:id': ['/api/todos/7', { text: '- [ ] a\n', version: 'v' }, {}, 'edited the todo list of #7'],
   'POST /api/todos/:id/move': ['/api/todos/7/move', { index: 3, by: -1, version: 'v' }, {}, 'moved a todo on #7'],
   'POST /api/todos/:id/indent': ['/api/todos/7/indent', { index: 3, version: 'v' }, {}, 'indented a todo on #7'],
-  'POST /api/todos/:id/carry': ['/api/todos/_iteration-I2/carry', { from: '_iteration-I1', version: 'v' }, {}, 'carried the open todos of sprint I1 to sprint I2'],
+  'POST /api/todos/:id/carry': ['/api/todos/_iteration-I2/carry', { from: '_iteration-I1', version: 'v' }, {}, 'carried the open todos of iteration I1 to iteration I2'],
   'POST /api/todos/:id/outdent': ['/api/todos/7/outdent', { index: 2, version: 'v' }, {}, 'outdented a todo on #7'],
   'POST /api/config': ['/api/config', { key: 'typesOn', value: false }, {}, 'changed the setting typesOn (a desk job)'],
   'POST /api/groups': ['/api/groups', { name: 'zephyr 3' }, { temp: 'n2' }, 'created group n2 "zephyr 3"'],

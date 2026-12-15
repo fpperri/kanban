@@ -122,7 +122,7 @@ function todosPanel(target) {
   const rows = todoEl('div', 'td-list');
   rows.setAttribute('role', 'list');
   rows.setAttribute('aria-label', 'Todos');
-  const carry = todoEl('p', 'td-carry'); // a sprint's list: the open items of the sprint before it, to move here
+  const carry = todoEl('p', 'td-carry'); // a iteration's list: the open items of the iteration before it, to move here
   carry.hidden = true;
   const pane = todoEl('div', 'td-pane'); // List: the box that adds and the rows
   pane.append(carry, bar, rows, empty);
@@ -200,7 +200,7 @@ function todosPanel(target) {
     if (n === 0) { carry.replaceChildren(); return; }
     const go = todoEl('button', 'td-carry-go', 'Move here');
     go.type = 'button';
-    go.title = 'Move the open todos here: they leave the earlier sprint and are added at the end of this list; the done ones stay there';
+    go.title = 'Move the open todos here: they leave the earlier iteration and are added at the end of this list; the done ones stay there';
     go.addEventListener('click', () => send('POST', '/carry', () => ({ from: `_iteration-${carryFrom.id}` }), () => undefined));
     carry.replaceChildren(todoEl('span', 'td-carry-text', `${n} open todo${n === 1 ? '' : 's'} from ${carryFrom.name || `#${carryFrom.id}`}: `), go);
   };

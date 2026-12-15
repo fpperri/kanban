@@ -137,7 +137,7 @@ test('the Calendar shades the iteration\'s days and opens on its first day', () 
 test('the iteration before one is the next older dated one; the oldest and an undated one have none', () => {
   assert.strictEqual(it.iterationBefore(ALL, 'I3').id, 'I2');
   assert.strictEqual(it.iterationBefore(ALL, 'I2').id, 'I1');
-  assert.strictEqual(it.iterationBefore(ALL, 'I1'), null, 'the undated one is no earlier sprint');
+  assert.strictEqual(it.iterationBefore(ALL, 'I1'), null, 'the undated one is no earlier iteration');
   assert.strictEqual(it.iterationBefore(ALL, 'I4'), null);
   assert.strictEqual(it.iterationBefore(ALL, 'I99'), null);
   assert.strictEqual(it.iterationBefore([], 'I1'), null);

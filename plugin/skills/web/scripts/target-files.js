@@ -32,14 +32,14 @@ function targetFiles({ key, kind, off }) {
   }
 
   // A target is an id, or one of the two owners of what the palette aimed at no card keeps: `_board`, or
-  // `_iteration-<id>` for the picked sprint. Neither is an id, so no listing or count takes one for a card.
+  // `_iteration-<id>` for the picked iteration. Neither is an id, so no listing or count takes one for a card.
   function checkTarget(target) {
     const text = typeof target === 'string' ? target.trim() : '';
     if (text === BOARD) return BOARD;
-    const sprint = ITERATION_RE.exec(text);
-    const id = typeof target === 'string' ? ids.idKey(sprint ? sprint[1] : text) : null;
+    const iteration = ITERATION_RE.exec(text);
+    const id = typeof target === 'string' ? ids.idKey(iteration ? iteration[1] : text) : null;
     if (id === null) throw new StatusError('That is not an id.', 400);
-    return sprint ? `${ITERATION_PREFIX}${id}` : id;
+    return iteration ? `${ITERATION_PREFIX}${id}` : id;
   }
 
   const canonicalName = (target, digits) => `${ids.formatId(target, digits)}.${kind}.md`;
@@ -84,19 +84,19 @@ function targetFiles({ key, kind, off }) {
     return { folder, name: here.some((f) => f.name === canon) ? canon : here.length ? here[0].name : canon, exists: here.length > 0 };
   }
 
-  // Where an owner's file is, or would be written: the picked sprint's folder as `_iteration.<kind>.md`, or
-  // the board-wide folder as `_board.<kind>.md`. The sprint must be one of the board's, and the path must
+  // Where an owner's file is, or would be written: the picked iteration's folder as `_iteration.<kind>.md`, or
+  // the board-wide folder as `_board.<kind>.md`. The iteration must be one of the board's, and the path must
   // name `<iteration>` for it.
   function placeOwner(dir, value, owner) {
-    const sprint = ITERATION_RE.exec(owner);
+    const iteration = ITERATION_RE.exec(owner);
     let folder;
-    if (sprint) {
-      folder = iter.folderOfIteration(dir, value, sprint[1]);
-      if (!folder) throw new StatusError(`There is no sprint #${sprint[1]} to keep it in: the path needs <iteration> and the board an iteration.`, 404);
+    if (iteration) {
+      folder = iter.folderOfIteration(dir, value, iteration[1]);
+      if (!folder) throw new StatusError(`There is no iteration #${iteration[1]} to keep it in: the path needs <iteration> and the board an iteration.`, 404);
     } else {
       folder = iter.folderOfBoard(dir, value);
     }
-    const name = `${sprint ? '_iteration' : BOARD}.${kind}.md`;
+    const name = `${iteration ? '_iteration' : BOARD}.${kind}.md`;
     return { folder, name, exists: fs.existsSync(path.join(folder.abs, name)) };
   }
 

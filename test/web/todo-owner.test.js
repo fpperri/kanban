@@ -6,8 +6,8 @@ const path = require('node:path');
 const td = require('../../plugin/skills/web/scripts/todo-store');
 const sp = require('../../plugin/skills/web/scripts/scratchpad-store');
 
-// What the palette aimed at no card keeps (docs/adr/0019): a list and a page of the picked sprint, in the
-// iteration's own folder, or board-wide when no sprint applies.
+// What the palette aimed at no card keeps (docs/adr/0019): a list and a page of the picked iteration, in the
+// iteration's own folder, or board-wide when no iteration applies.
 
 function tmpBoard(config = 'name: t\ntodos: lists/<iteration>/<card>\nscratchpad: pads/<iteration>/<card>\ngroups: .groups\n') {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kanban-owner-'));
@@ -29,7 +29,7 @@ const tmpWith2 = () => {
   return dir;
 };
 
-test('a sprint\'s list is in the iteration\'s folder as _iteration.todo.md', () => {
+test('a iteration\'s list is in the iteration\'s folder as _iteration.todo.md', () => {
   const dir = tmpWith2();
   const made = add(dir, '_iteration-6', 'ship it');
   assert.strictEqual(made.target, '_iteration-6');
@@ -45,7 +45,7 @@ test('the board-wide list drops both placeholders', () => {
   assert.deepStrictEqual(fs.readdirSync(path.join(dir, 'lists')), ['_board.todo.md']);
 });
 
-test('a sprint\'s page is in the iteration\'s folder', () => {
+test('a iteration\'s page is in the iteration\'s folder', () => {
   const dir = tmpWith2();
   const page = sp.writePad(dir, '_iteration-5', 'notes');
   assert.strictEqual(page.file, '_iteration.scratchpad.md');
@@ -54,7 +54,7 @@ test('a sprint\'s page is in the iteration\'s folder', () => {
   assert.strictEqual(sp.readPad(dir, '_iteration-6').exists, false);
 });
 
-test('a sprint the board does not have is refused, and so is a bad owner', () => {
+test('a iteration the board does not have is refused, and so is a bad owner', () => {
   const dir = tmpWith2();
   assert.throws(() => td.readTodos(dir, '_iteration-9'), (e) => e.status === 404);
   assert.throws(() => td.readTodos(dir, '_iteration-x'), (e) => e.status === 400);
@@ -62,7 +62,7 @@ test('a sprint the board does not have is refused, and so is a bad owner', () =>
   assert.throws(() => td.readTodos(dir, '../_board'), (e) => e.status === 400);
 });
 
-test('a path without <iteration> has a sprint refused and one board-wide list', () => {
+test('a path without <iteration> has a iteration refused and one board-wide list', () => {
   const dir = tmpBoard('name: t\ntodos: .todo\ngroups: .groups\n');
   iteration(dir, '5', '0005.sprint-496', '2026-10-12', '2026-10-23');
   assert.throws(() => td.readTodos(dir, '_iteration-5'), (e) => e.status === 404);

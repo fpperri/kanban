@@ -231,9 +231,9 @@ function folderOfPad(dir, value, target, today) {
 // The folder of a page or list that belongs to one iteration and no card (the palette aimed at no card
 // with that iteration picked): the iteration's folder, `<card>` dropped. Null when the path holds no
 // `<iteration>` or the board has no such iteration.
-function folderOfIteration(dir, value, sprint) {
+function folderOfIteration(dir, value, iteration) {
   if (!hasIteration(value)) return null;
-  const found = iterations(dir).find((i) => i.id === sprint);
+  const found = iterations(dir).find((i) => i.id === iteration);
   return found ? build(dir, value, { iteration: () => found, card: '' }) : null;
 }
 
