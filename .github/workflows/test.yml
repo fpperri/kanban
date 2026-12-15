@@ -22,7 +22,58 @@ jobs:
       - if: ${{ !cancelled() }}
         run: node test/web/docs-pinned-check.js
 
-  browser:
+  browser-shard:
+    # A pull request: one pass of every scenario, as three parts side by side.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3]
+    env:
+      KANBAN_BROWSER_NO_SANDBOX: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - run: npm run test:browser -- --shard ${{ matrix.shard }}/3 --shots browser-shots
+      - if: failure() || cancelled()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: browser-screenshots-shard-${{ matrix.shard }}
+          path: browser-shots
+          if-no-files-found: ignore
+
+  browser-smoke:
+    # A pull request: the smoke scenario on the plugin of main, and the runner's own fault check.
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      KANBAN_BROWSER_NO_SANDBOX: '1'
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4
+        with:
+          node-version: 22
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: main
+          path: older
+      - run: npm run test:browser -- --only smoke --plugin older --shots browser-shots-older
+      - run: node test/web/browser/fault-check.js
+      - if: failure() || cancelled()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
+        with:
+          name: browser-screenshots-smoke
+          path: browser-shots-older
+          if-no-files-found: ignore
+
+  browser-full:
+    # A push to main: the full regression in one run, forward and in reverse order.
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     timeout-minutes: 25
     env:
@@ -49,3 +100,16 @@ jobs:
             browser-shots-reverse
             browser-shots-older
           if-no-files-found: ignore
+
+  browser:
+    # The one check a branch rule names: it passes when every browser job that ran passed.
+    if: ${{ always() }}
+    needs: [browser-shard, browser-smoke, browser-full]
+    runs-on: ubuntu-latest
+    steps:
+      - env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "browser jobs: $RESULTS"
+          case " $RESULTS " in *" failure "*|*" cancelled "*) exit 1;; esac
+          case " $RESULTS " in *" success "*) ;; *) exit 1;; esac

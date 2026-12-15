@@ -46,8 +46,15 @@ function parseFault(text) {
   throw new Error(`unknown fault '${text}': throw:<scenario> or kill-chrome`);
 }
 
+function parseShard(text) {
+  const m = /^(\d+)\/(\d+)$/.exec(text);
+  const shard = m ? { index: Number(m[1]), of: Number(m[2]) } : null;
+  if (!shard || shard.index < 1 || shard.index > shard.of) throw new Error(`--shard takes <k>/<n>, the k-th of n parts, not '${text}'`);
+  return shard;
+}
+
 function parseArgs(argv) {
-  const out = { shots: null, only: [], reverse: false, list: false, fault: null, plugin: null };
+  const out = { shots: null, only: [], reverse: false, shard: null, list: false, fault: null, plugin: null };
   const value = (i, what) => {
     if (i >= argv.length || argv[i].startsWith('--')) throw new Error(`${argv[i - 1]} needs ${what}`);
     return argv[i];
@@ -57,6 +64,7 @@ function parseArgs(argv) {
     if (a === '--shots') out.shots = path.resolve(value(++i, 'a directory'));
     else if (a === '--only') out.only.push(...value(++i, 'a scenario name').split(',').filter(Boolean));
     else if (a === '--reverse') out.reverse = true;
+    else if (a === '--shard') out.shard = parseShard(value(++i, '<k>/<n>'));
     else if (a === '--list') out.list = true;
     else if (a === '--fault') out.fault = parseFault(value(++i, 'a fault'));
     else if (a === '--plugin') out.plugin = path.resolve(value(++i, 'a plugin checkout'));
@@ -78,12 +86,15 @@ function serverScriptOf(pluginDir) {
 }
 
 // The scenarios to run, in the registry's order (last to first with --reverse).
-function selectScenarios(all, { only = [], reverse = false } = {}) {
+// A shard is every n-th of them from the k-th: dealt out in turn and not cut into runs, because
+// neighbours in name order are one feature's scenarios and take alike (the 3D ones, the phone ones).
+function selectScenarios(all, { only = [], reverse = false, shard = null } = {}) {
   const known = all.map((s) => s.name);
   for (const n of only) {
     if (!known.includes(n)) throw new Error(`unknown scenario '${n}': ${known.join(', ')}`);
   }
-  const picked = only.length ? all.filter((s) => only.includes(s.name)) : all.slice();
+  const named = only.length ? all.filter((s) => only.includes(s.name)) : all.slice();
+  const picked = shard ? named.filter((s, i) => i % shard.of === shard.index - 1) : named;
   return reverse ? picked.reverse() : picked;
 }
 

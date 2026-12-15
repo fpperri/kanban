@@ -563,13 +563,15 @@ test('a note that is no longer on the board starts no drag', async () => {
 
 const handle = (block, edge) => block.querySelectorAll('.cal-resize-handle').find((h) => h.classes.includes(edge));
 
-test('a range\'s block has a top and a bottom edge handle in Grouped Notes and in Notes, and a point note\'s chip, a bubble and the untimed box have none', async () => {
+test('a range\'s block and a point note\'s chip have a top and a bottom edge handle in Grouped Notes and in Notes, and a bubble and the untimed box have none', async () => {
   for (const mode of ['grouped', 'each']) {
     const p = await dragPage([ranged('2026-10-15', '7', '10:30', '1h', 'block', 4), note('2026-10-16', '22', '09:00', '@afk', 'alone', 5), note('2026-10-14', '3', null, '@human', 'no time', 6)], mode);
     const block = p.blocks()[0];
     assert.deepStrictEqual(block.querySelectorAll('.cal-resize-handle').map((h) => h.classes.join(' ')).sort(), ['cal-resize-handle bottom', 'cal-resize-handle top'], mode);
     assert.strictEqual(words(block), '10:30–11:30 #7 block', 'the handles add no words to the block');
-    assert.strictEqual(p.col('2026-10-16').querySelector('.cal-note-chip').querySelectorAll('.cal-resize-handle').length, 0, mode);
+    const chip = p.col('2026-10-16').querySelector('.cal-note-chip');
+    assert.deepStrictEqual(chip.querySelectorAll('.cal-resize-handle').map((h) => h.classes.join(' ')).sort(), ['cal-resize-handle bottom', 'cal-resize-handle top'], mode);
+    assert.strictEqual(words(chip), '#22alone', 'the handles add no words to the chip');
     assert.strictEqual(p.host.querySelectorAll('.cal-note-untimed').flatMap((u) => u.querySelectorAll('.cal-resize-handle')).length, 0, mode);
   }
   const bubbles = await dragPage([note('2026-10-15', '7', '10:00', '@human', 'one', 1), note('2026-10-15', '22', '10:10', '@afk', 'two', 2)]);
@@ -592,6 +594,36 @@ test('the bottom edge dragged down 60px, 90 minutes, is written as the new lengt
     await p.drag(handle(p.blocks()[0], 'bottom'), [350, 458], [350, 518]);
     assert.deepStrictEqual(p.calls, [{ method: 'PATCH', url: '/api/notes', body: { ref: p.ref(block), duration: '2h30m' } }], mode);
   }
+});
+
+test('a point note\'s bottom edge dragged down to the 11:30 line is written as its first length, 1h30m from its time', async () => {
+  const point = note('2026-10-15', '7', '10:00', '@human', 'point', 4);
+  for (const mode of ['grouped', 'each']) {
+    const p = await dragPage([point], mode);
+    const chip = p.col('2026-10-15').querySelector('.cal-note-chip');
+    await p.drag(handle(chip, 'bottom'), [350, 418], [350, 461]);
+    assert.deepStrictEqual(p.calls, [{ method: 'PATCH', url: '/api/notes', body: { ref: p.ref(point), duration: '1h30m' } }], mode);
+  }
+});
+
+test('a point note\'s top edge dragged up 60px moves its time there and is written with the length back to its old time', async () => {
+  const point = note('2026-10-15', '7', '10:00', '@human', 'point', 4);
+  for (const mode of ['grouped', 'each']) {
+    const p = await dragPage([point], mode);
+    const chip = p.col('2026-10-15').querySelector('.cal-note-chip');
+    await p.drag(handle(chip, 'top'), [350, 401], [350, 341]);
+    assert.deepStrictEqual(p.calls, [{ method: 'PATCH', url: '/api/notes', body: { ref: p.ref(point), at: '08:30', duration: '1h30m' } }], mode);
+  }
+});
+
+test('a point note\'s edge dragged the wrong way writes nothing, and a press on the chip\'s middle still moves it', async () => {
+  const point = note('2026-10-15', '7', '10:00', '@human', 'point', 4);
+  const p = await dragPage([point]);
+  const chip = () => p.col('2026-10-15').querySelector('.cal-note-chip');
+  await p.drag(handle(chip(), 'bottom'), [350, 418], [350, 360]);
+  assert.deepStrictEqual(p.calls, [], 'the bottom edge dragged up');
+  await p.drag(chip(), [350, 410], [350, 470]);
+  assert.deepStrictEqual(p.calls.map((c) => Object.keys(c.body).sort()), [['at', 'ref']], 'a move, not a length');
 });
 
 test('an edge drag stays on its day whatever column the pointer is let go in, and does not move the block', async () => {
@@ -785,4 +817,33 @@ test('a card\'s note count, and the n key, open the palette with no row focused'
   p.page.run("openNotes({ kind: 'card-notes', id: '7' })");
   assert.strictEqual(p.active().uid, p.ui().input.uid);
   assert.strictEqual(p.ui().hi, -1);
+});
+
+test('a point note\'s edge drag stays on its day whatever column the pointer is let go in', async () => {
+  const point = note('2026-10-15', '7', '10:00', '@human', 'point', 4);
+  const p = await dragPage([point]);
+  const chip = p.col('2026-10-15').querySelector('.cal-note-chip');
+  p.press(handle(chip, 'bottom'), 350, 418);
+  p.move(550, 461);
+  await p.release(550, 461);
+  assert.deepStrictEqual(p.calls.map((c) => c.body), [{ ref: p.ref(point), duration: '1h30m' }], 'no day in the body');
+});
+
+test('a refused edge drag of a point note\'s chip is shown as for a move', async () => {
+  const point = note('2026-10-15', '7', '10:00', '@human', 'point', 4);
+  const p = await dragPage([point]);
+  p.reject = 'That note has changed or is gone; reload and try again.';
+  await p.drag(handle(p.col('2026-10-15').querySelector('.cal-note-chip'), 'bottom'), [350, 418], [350, 461]);
+  assert.deepStrictEqual(p.toasts, ['Move failed: That note has changed or is gone; reload and try again.']);
+  assert.deepStrictEqual([p.redraws, p.page.run('pendingDrops'), p.page.run('isDragging')], [1, 0, false]);
+});
+
+test('a chip with edge handles still opens its note by a click', async () => {
+  const p = await weekWith([note('2026-10-15', '7', '10:40', '@human', 'work')]);
+  const opened = [];
+  p.page.ctx.openNotes = (req) => { opened.push(req); };
+  const chip = p.col('2026-10-15').querySelector('.cal-note-chip');
+  assert.strictEqual(chip.querySelectorAll('.cal-resize-handle').length, 2);
+  chip.click();
+  assert.strictEqual(opened.length, 1);
 });
