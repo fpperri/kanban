@@ -275,9 +275,21 @@ function noteSubjectNotes(notes, subject, o = {}) {
   return today;
 }
 
+// The length a new note takes from a board's default (config.yaml noteDuration, in the written form,
+// '' for none) at the time it starts (HH:MM, null for untimed): the default, or what is left of the
+// day when the default would end after 24:00; null for an untimed note, no default, or no time left.
+function noteDefaultLength(text, at) {
+  const minutes = typeof text === 'string' ? NOTE_DURATIONS.parseDuration(text) : null;
+  if (minutes === null || !at) return null;
+  const left = 24 * 60 - NOTE_DURATIONS.minutesOf(at);
+  const length = Math.min(minutes, left);
+  return length >= 1 ? NOTE_DURATIONS.formatDuration(length) : null;
+}
+
 // What Enter will write: { text, at, duration, day, target, targets, from, bad, scopeTo }. `parsed` is
 // noteParseLine's, `field` the date, time and duration fields { value, untimed, day, duration }, `o`
-// { today, now }. The duration is in the written form (`1h30m`), or null. The day is the
+// { today, now }; `field.fromDefault` says the duration field still holds the board's default, which
+// then gives way to what the day has left and to an untimed note, and never refuses a write. The duration is in the written form (`1h30m`), or null. The day is the
 // date field's, else the subject's. `from` says where the target came
 // from: 'line', 'chip', 'each', or 'nocard' (nothing aimed at, or chosen in the picker). On several cards
 // (the subject 'each') `targets` lists them, one note is written on each and `target` is
@@ -286,7 +298,8 @@ function noteWritePlan(parsed, subject, field, o) {
   const time = noteWriteTime(parsed, subject, field, o);
   const at = time.at;
   let bad = parsed.bad || time.bad;
-  const { duration, bad: lengthBad } = noteCheckLength(parsed.duration || field.duration, at);
+  const defaulted = !parsed.duration && field.fromDefault;
+  const { duration, bad: lengthBad } = defaulted ? { duration: noteDefaultLength(field.duration, at), bad: '' } : noteCheckLength(parsed.duration || field.duration, at);
   bad = bad || lengthBad;
   let day = subject.clockDay ? o.today : subject.day || o.today;
   const dayText = String(field.day == null ? '' : field.day).trim();
@@ -597,7 +610,7 @@ const NOTES_EXPORTS = {
   NOTE_TODAY, NOTE_NOW, noteIsToday, noteIsNow, noteDayField, noteTimeField,
   noteFieldTime, noteFieldDay, noteParseLine, noteSubjectFrom, noteTabs, noteSubjectAimed, noteSubjectNoCard, noteSubjectTarget, noteSubjectCleared, noteSubjectOnDay, noteSubjectNotes,
   NOTE_RANGE_MODES, noteRangeBounds, noteRangeStep, noteRangeLabel, noteRangeFor, noteRangeOnDay, noteInRange, noteListNotes,
-  noteLineTime, noteWriteTime, noteWritePlan, notePreview, noteDurationOptions, noteEditDuration, noteTimeLabel, noteAuthorKind, noteParseFilter, noteFilter, noteGroups, noteTimeline, noteOneTarget, noteBoxSize, noteTabKey, noteCounts, noteRef, noteClock, noteDayName, noteLayoutLoad, noteLayoutSave,
+  noteLineTime, noteWriteTime, noteWritePlan, noteDefaultLength, notePreview, noteDurationOptions, noteEditDuration, noteTimeLabel, noteAuthorKind, noteParseFilter, noteFilter, noteGroups, noteTimeline, noteOneTarget, noteBoxSize, noteTabKey, noteCounts, noteRef, noteClock, noteDayName, noteLayoutLoad, noteLayoutSave,
 };
 
 if (typeof module !== 'undefined' && module.exports) {

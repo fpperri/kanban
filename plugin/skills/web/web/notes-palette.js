@@ -45,7 +45,7 @@
 const notesUi = {
   el: null, input: null, time: null, untimed: null, subject: null, clearBtn: null, prev: null,
   date: null, dateBtn: null, dateWrap: null, dateTyped: false, todayBtn: null, timeWrap: null, timeMenu: null, nowBtn: null, pick: null, pickWrap: null,
-  duration: null, durationWrap: null, durationMenu: null, listMenus: new Map(),
+  duration: null, durationDefault: '', durationWrap: null, durationMenu: null, listMenus: new Map(),
   range: { mode: 'day', anchor: '' }, rangeTouched: false, rangeRow: null, rangeBtns: [], rangeStepBtns: [], rangeLabel: null, rangeLive: null,
   filter: null, filterRow: null, when: null, tabsEl: null, bySlot: null, byBtns: [], by: 'all', layoutSlot: null, layoutBtns: [], layout: 'grouped', layoutFor: null, body: null, foot: null,
   head: null, fsBtn: null, placeBtn: null, grip: null, place: 'right', box: null, placeFor: null, placeMenu: null, bar: null, selects: [], leaveTimers: { typing: 0, focus: 0 },
@@ -97,7 +97,8 @@ const notesNow = () => noteClock(kanbanDays.now());
 const notesCtx = () => ({ today: localTodayStr(), now: notesNow() });
 // The date and time fields as they read: Today and Now, which Enter works out from the clock at that
 // moment, or a picked or typed value, which it uses as it is (notes.js noteWritePlan).
-const notesField = () => ({ value: notesUi.time.value, untimed: notesUi.untimed.checked, day: notesUi.date.value, duration: notesUi.duration.value });
+const notesField = () => ({ value: notesUi.time.value, untimed: notesUi.untimed.checked, day: notesUi.date.value, duration: notesUi.duration.value, fromDefault: notesUi.durationDefault !== '' && notesUi.duration.value === notesUi.durationDefault });
+const notesBoardDuration = () => { const held = state.settings && state.settings.noteDuration; return typeof held === 'string' && kanbanDurations.parseDuration(held) !== null ? held : ''; };
 const NOTES_LAYOUTS = [['grouped', 'Grouped', 'The notes grouped by day and card'], ['timeline', 'Timeline', 'One list of the notes by day and time, each naming its card']];
 const NOTES_RANGES = [['all', 'All', 'Every day'], ['month', 'Month', 'A month at a time'], ['week', 'Week', 'A week at a time, from Monday'], ['3day', '3 days', 'Three days at a time'], ['day', 'Day', 'A day at a time']];
 const NOTES_BY = [['all', 'All', 'Every note'], ['human', 'Human', 'Notes by a human'], ['ai', 'AI', 'Notes by an AI, or by a handle the board does not list']];
@@ -914,9 +915,17 @@ function notesResetTime() {
   const sub = u.sub || { clockDay: true };
   u.untimed.checked = sub.kind === 'untimed' || !!sub.untimed;
   u.time.value = noteTimeField(sub);
-  u.duration.value = '';
+  notesStartDuration();
   if (!u.dateTyped) u.date.value = noteDayField(sub);
   notesPaintMode();
+}
+
+// The duration field as a new note starts it: the board's default duration (config.yaml noteDuration),
+// else empty. A value the person types or picks differs from it, and is then written as it stands.
+function notesStartDuration() {
+  const u = notesUi;
+  u.durationDefault = notesBoardDuration();
+  u.duration.value = u.durationDefault;
 }
 
 // The fields' state as the person sees it: the time is off under the untimed tick, and Today and Now
@@ -1501,6 +1510,7 @@ async function notesWrite() {
   }
   for (const m of made) u.written.push(notesKey(m.note));
   u.input.value = '';
+  if (notesBoardDuration()) notesStartDuration();
   notesGrow();
   try { await loadBoard(); } catch (e) { toast(e.message); }
   if (u.sub) { notesFollowDay(); notesPaint(); u.input.focus(); }
