@@ -1520,7 +1520,8 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
 .cal-note { box-sizing: border-box; margin: 0; padding: 0 4px; font-size: 10.5px; line-height: 16px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; cursor: pointer; text-align: left; }
 .cal-note-chip, .cal-note-bubble { position: absolute; right: 2px; width: calc(var(--cal-note-strip) - 4px); height: 18px; z-index: 2; }
 .cal-note-chip, .cal-note-block { cursor: grab; user-select: none; touch-action: none; } /* a chip and a block move by a drag (app.js onCalNoteDown), a finger at once as a card's block does */
-.cal-note-block:hover .cal-resize-handle { background: var(--handle-wash); } /* a block's top and bottom edge change its start and its end (app.js onCalNoteDown); the handle's size and cursor are .cal-resize-handle's */
+.cal-note-block:hover .cal-resize-handle, .cal-note-chip:hover .cal-resize-handle { background: var(--handle-wash); } /* a block's or a chip's top and bottom edge change its start and its end (app.js onCalNoteDown); the handle's size and cursor are .cal-resize-handle's */
+.cal-note-chip .cal-resize-handle { height: 4px; } /* a chip is 18px: 10px of it still moves and opens the note */
 .cal-note-chip.dragging, .cal-note-block.dragging { opacity: 0.85; z-index: 5; box-shadow: 0 0 0 1px var(--accent); cursor: grabbing; }
 .cal-note-chip { background: var(--surface); border: 1px solid var(--line); border-radius: .15rem; color: var(--ink); box-shadow: var(--shadow); }
 .cal-note-chip:hover, .cal-note-chip:focus-visible { background: var(--hover-wash); border-color: var(--line-strong); }
@@ -2275,7 +2276,7 @@ button.np-note-card:hover { color: var(--accent); }
 .np-note-by:empty { display: none; }
 .np-note-text { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; color: var(--prose); }
 .np-note-text code.mention { color: var(--mention); background: var(--mention-bg); }
-/* A row's Edit, Assign and Delete are a menu (notes-palette.js notesMenuOpen), so the text keeps the row's width.
+/* A row's Edit, Assign, Day and Delete are a menu (notes-palette.js notesMenuOpen), so the text keeps the row's width.
    Delete's second press shows Sure? at the row's right end. */
 .np-sure { grid-column: 1 / -1; justify-self: end; color: var(--crit); font-size: 0.9em; }
 /* A narrow list (the palette over a phone, or a card's details at their least): the time, the author and the card
@@ -2295,7 +2296,25 @@ button.np-note-card:hover { color: var(--accent); }
 .np-edit-duration-wrap { position: relative; display: inline-flex; }
 .np-edit-duration { width: 6.4em; text-align: center; }
 .np-edit-text { flex: 1 1 12em; line-height: 1.4; resize: none; overflow-y: hidden; }
+/* The edit box: the fields and the buttons are one strip above the text, so the text has the row's width. The strip
+   stays at the top of the list while a note longer than the list scrolls under it. */
+.np-edit.np-edit-box { display: block; }
+.np-edit-strip { position: sticky; top: 0; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding-bottom: 6px; background: var(--raised); }
+.np-edit-gap { flex: 1 1 0; }
+.np-edit-day { width: 7.4em; text-align: center; }
+.np-edit-box .np-edit-text { display: block; width: 100%; }
+@container np-list (max-width: 27.5em) { /* a split screen: no picker button (a click in the day opens it), narrower fields, ✓ and ✕ for Save and Cancel */
+  .np-edit-strip { gap: 4px; }
+  .np-edit-strip .np-date-btn { display: none; }
+  .np-edit-strip .np-edit-time { width: 4.2em; }
+  .np-edit-strip .np-edit-duration { width: 5.4em; }
+  .np-edit-strip .np-edit-save, .np-edit-strip .np-edit-cancel { padding: 4px 8px; font-size: 0; }
+  .np-edit-strip .np-edit-save::before { content: '✓'; content: '✓' / ''; font-size: .8rem; }
+  .np-edit-strip .np-edit-cancel::before { content: '✕'; content: '✕' / ''; font-size: .8rem; }
+}
 .np-assign-input { flex: 1 1 12em; }
+.np-edit.np-day { align-items: center; }
+.np-day-input { width: 7.4em; text-align: center; font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; }
 .np-assign-list { flex: 1 0 100%; display: flex; flex-direction: column; }
 .np-assign-item { padding: 3px 7px; border-radius: .15rem; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .np-assign-item.on, .np-assign-item:hover { background: var(--accent-wash); }

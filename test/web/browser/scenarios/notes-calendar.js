@@ -250,7 +250,7 @@ module.exports = {
     const edge = (range, which) => `#calendar-view .cal-tg-col[data-day="2026-10-16"] .cal-note-block[data-range="2026-10-16|${range}"] .cal-resize-handle.${which}`;
     const OVER = (selector) => `(()=>{const h=document.querySelector(${JSON.stringify(selector)});const r=h.getBoundingClientRect();const e=document.elementFromPoint(r.left+r.width/2,r.top+r.height/2);return e===h})()`;
     check('calnotes: a block has a top and a bottom edge, and the pointer meets each at its centre', await ev(OVER(edge('720|810', 'top'))) && await ev(OVER(edge('720|810', 'bottom'))));
-    check('calnotes: a chip and a bubble have no edge', await ev(`document.querySelectorAll('#calendar-view .cal-note-chip .cal-resize-handle, #calendar-view .cal-note-bubble .cal-resize-handle').length===0`));
+    check('calnotes: a chip has a top and a bottom edge, and a bubble has none', await ev(`document.querySelectorAll('#calendar-view .cal-note-chip').length===document.querySelectorAll('#calendar-view .cal-note-chip .cal-resize-handle.top').length&&document.querySelectorAll('#calendar-view .cal-note-chip').length===document.querySelectorAll('#calendar-view .cal-note-chip .cal-resize-handle.bottom').length&&document.querySelectorAll('#calendar-view .cal-note-bubble .cal-resize-handle').length===0`));
     await dragBy(edge('720|810', 'bottom'), 0, 60);
     check('calnotes: the bottom edge dragged down 60px, 90 minutes, ends the note at 15:00: 3h from the same 12:00', await waitFor(`(${noted('rehearsed the migration')}||{}).duration==='3h'&&${noted('rehearsed the migration')}.at==='12:00'`, 4000), await ev(`JSON.stringify(${noted('rehearsed the migration')})`));
     check('calnotes: and is drawn from the 12:00 line to the 15:00 line', await waitFor(`!!document.querySelector('#calendar-view .cal-tg-col[data-day="2026-10-16"] .cal-note-block[data-range="2026-10-16|720|900"]')`, 4000));
@@ -280,6 +280,18 @@ module.exports = {
     const SCHEMA = 'schema diff reviewed, two enum renames left';
     check('calnotes: a chip dragged two columns right at the same height moves its note to Saturday, 14:10 snapped to 14:15', await waitFor(`(${noted(SCHEMA)}||{}).day==='2026-10-17'&&${noted(SCHEMA)}.at==='14:15'`, 4000), await ev(`JSON.stringify(${noted(SCHEMA)})`));
     check('calnotes: it keeps its card, and is a chip in Saturday\'s strip', await ev(`${noted(SCHEMA)}.target==='7'`) && await waitFor(`!!document.querySelector('#calendar-view .cal-tg-col[data-day="2026-10-17"] .cal-note-chip')&&document.querySelector('#calendar-view .cal-tg-col[data-day="2026-10-17"]').classList.contains('has-notes')`, 4000));
+    const tueChip = slotEl('2026-10-13', 660);
+    const tue = await ev(`(()=>{const n=state.logbook.notes.find((n)=>n.day==='2026-10-13'&&n.at>='11:00'&&n.at<'11:30');return n?{note:n.note,at:n.at,duration:n.duration||null}:null})()`);
+    check('calnotes: Tuesday\'s note in the 11:00 slot is a point note: a chip with no duration', !!tue && tue.duration === null, JSON.stringify(tue));
+    const tueText = tue && tue.note;
+    await dragBy(`${tueChip} .cal-resize-handle.bottom`, 0, 26);
+    check('calnotes: a point chip\'s bottom edge dragged down 26px, to the 12:00 line, gives its note a duration from its time', await waitFor(`['45m','1h'].includes((${noted(tueText)}||{}).duration)&&${noted(tueText)}.at===${JSON.stringify(tue.at)}&&${noted(tueText)}.day==='2026-10-13'`, 4000), await ev(`JSON.stringify(${noted(tueText)})`));
+    check('calnotes: and is drawn as a block there, no longer a chip', await waitFor(`!!document.querySelector('#calendar-view .cal-tg-col[data-day="2026-10-13"] .cal-note-block')&&!document.querySelector(${JSON.stringify(tueChip)})`, 4000));
+    const satChip = slotEl('2026-10-17', 840);
+    await dragBy(`${satChip} .cal-resize-handle.top`, 0, -42);
+    check('calnotes: a point chip\'s top edge dragged up 42px, 63 minutes, moves its note from 14:15 to 13:00 with 1h15m back to 14:15', await waitFor(`(${noted(SCHEMA)}||{}).at==='13:00'&&${noted(SCHEMA)}.duration==='1h15m'&&${noted(SCHEMA)}.day==='2026-10-17'`, 4000), await ev(`JSON.stringify(${noted(SCHEMA)})`));
+    await sleep(600);
+    check('calnotes: the point chip edge drags opened no palette and hold no poll', await ev(PAL_GONE) && await ev(`isDragging===false`));
     const held = await ev(keys);
     const bp = await centre(slotEl('2026-10-15', 600));
     await mouse('mouseMoved', bp.x, bp.y, { button: 'none', clickCount: 0 });

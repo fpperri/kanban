@@ -35,7 +35,7 @@ const FOLDER_KEYS = {
   groups: { label: 'groups' },
 };
 
-const WRITABLE = ['iterations', 'typesOn', 'idDigits', 'snapshotQuery', 'snapshotArchive', ...Object.keys(FOLDER_KEYS)];
+const WRITABLE = ['iterations', 'typesOn', 'noteDuration', 'idDigits', 'snapshotQuery', 'snapshotArchive', ...Object.keys(FOLDER_KEYS)];
 
 const MAX_ID_DIGITS = 15;
 
@@ -153,6 +153,7 @@ function readSettings(dir, cards) {
     prefixClashes: config.prefixClashes.map((c) => ({ ...c })),
     counters: { ...config.counters },
     typesOn: config.typesOn,
+    noteDuration: config.noteDuration,
     snapshotQuery: config.snapshotQuery,
     snapshotArchive: config.snapshotArchive,
     types: config.types.map((t) => ({ ...t })),
@@ -294,6 +295,7 @@ const queryLine = (query) => (yaml.scalar(query) === query && !/^["'#\[{&*!%>|@`
 // hierarchy or prefixes: a list, or a map for prefixes; empty or absent removes it), each with the
 // `version` the page read. A folder key takes a path (on, or a new folder) or null (off); iterations
 // true or false; typesOn true (removes the line) or false; snapshotArchive true (false removes the line);
+// noteDuration a duration (empty removes the line);
 // snapshotQuery search words (empty removes the line); idDigits a whole number. Returns the
 // settings after the write.
 function writeSetting(dir, body) {
@@ -320,6 +322,12 @@ function writeSetting(dir, body) {
   } else if (key === 'typesOn') {
     if (value !== true && value !== false) throw new StatusError('Types are on or off.', 400);
     writeLine(dir, 'typesOn', value ? null : 'false');
+  } else if (key === 'noteDuration') {
+    if (value !== null && typeof value !== 'string') throw new StatusError('The default duration is text: a duration like 15m or 1h.', 400);
+    const typed = (value || '').trim();
+    const written = typed === '' ? '' : cfg.noteDurationValue(typed);
+    if (typed !== '' && written === '') throw new StatusError(`${JSON.stringify(typed)} is not a duration; a duration reads like 15m, 1h or 1h30m, from 1 minute to 24h.`, 400);
+    writeLine(dir, 'noteDuration', written === '' ? null : written);
   } else if (key === 'snapshotArchive') {
     if (value !== true && value !== false) throw new StatusError('The archive is carried or not.', 400);
     writeLine(dir, 'snapshotArchive', value ? 'true' : null);
