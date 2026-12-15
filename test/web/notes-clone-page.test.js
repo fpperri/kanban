@@ -91,7 +91,7 @@ const chipFor = (p, i, cls = 'cal-note-chip') => {
   return { e, calls };
 };
 
-test('a right-click on a Calendar chip opens the row menu with the palette\'s four items', async () => {
+test('a right-click on a Calendar chip opens the row menu with the palette\'s five items', async () => {
   const p = await open();
   const { calls } = chipFor(p, 0);
   p.page.run('notesOnCalendarMenu(__e)');
@@ -129,4 +129,30 @@ test('a right-click off a chip or block, or on a note the list lacks, leaves the
   p.page.ctx.__e.target.closest = () => ({ dataset: { noteFile: '/x.md', noteIndex: '9' }, npReq: {} });
   p.page.run('notesOnCalendarMenu(__e)');
   assert.deepStrictEqual(gone.calls, []);
+});
+
+test('a board poll while the row menu is open leaves the menu up', async () => {
+  const p = await open();
+  p.page.run('notesMenuOpen(notesRows()[0], 10, 10)');
+  p.page.run('notesOnBoard()');
+  assert.notStrictEqual(p.page.run('notesUi.menu'), null);
+});
+
+test('a right-click chorded into a live note drag opens nothing', async () => {
+  const p = await open();
+  p.page.run('isDragging = true');
+  const { calls } = chipFor(p, 0);
+  p.page.run('notesOnCalendarMenu(__e)');
+  assert.deepStrictEqual(calls, []);
+  assert.strictEqual(p.page.run('notesUi.menu'), null);
+});
+
+test('a right-click on a chip with the palette open on another tab shows the notes tab and its menu', async () => {
+  const p = await open();
+  p.page.run("notesUi.tab = 'todos'");
+  const { calls } = chipFor(p, 0);
+  p.page.run('notesOnCalendarMenu(__e)');
+  assert.strictEqual(p.page.run('notesUi.tab'), 'notes');
+  assert.deepStrictEqual(calls, ['prevent', 'stop']);
+  assert.notStrictEqual(p.page.run('notesUi.menu'), null);
 });

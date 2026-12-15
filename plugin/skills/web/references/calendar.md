@@ -149,7 +149,7 @@ half hour it starts in (`noteChipRequest`); and the guards that skip a `.cal-not
 untimed box's tooltip lists a length before its text (`noteUntimedTip`). A day with no range
 lays out exactly as before.
 **A note's menu** — a right-click on a chip or a block (`notesOnCalendarMenu`, notes-palette.js) opens the palette on that
-note, as a click does, and then the row's own menu (Edit, Assign…, Clone note, Delete) at the pointer, with the same
+note, as a click does, and then the row's own menu (Edit, Assign…, Day…, Clone note, Delete) at the pointer, with the same
 actions and keys. The count bubble and the untimed box are no one note and keep the browser's menu.
 **A note's drag** — a note's chip (a point note in Notes, a half hour's one note in Grouped Notes)
 and a range's block move by a pointer drag, delegated once on `#calendar-view` beside the card

@@ -1533,11 +1533,13 @@ function notesOnRowMenu(e) {
 // browser's menu; the count bubble and the untimed box are no one note and never get here.
 function notesOnCalendarMenu(e) {
   if (notesPressEcho()) { e.preventDefault(); return; }
+  if (isDragging || calNoteDrag || calTimeDrag || ganttDrag) return; // a chorded right-click mid-drag must not re-render under the gesture
   const el = e.target.closest && e.target.closest('.cal-note-chip, .cal-note-block');
   const note = el && el.npReq ? notesCalendarNoteOf(el) : null;
   if (!note) return;
   const known = () => notesRowOf({ file: note.file, index: note.index });
   openNotes(el.npReq);
+  if (notesUi.tab !== 'notes') { notesUi.tab = 'notes'; notesPaint(); }
   let at = known();
   if (at < 0 && notesUi.sub) {
     notesUi.filter.value = '';
@@ -2005,7 +2007,7 @@ function notesOnBoard() {
     if (!typing) notesPaint(); // a field being typed in keeps its text until the poll finds it free
     return;
   }
-  if (u.editing > 0 || notesPressHeld()) return;
+  if (u.editing > 0 || notesPressHeld() || u.menu) return;
   const row = document.activeElement && document.activeElement.closest && document.activeElement.closest('.np-note');
   const at = row ? notesRows().indexOf(row) : -1;
   notesPaint();
