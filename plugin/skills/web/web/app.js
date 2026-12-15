@@ -5632,7 +5632,7 @@ function onCalNoteDown(e) {
   const p = calTimePointer(e);
   if (start === null || !p) return;
   const handle = e.target.closest('.cal-resize-handle');
-  const edge = handle && el.classList.contains('cal-note-block') ? calHandleEdge(handle) : null;
+  const edge = handle ? calHandleEdge(handle) : null;
   calNoteDrag = {
     note, el, edge, baseTop: el.style.top, baseHeight: el.style.height, pointerId: e.pointerId, originX: e.clientX, originY: e.clientY, moved: false,
     baseCol: el.closest('.cal-tg-col'), baseStartMin: start, grabOffsetMin: start - p.rawMin,
@@ -5661,7 +5661,7 @@ function onCalNoteMove(e) {
 function previewCalNoteEdge(drag, min) {
   drag.targetMin = noteResizeTarget(drag.note, drag.edge, min);
   const start = drag.edge === 'start' ? drag.targetMin : drag.baseStartMin;
-  const end = drag.edge === 'end' ? drag.targetMin : noteEndMin(drag.note);
+  const end = drag.edge === 'end' ? drag.targetMin : noteEndMin(drag.note) ?? drag.baseStartMin; // a point note ends where it starts
   const top = calScaleCur.yOf(start);
   drag.el.style.top = `${top + 1}px`;
   drag.el.style.height = `${Math.max(HSCALE_CHIP_PX, calScaleCur.yOf(end) - top) - 2}px`;
