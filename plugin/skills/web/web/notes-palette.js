@@ -240,6 +240,7 @@ function notesCalendarButton(className, title, req) {
   const b = notesButton(`cal-note np-trigger ${className}`, undefined, title, () => openNotes(req));
   b.setAttribute('aria-label', title.replace(/\n/g, '; '));
   b.setAttribute('data-keeps-selection', '');
+  b.npReq = req;
   return b;
 }
 
@@ -1463,6 +1464,29 @@ function notesOnRowMenu(e) {
   notesMenuOpen(row, at.left + 24, at.bottom);
 }
 
+// A right-click on a Calendar chip or block opens the palette on that note's row and its menu at the pointer, the
+// menu a right-click on the row itself opens. A note the list does not hold even with its filters cleared keeps the
+// browser's menu; the count bubble and the untimed box are no one note and never get here.
+function notesOnCalendarMenu(e) {
+  if (notesPressEcho()) { e.preventDefault(); return; }
+  const el = e.target.closest && e.target.closest('.cal-note-chip, .cal-note-block');
+  const note = el && el.npReq ? notesCalendarNoteOf(el) : null;
+  if (!note) return;
+  const known = () => notesRowOf({ file: note.file, index: note.index });
+  openNotes(el.npReq);
+  let at = known();
+  if (at < 0 && notesUi.sub) {
+    notesUi.filter.value = '';
+    notesUi.by = 'all';
+    notesPaint();
+    at = known();
+  }
+  if (at < 0) return;
+  e.preventDefault();
+  e.stopPropagation();
+  notesMenuOpen(notesRows()[at], e.clientX, e.clientY);
+}
+
 // One write on a note, then the board is read again so the list shows what the file now holds;
 // a note that changed under us (409) reads again too, and says so.
 async function notesDo(method, path, body, row) {
@@ -1921,6 +1945,7 @@ function notesOnBoard() {
 window.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('keydown', onNotesKey);
   document.addEventListener('contextmenu', onNotesMenuContext, true);
+  document.addEventListener('contextmenu', notesOnCalendarMenu, true);
   document.addEventListener('keydown', onNotesMenuKey, true); // key-guard: exempt (acts only while a note's menu is open, and then owns every key)
   document.addEventListener('keydown', onNotesPlaceMenuKey, true); // key-guard: exempt (acts only while the Place menu is open, and then owns every key)
   document.addEventListener('keydown', onNotesEscape, true);

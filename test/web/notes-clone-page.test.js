@@ -81,3 +81,52 @@ test('a refused write opens no edit row', async () => {
   await p.page.settle();
   assert.strictEqual(p.find('.np-edit-text'), null);
 });
+
+const chipFor = (p, i, cls = 'cal-note-chip') => {
+  const n = NOTES[i];
+  const calls = [];
+  const chip = { dataset: { noteFile: n.file, noteIndex: String(n.index) }, npReq: { kind: 'card-notes', id: '7', focus: { file: n.file, index: n.index } }, classList: { contains: (c) => c === cls } };
+  const e = { target: { closest: (sel) => (sel.includes(cls) ? chip : null) }, clientX: 30, clientY: 40, preventDefault: () => calls.push('prevent'), stopPropagation: () => calls.push('stop') };
+  p.page.ctx.__e = e;
+  return { e, calls };
+};
+
+test('a right-click on a Calendar chip opens the row menu with the palette\'s four items', async () => {
+  const p = await open();
+  const { calls } = chipFor(p, 0);
+  p.page.run('notesOnCalendarMenu(__e)');
+  assert.deepStrictEqual([...labels(p)], ['Edit', 'Assign…', 'Clone note', 'Delete']);
+  assert.deepStrictEqual(calls, ['prevent', 'stop']);
+  assert.strictEqual(p.page.run('notesUi.menu.row === notesRows()[0]'), true);
+});
+
+test('a right-click on a Calendar block opens the same menu', async () => {
+  const p = await open();
+  chipFor(p, 1, 'cal-note-block');
+  p.page.run('notesOnCalendarMenu(__e)');
+  assert.deepStrictEqual([...labels(p)], ['Edit', 'Assign…', 'Clone note', 'Delete']);
+  assert.strictEqual(p.page.run('notesUi.menu.row === notesRows()[1]'), true);
+});
+
+test('Clone note from a Calendar chip writes the copy and opens its edit row', async () => {
+  const p = await open();
+  chipFor(p, 0);
+  p.page.run('notesOnCalendarMenu(__e)');
+  p.page.run("notesUi.menu.items.find((b) => b.dataset.act === 'clone').click()");
+  await p.page.settle();
+  assert.strictEqual(p.calls.length, 1);
+  assert.strictEqual(p.page.run('notesUi.editing'), 1);
+});
+
+test('a right-click off a chip or block, or on a note the list lacks, leaves the browser\'s menu', async () => {
+  const p = await open();
+  const calls = [];
+  p.page.ctx.__e = { target: { closest: () => null }, preventDefault: () => calls.push('prevent'), stopPropagation: () => calls.push('stop') };
+  p.page.run('notesOnCalendarMenu(__e)');
+  assert.deepStrictEqual(calls, []);
+  assert.strictEqual(p.page.run('notesUi.menu'), null);
+  const gone = chipFor(p, 0);
+  p.page.ctx.__e.target.closest = () => ({ dataset: { noteFile: '/x.md', noteIndex: '9' }, npReq: {} });
+  p.page.run('notesOnCalendarMenu(__e)');
+  assert.deepStrictEqual(gone.calls, []);
+});
