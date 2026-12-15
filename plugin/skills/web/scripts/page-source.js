@@ -214,17 +214,25 @@ const pageSourceModule = (() => {
       const sent = clone(body);
       const list = write ? TODO_EDIT.exec(pathname) : null;
       const folded = list ? foldedChange(list[1]) : null;
+      const carried = list && /\/carry$/.test(pathname) && body && typeof body.from === 'string' ? canonicalTarget(body.from) : null;
+      const foldedFrom = carried ? foldedChange(carried) : null;
       const edit = write && method === 'PATCH' ? CARD_EDIT.exec(pathname) : null;
       const held = edit ? cardNow(edit[1]) : null;
       const result = current(method, path, clone(body) || {});
       if (result === null) return { status: 404, json: null, text: 'not found', statusText: 'Not Found' };
       if (result.status >= 200 && result.status < 300 && write) {
         const record = list ? queueList(list[1], folded, result) : edit && held ? queueEdit(path, sent, held, result) : queueSave(method, path, sent, result);
-        if (record) {
-          applied.set(record.id, JSON.stringify(record.change));
-          refusedSeen.set(record.id, !!record.refused);
+        let left = null;
+        if (carried) {
+          const read = current('GET', `/api/todos/${carried}`, {});
+          if (read && read.status === 200) left = queueList(carried, foldedFrom, read);
+        }
+        for (const one of [record, left]) {
+          if (!one) continue;
+          applied.set(one.id, JSON.stringify(one.change));
+          refusedSeen.set(one.id, !!one.refused);
           if (tray.written) {
-            try { await artifactTray.withTimeout(tray.written(record.id), writeTimeoutMs); } catch (e) {
+            try { await artifactTray.withTimeout(tray.written(one.id), writeTimeoutMs); } catch (e) {
               const why = [e && e.code, e && e.message].filter(Boolean).join(': ');
               return reply(500, { error: `The change shows here but is not queued in the artifact's database (${why || 'no reason given'}); reloading this page would lose it.` });
             }
@@ -253,6 +261,9 @@ const pageSourceModule = (() => {
       const read = current('GET', at, {});
       return { id: null, version: read && read.status === 200 ? read.body.todos.version : null };
     }
+
+    // The list key a carry's `from` names, as a path segment.
+    function canonicalTarget(from) { return encodeURIComponent(from); }
 
     // The card `seg` names (a card id in a path) as the board shows it now, or null.
     function cardNow(seg) {
