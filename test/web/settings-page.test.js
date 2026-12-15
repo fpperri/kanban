@@ -955,3 +955,41 @@ test('the folder check the page makes before asking still lets a variable path t
   assert.notStrictEqual(settings.settingsFolderProblem('C:\\x'), '');
   assert.notStrictEqual(settings.settingsFolderProblem('/x'), '');
 });
+
+test('the Logbook page has a Default duration field that saves the duration with the version, and an empty one clears it', async () => {
+  const ctx = loadPages();
+  Object.assign(ctx.state.settings, { noteDuration: '15m' });
+  const root = ctx.page('logbook');
+  const input = inputOf(root, 'noteDuration');
+  assert.strictEqual(input.value, '15m');
+  assert.strictEqual(input.disabled, false);
+  input.value = ' 1h ';
+  await root.one((el) => el.tag === 'form' && el.all((e) => e === input).length).fire('submit');
+  await ctx.settle();
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(ctx.calls[0][2])), { key: 'noteDuration', value: '1h', version: 'v1' });
+  input.value = '';
+  await root.one((el) => el.tag === 'form' && el.all((e) => e === input).length).fire('submit');
+  await ctx.settle();
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(ctx.calls[1][2])), { key: 'noteDuration', value: '', version: 'v1' });
+});
+
+test('a default duration that is no duration is refused on the page with a message, and nothing is sent', async () => {
+  const ctx = loadPages();
+  const root = ctx.page('logbook');
+  const input = inputOf(root, 'noteDuration');
+  assert.strictEqual(input.value, '');
+  input.value = 'soon';
+  await root.one((el) => el.tag === 'form' && el.all((e) => e === input).length).fire('submit');
+  await ctx.settle();
+  assert.strictEqual(ctx.calls.length, 0);
+  assert.match(ctx.run('settingsUi.errors.noteDuration'), /not a duration/);
+  assert.strictEqual(ctx.run('settingsUi.drafts.noteDuration'), 'soon');
+});
+
+test('the Default duration field is disabled while the logbook is off', () => {
+  const ctx = loadPages();
+  Object.assign(ctx.state.settings, { logbook: { on: false, folder: '' }, noteDuration: '15m' });
+  const input = inputOf(ctx.page('logbook'), 'noteDuration');
+  assert.strictEqual(input.disabled, true);
+  assert.strictEqual(input.value, '15m');
+});

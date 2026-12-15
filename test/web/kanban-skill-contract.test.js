@@ -217,3 +217,10 @@ test('the sample in the config reference shows snapshotQuery and snapshotArchive
   assert.deepStrictEqual(KEY_ORDER.filter((k) => /^snapshot/.test(k)), ['snapshotQuery', 'snapshotArchive']);
   assert.match(configSection, /`--query`[^.]*`--archive` and `--no-archive`/);
 });
+
+test('the noteDuration line the config reference shows is read as a duration, and the write bar\'s default is the value it gives', () => {
+  const shown = /^noteDuration: (\S+)/m.exec(fenced(configSection, 'yaml')[0]);
+  assert.ok(shown, 'the sample shows noteDuration');
+  assert.strictEqual(parseConfig(`noteDuration: ${shown[1]}\n`).noteDuration, shown[1]);
+  assert.strictEqual(parseConfig('noteDuration: soon\n').noteDuration, '', 'what is no duration reads as none');
+});
