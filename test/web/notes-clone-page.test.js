@@ -149,3 +149,11 @@ test('a right-click on a chip with the palette open on another tab shows the not
   assert.deepStrictEqual(calls, ['prevent', 'stop']);
   assert.notStrictEqual(p.page.run('notesUi.menu'), null);
 });
+
+test('an open row menu holds the poll, so a quiet refresh never closes it under the reader', async () => {
+  const p = await open();
+  p.page.run('notesMenuOpen(notesRows()[0], 10, 10)');
+  assert.ok(p.page.run('!!notesUi.menu'), 'the menu is open');
+  assert.strictEqual(p.page.run("notesUi.menu.el.hasAttribute('data-holds-poll')"), true);
+  assert.strictEqual(p.page.run('notesUi.menu.items.includes(document.activeElement)'), true, 'the focus is on an entry, inside the menu');
+});

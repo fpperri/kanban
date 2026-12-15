@@ -1405,6 +1405,7 @@ function notesMenuOpen(row, x, y, over) {
   const acts = over || row.npActs;
   if (!acts) return;
   const el = notesEl('div', 'context-menu np-menu');
+  el.setAttribute('data-holds-poll', ''); // the 5s poll would repaint the list and close the menu while it is read
   el.setAttribute('role', 'menu');
   el.tabIndex = -1;
   const items = (acts.menu || NOTES_MENU_ITEMS).map(([name, label, hint]) => {
