@@ -434,7 +434,7 @@ function readCapped(file) {
   }
 }
 
-// { target: { open, total } } for every list that has items, the owners' (`_board`, `_sprint-<id>`) among them; open over all, worked out from the files each
+// { target: { open, total } } for every list that has items, the owners' (`_board`, `_iteration-<id>`) among them; open over all, worked out from the files each
 // time, reading no more than MAX_FILE of each.
 function counts(dir, opts) {
   const config = cfg.readConfig(dir);

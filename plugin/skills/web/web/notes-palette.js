@@ -75,9 +75,9 @@ function notesGroup(id) {
 function notesLabel(id) {
   if (id === '') return NOTE_NO_CARD;
   if (id === '_board') return 'Board';
-  if (id.startsWith('_sprint-')) {
-    const group = notesGroup(id.slice(8));
-    return `Sprint ${group && group.name ? group.name : `#${id.slice(8)}`}`;
+  if (id.startsWith('_iteration-')) {
+    const group = notesGroup(id.slice(11));
+    return `Sprint ${group && group.name ? group.name : `#${id.slice(11)}`}`;
   }
   const card = notesCard(id);
   if (card) return `#${id} ${card.title}`;

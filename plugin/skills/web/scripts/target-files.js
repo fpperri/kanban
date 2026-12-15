@@ -16,9 +16,9 @@ const iter = require('./iteration-folders');
 const { offMessage } = require('./path-vars');
 
 const BOARD = '_board';
-const SPRINT_PREFIX = '_sprint-';
-const SPRINT_RE = /^_sprint-(.+)$/;
-const isOwner = (target) => target === BOARD || SPRINT_RE.test(target);
+const ITERATION_PREFIX = '_iteration-';
+const ITERATION_RE = /^_iteration-(.+)$/;
+const isOwner = (target) => target === BOARD || ITERATION_RE.test(target);
 
 // `key` is the config.yaml key (`scratchpad`), `kind` the word in the file name (`scratchpad` for
 // `0007.scratchpad.md`, `todo` for `0007.todo.md`), `off` the message when the key is absent.
@@ -32,14 +32,14 @@ function targetFiles({ key, kind, off }) {
   }
 
   // A target is an id, or one of the two owners of what the palette aimed at no card keeps: `_board`, or
-  // `_sprint-<id>` for the picked sprint. Neither is an id, so no listing or count takes one for a card.
+  // `_iteration-<id>` for the picked sprint. Neither is an id, so no listing or count takes one for a card.
   function checkTarget(target) {
     const text = typeof target === 'string' ? target.trim() : '';
     if (text === BOARD) return BOARD;
-    const sprint = SPRINT_RE.exec(text);
+    const sprint = ITERATION_RE.exec(text);
     const id = typeof target === 'string' ? ids.idKey(sprint ? sprint[1] : text) : null;
     if (id === null) throw new StatusError('That is not an id.', 400);
-    return sprint ? `${SPRINT_PREFIX}${id}` : id;
+    return sprint ? `${ITERATION_PREFIX}${id}` : id;
   }
 
   const canonicalName = (target, digits) => `${ids.formatId(target, digits)}.${kind}.md`;
@@ -88,10 +88,10 @@ function targetFiles({ key, kind, off }) {
   // the board-wide folder as `_board.<kind>.md`. The sprint must be one of the board's, and the path must
   // name `<iteration>` for it.
   function placeOwner(dir, value, owner) {
-    const sprint = SPRINT_RE.exec(owner);
+    const sprint = ITERATION_RE.exec(owner);
     let folder;
     if (sprint) {
-      folder = iter.folderOfSprint(dir, value, sprint[1]);
+      folder = iter.folderOfIteration(dir, value, sprint[1]);
       if (!folder) throw new StatusError(`There is no sprint #${sprint[1]} to keep it in: the path needs <iteration> and the board an iteration.`, 404);
     } else {
       folder = iter.folderOfBoard(dir, value);
@@ -101,7 +101,7 @@ function targetFiles({ key, kind, off }) {
   }
 
   // The owners of the board, `_board` first and then each iteration's: what the counts read besides the targets.
-  const owners = (dir, value) => [BOARD, ...iter.sprintIds(dir, value).map((id) => `${SPRINT_PREFIX}${id}`)];
+  const owners = (dir, value) => [BOARD, ...iter.iterationIds(dir, value).map((id) => `${ITERATION_PREFIX}${id}`)];
 
   // The targets that have a file, in id order, from the file names alone.
   function listTargets(dir) {

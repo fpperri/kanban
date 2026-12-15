@@ -34,8 +34,8 @@ function boardName(dir, config) {
   return config.name || cs.projectName(dir);
 }
 
-// A scratchpad or todo list's owner in a path: an id, `_board`, or `_sprint-<id>` (what the palette aimed at no card keeps).
-const OWNER_SOURCE = () => `${ids.ID_SOURCE}|_board|_sprint-${ids.ID_SOURCE}`;
+// A scratchpad or todo list's owner in a path: an id, `_board`, or `_iteration-<id>` (what the palette aimed at no card keeps).
+const OWNER_SOURCE = () => `${ids.ID_SOURCE}|_board|_iteration-${ids.ID_SOURCE}`;
 const ok = (body) => ({ status: 200, body });
 const created = (body) => ({ status: 201, body });
 

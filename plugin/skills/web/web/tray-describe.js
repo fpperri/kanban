@@ -28,7 +28,7 @@ const trayDescribeModule = (() => {
   const refTarget = (body) => (isObject(body.ref) ? noteCard(body.ref.target) : null);
   const boardDay = (body) => `the board's ${(body.ref && body.ref.day) || 'day'}`;
   // What a todo list or a scratchpad page is of: a card, or an owner of what no card is aimed at.
-  const owner = (id) => (id === '_board' ? 'the board' : /^_sprint-/.test(id) ? `sprint ${String(id).slice(8)}` : card(id));
+  const owner = (id) => (id === '_board' ? 'the board' : /^_iteration-/.test(id) ? `sprint ${String(id).slice(11)}` : card(id));
   const padOf = (id) => `the scratchpad of ${owner(id)}`;
   const DELETE_EXTRAS = [['logbook', 'notes'], ['scratchpad', 'scratchpad'], ['todos', 'todos']];
 

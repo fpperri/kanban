@@ -119,8 +119,8 @@ test('clearing the chip of "each" goes back to nothing', () => {
 });
 
 test('what no card aimed keeps belongs to the picked sprint when the path names <iteration>, else to the board', () => {
-  assert.strictEqual(n.noteOwnerOf('I2', 'lists/<iteration>/<card>'), '_sprint-I2');
-  assert.strictEqual(n.noteOwnerOf('I2', '.todo\\<iteration>'), '_sprint-I2');
+  assert.strictEqual(n.noteOwnerOf('I2', 'lists/<iteration>/<card>'), '_iteration-I2');
+  assert.strictEqual(n.noteOwnerOf('I2', '.todo\\<iteration>'), '_iteration-I2');
   assert.strictEqual(n.noteOwnerOf('', 'lists/<iteration>'), '_board', 'no sprint picked');
   assert.strictEqual(n.noteOwnerOf('I2', '.todo'), '_board', 'a path with no <iteration>');
   assert.strictEqual(n.noteOwnerOf('I2', 'x<iteration>y'), '_board', 'only a whole segment is the placeholder');

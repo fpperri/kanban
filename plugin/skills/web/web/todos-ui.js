@@ -95,7 +95,7 @@ function todoCountButton(id) {
 
 // ---------- the Todos tab ----------
 
-// The panel of the palette's Todos tab for one card or group id, or for what no card is aimed at: `_sprint-<id>` or `_board`.
+// The panel of the palette's Todos tab for one card or group id, or for what no card is aimed at: `_iteration-<id>` or `_board`.
 function todosPanel(target) {
   const wrap = todoEl('div', 'td');
   wrap.dataset.target = target;
@@ -192,16 +192,16 @@ function todosPanel(target) {
     if (had) add.focus();
   };
 
-  const carryFrom = target.startsWith('_sprint-') ? iterationBefore(groupsList(), target.slice(8)) : null;
+  const carryFrom = target.startsWith('_iteration-') ? iterationBefore(groupsList(), target.slice(11)) : null;
   const paintCarry = () => {
-    const there = carryFrom ? state.todos.counts[`_sprint-${carryFrom.id}`] : null;
+    const there = carryFrom ? state.todos.counts[`_iteration-${carryFrom.id}`] : null;
     const n = there ? there.open : 0;
     carry.hidden = n === 0;
     if (n === 0) { carry.replaceChildren(); return; }
     const go = todoEl('button', 'td-carry-go', 'Move here');
     go.type = 'button';
     go.title = 'Move the open todos here: they leave the earlier sprint and are added at the end of this list; the done ones stay there';
-    go.addEventListener('click', () => send('POST', '/carry', () => ({ from: `_sprint-${carryFrom.id}` }), () => undefined));
+    go.addEventListener('click', () => send('POST', '/carry', () => ({ from: `_iteration-${carryFrom.id}` }), () => undefined));
     carry.replaceChildren(todoEl('span', 'td-carry-text', `${n} open todo${n === 1 ? '' : 's'} from ${carryFrom.name || `#${carryFrom.id}`}: `), go);
   };
 

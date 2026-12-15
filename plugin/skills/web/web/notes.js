@@ -220,11 +220,11 @@ function noteTabs(sub, o) {
   return tabs;
 }
 
-// Who keeps the Scratchpad and Todos of a palette aimed at no card: the picked sprint (`_sprint-<id>`) when
+// Who keeps the Scratchpad and Todos of a palette aimed at no card: the picked sprint (`_iteration-<id>`) when
 // the tab's configured path holds `<iteration>` as a whole segment, else the board (`_board`).
 function noteOwnerOf(pick, folder) {
   const named = String(folder).split(/[\\/]/).includes('<iteration>');
-  return pick && named ? `_sprint-${pick}` : '_board';
+  return pick && named ? `_iteration-${pick}` : '_board';
 }
 
 // A bare mention re-aims the palette at a card or group. From a slot or a day's untimed

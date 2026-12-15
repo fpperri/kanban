@@ -5,7 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { createServer } = require('../../plugin/skills/web/scripts/server');
 
-// The todo list and the scratchpad of what the palette aimed at no card: `_board`, and `_sprint-<id>` for a
+// The todo list and the scratchpad of what the palette aimed at no card: `_board`, and `_iteration-<id>` for a
 // sprint, through the server's HTTP API, with POST .../carry moving a sprint's open todos to the next.
 
 const CONFIG = ['name: t', 'nextId: 30', 'groups: .groups', 'iterations: true', 'scratchpad: pads/<iteration>/<card>', 'todos: lists/<iteration>/<card>', 'prefixes:', '  I: .groups/iteration', ''].join('\n');
@@ -41,17 +41,17 @@ const read = (dir, rel) => fs.readFileSync(path.join(dir, rel), 'utf8');
 test('a sprint\'s list and page are read and written through their owner path', async () => {
   const dir = tmpBoard();
   await withServer(dir, async (base) => {
-    const got = await req(base, 'GET', '/api/todos/_sprint-I2');
+    const got = await req(base, 'GET', '/api/todos/_iteration-I2');
     assert.strictEqual(got.status, 200);
     assert.strictEqual(got.json.todos.exists, false);
-    const added = await req(base, 'POST', '/api/todos/_sprint-I2', { text: 'ship', version: got.json.todos.version });
+    const added = await req(base, 'POST', '/api/todos/_iteration-I2', { text: 'ship', version: got.json.todos.version });
     assert.strictEqual(added.status, 201);
     assert.strictEqual(read(dir, 'lists/I0002.two/_iteration.todo.md'), '- [ ] ship\n');
-    assert.strictEqual((await req(base, 'PUT', '/api/scratchpad/_sprint-I2', { body: 'a pad' })).status, 200);
+    assert.strictEqual((await req(base, 'PUT', '/api/scratchpad/_iteration-I2', { body: 'a pad' })).status, 200);
     assert.strictEqual(read(dir, 'pads/I0002.two/_iteration.scratchpad.md'), 'a pad');
     assert.strictEqual((await req(base, 'PUT', '/api/scratchpad/_board', { body: 'board pad' })).status, 200);
     assert.strictEqual(read(dir, 'pads/_board.scratchpad.md'), 'board pad');
-    assert.strictEqual((await req(base, 'GET', '/api/todos/_sprint-I9')).status, 404);
+    assert.strictEqual((await req(base, 'GET', '/api/todos/_iteration-I9')).status, 404);
     assert.strictEqual((await req(base, 'GET', '/api/todos/_nothing')).status, 404);
   });
 });
@@ -61,27 +61,27 @@ test('the board payload counts the owners and lists no owner as a card', async (
   await withServer(dir, async (base) => {
     const todos = (await req(base, 'GET', '/api/board')).json.todos;
     assert.deepStrictEqual(todos.targets, []);
-    assert.deepStrictEqual(todos.counts, { _board: { open: 1, total: 1 }, '_sprint-I1': { open: 1, total: 2 } });
+    assert.deepStrictEqual(todos.counts, { _board: { open: 1, total: 1 }, '_iteration-I1': { open: 1, total: 2 } });
   });
 });
 
 test('POST .../carry moves the open todos of the earlier sprint to this one', async () => {
   const dir = tmpBoard({ 'lists/I0001.one/_iteration.todo.md': '- [ ] a\n- [x] b\n- [ ] c\n' });
   await withServer(dir, async (base) => {
-    const here = await req(base, 'GET', '/api/todos/_sprint-I2');
-    const moved = await req(base, 'POST', '/api/todos/_sprint-I2/carry', { from: '_sprint-I1', version: here.json.todos.version });
+    const here = await req(base, 'GET', '/api/todos/_iteration-I2');
+    const moved = await req(base, 'POST', '/api/todos/_iteration-I2/carry', { from: '_iteration-I1', version: here.json.todos.version });
     assert.strictEqual(moved.status, 200);
     assert.strictEqual(moved.json.todos.moved, 2);
     assert.strictEqual(read(dir, 'lists/I0002.two/_iteration.todo.md'), '- [ ] a\n- [ ] c\n');
     assert.strictEqual(read(dir, 'lists/I0001.one/_iteration.todo.md'), '- [x] b\n');
-    const stale = await req(base, 'POST', '/api/todos/_sprint-I2/carry', { from: '_sprint-I1', version: here.json.todos.version });
+    const stale = await req(base, 'POST', '/api/todos/_iteration-I2/carry', { from: '_iteration-I1', version: here.json.todos.version });
     assert.strictEqual(stale.status, 409);
   });
 });
 
 test('an owner has no folder browser', async () => {
   await withServer(tmpBoard(), async (base) => {
-    assert.strictEqual((await req(base, 'GET', '/api/scratchpad/_sprint-I2/files')).status, 404);
+    assert.strictEqual((await req(base, 'GET', '/api/scratchpad/_iteration-I2/files')).status, 404);
   });
 });
 

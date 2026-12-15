@@ -31,8 +31,8 @@ const tmpWith2 = () => {
 
 test('a sprint\'s list is in the iteration\'s folder as _iteration.todo.md', () => {
   const dir = tmpWith2();
-  const made = add(dir, '_sprint-6', 'ship it');
-  assert.strictEqual(made.target, '_sprint-6');
+  const made = add(dir, '_iteration-6', 'ship it');
+  assert.strictEqual(made.target, '_iteration-6');
   assert.strictEqual(made.file, '_iteration.todo.md');
   assert.strictEqual(made.folder, 'lists/0006.sprint-497');
   assert.deepStrictEqual(fs.readdirSync(path.join(dir, 'lists', '0006.sprint-497')), ['_iteration.todo.md']);
@@ -47,17 +47,17 @@ test('the board-wide list drops both placeholders', () => {
 
 test('a sprint\'s page is in the iteration\'s folder', () => {
   const dir = tmpWith2();
-  const page = sp.writePad(dir, '_sprint-5', 'notes');
+  const page = sp.writePad(dir, '_iteration-5', 'notes');
   assert.strictEqual(page.file, '_iteration.scratchpad.md');
   assert.deepStrictEqual(fs.readdirSync(path.join(dir, 'pads', '0005.sprint-496')), ['_iteration.scratchpad.md']);
-  assert.strictEqual(sp.readPad(dir, '_sprint-5').body, 'notes');
-  assert.strictEqual(sp.readPad(dir, '_sprint-6').exists, false);
+  assert.strictEqual(sp.readPad(dir, '_iteration-5').body, 'notes');
+  assert.strictEqual(sp.readPad(dir, '_iteration-6').exists, false);
 });
 
 test('a sprint the board does not have is refused, and so is a bad owner', () => {
   const dir = tmpWith2();
-  assert.throws(() => td.readTodos(dir, '_sprint-9'), (e) => e.status === 404);
-  assert.throws(() => td.readTodos(dir, '_sprint-x'), (e) => e.status === 400);
+  assert.throws(() => td.readTodos(dir, '_iteration-9'), (e) => e.status === 404);
+  assert.throws(() => td.readTodos(dir, '_iteration-x'), (e) => e.status === 400);
   assert.throws(() => td.readTodos(dir, '_boards'), (e) => e.status === 400);
   assert.throws(() => td.readTodos(dir, '../_board'), (e) => e.status === 400);
 });
@@ -65,21 +65,21 @@ test('a sprint the board does not have is refused, and so is a bad owner', () =>
 test('a path without <iteration> has a sprint refused and one board-wide list', () => {
   const dir = tmpBoard('name: t\ntodos: .todo\ngroups: .groups\n');
   iteration(dir, '5', '0005.sprint-496', '2026-10-12', '2026-10-23');
-  assert.throws(() => td.readTodos(dir, '_sprint-5'), (e) => e.status === 404);
+  assert.throws(() => td.readTodos(dir, '_iteration-5'), (e) => e.status === 404);
   assert.strictEqual(add(dir, '_board', 'x').file, '_board.todo.md');
 });
 
 test('an owner list is no card\'s: targets list none, counts carry the owners', () => {
   const dir = tmpWith2();
-  add(dir, '_sprint-6', 'a');
+  add(dir, '_iteration-6', 'a');
   add(dir, '_board', 'b');
   td.setTodo(dir, '_board', { index: 0, done: true, version: td.readTodos(dir, '_board').version });
   add(dir, '7', 'card');
   assert.deepStrictEqual(td.listTargets(dir), ['7']);
   const counts = td.counts(dir);
-  assert.deepStrictEqual(counts['_sprint-6'], { open: 1, total: 1 });
+  assert.deepStrictEqual(counts['_iteration-6'], { open: 1, total: 1 });
   assert.deepStrictEqual(counts._board, { open: 0, total: 1 });
-  assert.strictEqual(counts['_sprint-5'], undefined);
+  assert.strictEqual(counts['_iteration-5'], undefined);
 });
 
 test('carry moves the open items, children along, and leaves the done ones', () => {
@@ -87,23 +87,23 @@ test('carry moves the open items, children along, and leaves the done ones', () 
   fs.mkdirSync(path.join(dir, 'lists', '0005.sprint-496'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'lists', '0005.sprint-496', '_iteration.todo.md'),
     '- [ ] one\n  - [x] done child\n  - [ ] open child\n- [x] done\n  - [ ] open under done\n- [ ] two\n');
-  add(dir, '_sprint-6', 'already');
-  const got = td.carryOpen(dir, '_sprint-6', { from: '_sprint-5', version: td.readTodos(dir, '_sprint-6').version });
+  add(dir, '_iteration-6', 'already');
+  const got = td.carryOpen(dir, '_iteration-6', { from: '_iteration-5', version: td.readTodos(dir, '_iteration-6').version });
   assert.strictEqual(got.moved, 4);
   assert.strictEqual(got.text, '- [ ] already\n- [ ] one\n  - [x] done child\n  - [ ] open child\n- [ ] open under done\n- [ ] two\n');
-  assert.strictEqual(td.readTodos(dir, '_sprint-5').text, '- [x] done\n');
+  assert.strictEqual(td.readTodos(dir, '_iteration-5').text, '- [x] done\n');
 });
 
 test('carry with nothing open changes nothing, and a stale version is a 409', () => {
   const dir = tmpWith2();
-  add(dir, '_sprint-5', 'a');
-  td.setTodo(dir, '_sprint-5', { index: 0, done: true, version: td.readTodos(dir, '_sprint-5').version });
-  const none = td.carryOpen(dir, '_sprint-6', { from: '_sprint-5', version: td.readTodos(dir, '_sprint-6').version });
+  add(dir, '_iteration-5', 'a');
+  td.setTodo(dir, '_iteration-5', { index: 0, done: true, version: td.readTodos(dir, '_iteration-5').version });
+  const none = td.carryOpen(dir, '_iteration-6', { from: '_iteration-5', version: td.readTodos(dir, '_iteration-6').version });
   assert.strictEqual(none.moved, 0);
-  add(dir, '_sprint-5', 'b');
-  assert.throws(() => td.carryOpen(dir, '_sprint-6', { from: '_sprint-5', version: 'stale' }), (e) => e.status === 409);
-  assert.throws(() => td.carryOpen(dir, '_sprint-6', { from: '_sprint-6', version: td.readTodos(dir, '_sprint-6').version }), (e) => e.status === 400);
-  assert.strictEqual(td.readTodos(dir, '_sprint-5').lines.filter((l) => l.item && !l.done).length, 1);
+  add(dir, '_iteration-5', 'b');
+  assert.throws(() => td.carryOpen(dir, '_iteration-6', { from: '_iteration-5', version: 'stale' }), (e) => e.status === 409);
+  assert.throws(() => td.carryOpen(dir, '_iteration-6', { from: '_iteration-6', version: td.readTodos(dir, '_iteration-6').version }), (e) => e.status === 400);
+  assert.strictEqual(td.readTodos(dir, '_iteration-5').lines.filter((l) => l.item && !l.done).length, 1);
 });
 
 test('carry keeps a destination with no final line ending intact', () => {
@@ -112,6 +112,6 @@ test('carry keeps a destination with no final line ending intact', () => {
   fs.writeFileSync(path.join(dir, 'lists', '0005.sprint-496', '_iteration.todo.md'), '- [ ] x');
   fs.mkdirSync(path.join(dir, 'lists', '0006.sprint-497'), { recursive: true });
   fs.writeFileSync(path.join(dir, 'lists', '0006.sprint-497', '_iteration.todo.md'), '- [ ] y');
-  const got = td.carryOpen(dir, '_sprint-6', { from: '_sprint-5', version: td.readTodos(dir, '_sprint-6').version });
+  const got = td.carryOpen(dir, '_iteration-6', { from: '_iteration-5', version: td.readTodos(dir, '_iteration-6').version });
   assert.strictEqual(got.text, '- [ ] y\n- [ ] x\n');
 });

@@ -923,12 +923,12 @@ test('a group\'s list saves from Edit, and the count by its badge follows', asyn
 // ---------- aimed at no card: the picked sprint's list, or the board's ----------
 
 const dayOf = (offset) => new Date(Date.now() + offset * 86400000).toISOString().slice(0, 10);
-const sprintFile = (id, name, from, to) => `---\nid: ${id}\nname: ${name}\nstart_date: ${dayOf(from)}\nend_date: ${dayOf(to)}\ncards: []\n---\n`;
-const SPRINTS = {
-  '.groups/iteration/I0001.one.md': sprintFile('I1', 'one', -20, -7),
-  '.groups/iteration/I0002.two.md': sprintFile('I2', 'two', -3, 10),
+const iterationFile = (id, name, from, to) => `---\nid: ${id}\nname: ${name}\nstart_date: ${dayOf(from)}\nend_date: ${dayOf(to)}\ncards: []\n---\n`;
+const ITERATIONS = {
+  '.groups/iteration/I0001.one.md': iterationFile('I1', 'one', -20, -7),
+  '.groups/iteration/I0002.two.md': iterationFile('I2', 'two', -3, 10),
 };
-const SPRINT_CONFIG = 'name: t\nnextId: 30\nlogbook: logbook\nscratchpad: pads/<iteration>/<card>\ntodos: lists/<iteration>/<card>\ngroups: .groups\niterations: true\nprefixes:\n  I: .groups/iteration\n';
+const ITERATION_CONFIG = 'name: t\nnextId: 30\nlogbook: logbook\nscratchpad: pads/<iteration>/<card>\ntodos: lists/<iteration>/<card>\ngroups: .groups\niterations: true\nprefixes:\n  I: .groups/iteration\n';
 
 async function openNoCard(t, tab) {
   t.p.page.run('openNotes({})');
@@ -937,7 +937,7 @@ async function openNoCard(t, tab) {
 }
 
 test('with no card aimed the palette has Scratchpad and Todos, and Todos is the picked sprint\'s own list', async () => {
-  const t = await setup({ config: SPRINT_CONFIG, files: SPRINTS });
+  const t = await setup({ config: ITERATION_CONFIG, files: ITERATIONS });
   try {
     t.p.page.run('openNotes({})');
     assert.deepStrictEqual(tabs(t), ['Notes*', 'Scratchpad', 'Todos']);
@@ -950,7 +950,7 @@ test('with no card aimed the palette has Scratchpad and Todos, and Todos is the 
 });
 
 test('with no card aimed the Scratchpad page is the picked sprint\'s', async () => {
-  const t = await setup({ config: SPRINT_CONFIG, files: { ...SPRINTS, 'pads/I0002.two/_iteration.scratchpad.md': 'sprint words' } });
+  const t = await setup({ config: ITERATION_CONFIG, files: { ...ITERATIONS, 'pads/I0002.two/_iteration.scratchpad.md': 'sprint words' } });
   try {
     await openNoCard(t, 'scratch');
     assert.strictEqual(t.p.find('.sp-title').textContent, 'Sprint two');
@@ -959,14 +959,14 @@ test('with no card aimed the Scratchpad page is the picked sprint\'s', async () 
 });
 
 test('with no sprint to pick, or a path with no <iteration>, the list is the board\'s one', async () => {
-  const none = await setup({ config: SPRINT_CONFIG });
+  const none = await setup({ config: ITERATION_CONFIG });
   try {
     await openNoCard(none, 'todos');
     assert.strictEqual(none.p.find('.td-title').textContent, 'Board');
     await none.typeAdd('anything');
     assert.strictEqual(none.read('lists/_board.todo.md'), '- [ ] anything\n');
   } finally { none.close(); }
-  const plain = await setup({ files: SPRINTS, config: 'name: t\nnextId: 30\ntodos: .pads\ngroups: .groups\niterations: true\nprefixes:\n  I: .groups/iteration\n' });
+  const plain = await setup({ files: ITERATIONS, config: 'name: t\nnextId: 30\ntodos: .pads\ngroups: .groups\niterations: true\nprefixes:\n  I: .groups/iteration\n' });
   try {
     await openNoCard(plain, 'todos');
     assert.strictEqual(plain.p.find('.td-title').textContent, 'Board');
@@ -975,7 +975,7 @@ test('with no sprint to pick, or a path with no <iteration>, the list is the boa
 });
 
 test('a sprint\'s Todos offers the open todos of the sprint before it, and Move here moves them', async () => {
-  const t = await setup({ config: SPRINT_CONFIG, files: { ...SPRINTS, 'lists/I0001.one/_iteration.todo.md': '- [ ] a\n- [x] b\n- [ ] c\n' } });
+  const t = await setup({ config: ITERATION_CONFIG, files: { ...ITERATIONS, 'lists/I0001.one/_iteration.todo.md': '- [ ] a\n- [x] b\n- [ ] c\n' } });
   try {
     await openNoCard(t, 'todos');
     assert.strictEqual(t.p.find('.td-carry').hidden, false);
@@ -990,7 +990,7 @@ test('a sprint\'s Todos offers the open todos of the sprint before it, and Move 
 });
 
 test('the earliest sprint and the board have nothing to carry from', async () => {
-  const t = await setup({ config: SPRINT_CONFIG, files: { ...SPRINTS, 'lists/I0002.two/_iteration.todo.md': '- [ ] a\n' } });
+  const t = await setup({ config: ITERATION_CONFIG, files: { ...ITERATIONS, 'lists/I0002.two/_iteration.todo.md': '- [ ] a\n' } });
   try {
     await openNoCard(t, 'todos');
     assert.strictEqual(t.p.find('.td-carry').hidden, true);
