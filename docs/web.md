@@ -935,7 +935,7 @@ row's full width: a right-click, a long press, the Menu key or Shift+F10 on a ro
 twice there as on the `d` key, the second press deleting. **Clone note** writes a copy through the same
 `POST /api/notes` a new note takes (same card or group, day, time, length, author and text), then opens the copy's
 edit row with the text focused; Esc there keeps the copy as written. The copy sorts with the day's notes by time, so
-it follows the original unless another note shares that time. The Calendar's chips have no menu and no Clone. A right-click with text selected inside a note keeps the
+it follows the original unless another note shares that time. A right-click on a Calendar chip or block opens the palette on that note's row and this same menu at the pointer (a note the list cannot show, even with its filters cleared, keeps the browser's menu; the count bubble and the untimed box have no menu). A right-click with text selected inside a note keeps the
 browser's own menu. For 800 ms after a long press opened the menu, the browser's own echo of it (its contextmenu,
 and the lifted finger's mouse events where the menu now sits) neither closes nor reopens the menu nor picks an entry. A list narrower than 30em (the list's own width, not the window's) puts the time, the
 author and the card on one line and runs the text under them at full width. A

@@ -12,7 +12,7 @@
 // divider on each strip's left edge sets the strip's width for every day at once, by a drag (held
 // between 44px and the column less 24px), by Left and Right on the focused divider and back to the
 // default by a double click; the width is kept per board and neither a drag nor a double click on it
-// opens the palette or a card form. n on the Week view opens the palette on that week, and with the
+// opens the palette or a card form. A right-click on a chip opens the palette on its note with the row's menu. n on the Week view opens the palette on that week, and with the
 // pointer on a day's column on that day. The plan board draws no switch and no note. Each step waits on the page; the one fixed pause proves
 // that the palette did NOT open.
 //
@@ -79,6 +79,11 @@ module.exports = {
     const lone = await chip('2026-10-15', 840);
     check('calnotes: the chip shows the card\'s id and the first words', !!lone && lone.text === '#7schema diff reviewed, two enum renames left', JSON.stringify(lone));
     check('calnotes: its tooltip is the time, the card and the full text', !!lone && lone.title === '14:10 · #7 Port the zephyr schema\nschema diff reviewed, two enum renames left', JSON.stringify(lone));
+    await page.rightClick(slotEl('2026-10-15', 840));
+    check('calnotes: a right-click on a chip opens the palette on its note with the row menu at the pointer', await waitFor(`!!document.querySelector('.np-menu')&&[...document.querySelectorAll('.np-menu button')].map((b)=>b.textContent).join('|')==='Edit|Assign…|Clone note|Delete'`, 3000) && await ev(PAL_UP));
+    await ev(`document.querySelector('.np-menu button[data-act="edit"]').click()`);
+    check('calnotes: its Edit opens that note\'s edit row', await waitFor(`!document.querySelector('.np-menu')&&!!${q('.np-edit-text')}&&${q('.np-edit-text')}.value.startsWith('schema diff reviewed')`, 3000));
+    check('calnotes: Esc keeps the edit and closes the palette', await closePalette());
     check('calnotes: a note with no card shows a note glyph in place of an id', await ev(`(()=>{const c=document.querySelector(${JSON.stringify(slotEl('2026-10-15', 480))});return !!c&&!!c.querySelector('svg')&&!c.querySelector('.cal-note-id')&&c.textContent==='standup ran long'})()`));
     const bubble = await chip('2026-10-15', 600);
     check('calnotes: two notes in one half hour are one count bubble with the cards they are about', !!bubble && bubble.text === '2#22 #3' && await ev(`document.querySelector(${JSON.stringify(slotEl('2026-10-15', 600))}).classList.contains('cal-note-bubble')`), JSON.stringify(bubble));
