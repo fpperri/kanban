@@ -375,6 +375,48 @@ function writeTodos(dir, target, body, opts) {
   return readTodos(dir, ctx.key, opts);
 }
 
+// ---------- carrying ----------
+
+// The blocks of the open items of a list: an open item with its children and the lines indented under it,
+// as the indexes of its first and last line; an open item inside another's block goes with it.
+function openBlocks(rows) {
+  const out = [];
+  let end = 0;
+  rows.forEach((r, i) => {
+    if (!r.item || r.done || i < end) return;
+    end = blockEnd(rows, i);
+    out.push([i, end]);
+  });
+  return out;
+}
+
+// Move the open items of one list to the end of another `{ from, version }`: `target` is the list that
+// receives them and `version` the one the caller read of it. Each leaves `from` with its children and lands
+// at the top level of `target`; the done items stay where they are. `target`'s file is written first, then
+// `from`'s, so a failed write loses nothing (at worst an item is in both). Answers the receiving list with
+// `moved`, how many open items went.
+function carryOpen(dir, target, body, opts) {
+  const { from, version } = body && typeof body === 'object' ? body : {};
+  const to = open(dir, target, version, opts);
+  const src = open(dir, from, readTodos(dir, from, opts).version, opts);
+  if (src.file === to.file) throw new StatusError('A list cannot carry into itself.', 400);
+  const blocks = openBlocks(src.rows);
+  if (!blocks.length) return { ...readTodos(dir, to.key, opts), moved: 0 };
+  const eol = eolOf(to.lines);
+  const lines = to.lines.map((l) => ({ ...l }));
+  if (lines.length && lines[lines.length - 1].eol === '') lines[lines.length - 1].eol = eol;
+  for (const [a, b] of blocks) {
+    const indent = src.rows[a].indent;
+    for (const l of src.lines.slice(a, b)) lines.push({ text: l.text.startsWith(indent) ? l.text.slice(indent.length) : l.text, eol });
+  }
+  const kept = src.lines.filter((_, i) => !blocks.some(([a, b]) => i >= a && i < b));
+  const moved = blocks.reduce((n, [a, b]) => n + src.rows.slice(a, b).filter((r) => r.item && !r.done).length, 0);
+  const wrote = save(dir, to, lines, opts);
+  fs.mkdirSync(src.place.folder.abs, { recursive: true });
+  writeAtomic(src.file, src.bom + joinLines(kept));
+  return { ...wrote, moved };
+}
+
 // ---------- the board ----------
 
 // The start of a file, at most MAX_FILE characters of it: what the counts read on every board read.
@@ -392,19 +434,21 @@ function readCapped(file) {
   }
 }
 
-// { target: { open, total } } for every list that has items; open over all, worked out from the files each
+// { target: { open, total } } for every list that has items, the owners' (`_board`, `_sprint-<id>`) among them; open over all, worked out from the files each
 // time, reading no more than MAX_FILE of each.
 function counts(dir, opts) {
   const config = cfg.readConfig(dir);
   if (!config.paths.todos) return {};
   const all = files.allFiles(dir, config.paths.todos);
   const out = {};
-  for (const target of new Set(all.map((f) => f.target))) {
-    const place = placeOf(dir, config.paths.todos, config.idDigits, target, (opts && opts.today) || localToday(), all);
+  const today = (opts && opts.today) || localToday();
+  for (const target of [...new Set(all.map((f) => f.target)), ...files.owners(dir, config.paths.todos)]) {
+    const place = placeOf(dir, config.paths.todos, config.idDigits, target, today, all);
+    if (!place.exists) continue;
     const items = parse(splitLines(withoutBom(readCapped(path.join(place.folder.abs, place.name))))).filter((r) => r.item);
     if (items.length) out[target] = { open: items.filter((r) => !r.done).length, total: items.length };
   }
   return out;
 }
 
-module.exports = { readTodos, addTodo, setTodo, deleteTodo, moveTodo, indentTodo, outdentTodo, writeTodos, listTargets, counts, deleteTargetFiles, canonicalName, MAX_ITEM, MAX_FILE };
+module.exports = { readTodos, addTodo, setTodo, deleteTodo, moveTodo, indentTodo, outdentTodo, writeTodos, carryOpen, listTargets, counts, deleteTargetFiles, canonicalName, MAX_ITEM, MAX_FILE };

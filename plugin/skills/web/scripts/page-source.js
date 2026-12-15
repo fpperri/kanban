@@ -51,7 +51,7 @@ const pageSourceModule = (() => {
     return out;
   }
   const TODO_LIST = /^\/api\/todos\/[^/]+$/;
-  const TODO_EDIT = /^\/api\/todos\/([^/]+)(?:\/(?:move|indent|outdent))?$/;
+  const TODO_EDIT = /^\/api\/todos\/([^/]+)(?:\/(?:move|indent|outdent|carry))?$/;
   const CARD_EDIT = /^\/api\/cards\/([^/]+)$/;
   // The fields of a card's JSON an edit can set (card-store's toJSON).
   const CARD_FIELDS = ['title', 'status', 'priority', 'parent', 'rank', 'tags', 'waiting_for', 'blocked', 'review', 'prompt', 'assignee', 'type', 'start_date', 'end_date', 'due_date', 'body'];

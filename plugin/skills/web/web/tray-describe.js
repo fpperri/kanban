@@ -27,7 +27,9 @@ const trayDescribeModule = (() => {
   const noteCard = (id) => (id === undefined || id === null || id === '' ? null : card(id));
   const refTarget = (body) => (isObject(body.ref) ? noteCard(body.ref.target) : null);
   const boardDay = (body) => `the board's ${(body.ref && body.ref.day) || 'day'}`;
-  const padOf = (id) => `the scratchpad of ${card(id)}`;
+  // What a todo list or a scratchpad page is of: a card, or an owner of what no card is aimed at.
+  const owner = (id) => (id === '_board' ? 'the board' : /^_sprint-/.test(id) ? `sprint ${String(id).slice(8)}` : card(id));
+  const padOf = (id) => `the scratchpad of ${owner(id)}`;
   const DELETE_EXTRAS = [['logbook', 'notes'], ['scratchpad', 'scratchpad'], ['todos', 'todos']];
 
   // A new note as the tray says it: with a duration, its range after its card, or its length before
@@ -90,23 +92,24 @@ const trayDescribeModule = (() => {
     entry('POST', '/api/notes/assign', "method === 'POST' && p === '/api/notes/assign'", at('/api/notes/assign'),
       (m, body) => `moved a note from ${refTarget(body) || boardDay(body)} to ${noteCard(body.to) || boardDay(body)}`),
 
-    entry('PUT', '/api/scratchpad/:id', "(method === 'GET' || method === 'PUT')", at('/api/scratchpad/:id'), (m) => `saved the scratchpad page of ${card(m[1])}`),
+    entry('PUT', '/api/scratchpad/:id', "(method === 'GET' || method === 'PUT')", at('/api/scratchpad/:id'), (m) => `saved the scratchpad page of ${owner(m[1])}`),
     entry('POST', '/api/scratchpad/:id/file', "what === 'file' && method === 'POST'", at('/api/scratchpad/:id/file'), (m, body) => `created ${body.path} in ${padOf(m[1])}`),
     entry('PUT', '/api/scratchpad/:id/file', "what === 'file' && method === 'PUT'", at('/api/scratchpad/:id/file'), (m, body) => `saved ${body.path} in ${padOf(m[1])}`),
     entry('DELETE', '/api/scratchpad/:id/file', "what === 'file' && method === 'DELETE'", at('/api/scratchpad/:id/file'), (m, body) => `deleted ${body.path} from ${padOf(m[1])}`),
     entry('POST', '/api/scratchpad/:id/move', "what === 'move' && method === 'POST'", at('/api/scratchpad/:id/move'), (m, body) => `moved ${body.from} to ${body.to} in ${padOf(m[1])}`),
     entry('POST', '/api/scratchpad/:id/folder', "what === 'folder' && method === 'POST'", at('/api/scratchpad/:id/folder'), (m, body) => `made the folder ${body.path} in ${padOf(m[1])}`),
 
-    entry('POST', '/api/todos/:id', "!tm[2] && method === 'POST'", at('/api/todos/:id'), (m, body) => `added a todo to ${card(m[1])}: ${quoted(body.text)}`),
+    entry('POST', '/api/todos/:id', "!tm[2] && method === 'POST'", at('/api/todos/:id'), (m, body) => `added a todo to ${owner(m[1])}: ${quoted(body.text)}`),
     entry('PATCH', '/api/todos/:id', "!tm[2] && method === 'PATCH'", at('/api/todos/:id'), (m, body) => {
-      if (typeof body.text === 'string') return `edited a todo on ${card(m[1])}`;
-      return `${body.done === false ? 'unticked' : 'ticked'} a todo on ${card(m[1])}`;
+      if (typeof body.text === 'string') return `edited a todo on ${owner(m[1])}`;
+      return `${body.done === false ? 'unticked' : 'ticked'} a todo on ${owner(m[1])}`;
     }),
-    entry('DELETE', '/api/todos/:id', "!tm[2] && method === 'DELETE'", at('/api/todos/:id'), (m) => `deleted a todo on ${card(m[1])}`),
-    entry('PUT', '/api/todos/:id', "!tm[2] && method === 'PUT'", at('/api/todos/:id'), (m) => `edited the todo list of ${card(m[1])}`),
-    entry('POST', '/api/todos/:id/move', "tm[2] === '/move' && method === 'POST'", at('/api/todos/:id/move'), (m) => `moved a todo on ${card(m[1])}`),
-    entry('POST', '/api/todos/:id/indent', "tm[2] === '/indent' && method === 'POST'", at('/api/todos/:id/indent'), (m) => `indented a todo on ${card(m[1])}`),
-    entry('POST', '/api/todos/:id/outdent', "tm[2] === '/outdent' && method === 'POST'", at('/api/todos/:id/outdent'), (m) => `outdented a todo on ${card(m[1])}`),
+    entry('DELETE', '/api/todos/:id', "!tm[2] && method === 'DELETE'", at('/api/todos/:id'), (m) => `deleted a todo on ${owner(m[1])}`),
+    entry('PUT', '/api/todos/:id', "!tm[2] && method === 'PUT'", at('/api/todos/:id'), (m) => `edited the todo list of ${owner(m[1])}`),
+    entry('POST', '/api/todos/:id/move', "tm[2] === '/move' && method === 'POST'", at('/api/todos/:id/move'), (m) => `moved a todo on ${owner(m[1])}`),
+    entry('POST', '/api/todos/:id/indent', "tm[2] === '/indent' && method === 'POST'", at('/api/todos/:id/indent'), (m) => `indented a todo on ${owner(m[1])}`),
+    entry('POST', '/api/todos/:id/carry', "tm[2] === '/carry' && method === 'POST'", at('/api/todos/:id/carry'), (m, body) => `carried the open todos of ${owner(String(body.from))} to ${owner(m[1])}`),
+    entry('POST', '/api/todos/:id/outdent', "tm[2] === '/outdent' && method === 'POST'", at('/api/todos/:id/outdent'), (m) => `outdented a todo on ${owner(m[1])}`),
 
     entry('POST', '/api/config', "method === 'POST' && p === '/api/config'", at('/api/config'),
       (m, body) => `changed the setting ${body.key || body.block || 'of the board'} (a desk job)`),
