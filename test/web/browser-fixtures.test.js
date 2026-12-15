@@ -415,3 +415,13 @@ test('padfolder board: the fixture board whose scratchpad path holds <card>, wit
   assert.ok(/!\[the shot\]\(shot\.png\)/.test(fs.readFileSync(path.join(folder, 'plan.md'), 'utf8')), 'plan.md holds a picture beside it');
   assert.deepStrictEqual(listTargets(b.dir), ['7']);
 });
+
+test('sprintpad board: the groups board with todos and a scratchpad naming <iteration> and <card>, and zephyr-1\'s own list with two open items and a done one', () => {
+  const b = load('sprintpad');
+  assert.strictEqual(b.config.name, 'sprintpad');
+  assert.strictEqual(b.config.todos, '.todo/<iteration>/<card>');
+  assert.strictEqual(b.config.scratchpad, '.pads/<iteration>/<card>');
+  assert.strictEqual(b.config.iterations, true);
+  const list = fs.readFileSync(path.join(b.dir, '.todo', 'I0001.zephyr-1', '_iteration.todo.md'), 'utf8');
+  assert.strictEqual(list, '- [ ] freeze the schema\n- [x] book the review\n- [ ] write the runbook\n');
+});
