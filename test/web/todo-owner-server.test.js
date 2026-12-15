@@ -84,3 +84,13 @@ test('an owner has no folder browser', async () => {
     assert.strictEqual((await req(base, 'GET', '/api/scratchpad/_sprint-I2/files')).status, 404);
   });
 });
+
+test('the docs name the owner files and the carry route the code uses', () => {
+  const docs = fs.readFileSync(path.join(__dirname, '../../docs/web.md'), 'utf8');
+  const api = fs.readFileSync(path.join(__dirname, '../../plugin/skills/web/references/api.md'), 'utf8');
+  const kit = fs.readFileSync(path.join(__dirname, '../../plugin/skills/kanban/references/notes-kit.md'), 'utf8');
+  for (const name of ['_iteration.todo.md', '_iteration.scratchpad.md', '_board.todo.md', '_board.scratchpad.md']) {
+    for (const [what, text] of [['web.md', docs], ['api.md', api], ['notes-kit.md', kit]]) assert.ok(text.includes(name), `${what} names ${name}`);
+  }
+  assert.ok(api.includes('POST /api/todos/<owner>/carry'));
+});
