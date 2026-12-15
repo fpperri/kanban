@@ -993,3 +993,11 @@ test('the Default duration field is disabled while the logbook is off', () => {
   assert.strictEqual(input.disabled, true);
   assert.strictEqual(input.value, '15m');
 });
+
+test('in a built page, where the gear saves nothing, the Default duration field stands still and shows its value', () => {
+  const ctx = loadPages();
+  Object.assign(ctx.state.settings, { noteDuration: '15m', lock: 'a desk job' });
+  const input = inputOf(ctx.page('logbook'), 'noteDuration');
+  assert.strictEqual(input.disabled, true);
+  assert.strictEqual(input.value, '15m');
+});
