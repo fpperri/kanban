@@ -59,7 +59,7 @@ test('parseConfig tolerates missing sections: assignees only, nextId only, empty
   assert.strictEqual(onlyCounter.nextId, 5);
   assert.deepStrictEqual(onlyCounter.assignees, []);
 
-  assert.deepStrictEqual(cfg.parseConfig(''), { name: '', nextId: null, idDigits: 4, logbook: '', scratchpad: '', todos: '', groups: '', iterations: false, typesOn: true, snapshotQuery: '', snapshotArchive: false, prefixes: {}, prefixClashes: [], counters: {}, port: null, portInvalid: null, assignees: [], priorities: [], tags: [], statuses: [], hierarchy: [], types: [], pills: [], vars: {}, varNotices: [] });
+  assert.deepStrictEqual(cfg.parseConfig(''), { name: '', nextId: null, idDigits: 4, logbook: '', noteDuration: '', scratchpad: '', todos: '', groups: '', iterations: false, typesOn: true, snapshotQuery: '', snapshotArchive: false, prefixes: {}, prefixClashes: [], counters: {}, port: null, portInvalid: null, assignees: [], priorities: [], tags: [], statuses: [], hierarchy: [], types: [], pills: [], vars: {}, varNotices: [] });
 });
 
 test('parseConfig skips assignee entries without a handle and non-numeric nextId', () => {
@@ -741,4 +741,28 @@ test('parseConfig reads snapshotQuery as the text of the line and snapshotArchiv
   assert.strictEqual(cfg.parseConfig('snapshotArchive: true\n').snapshotArchive, true);
   assert.strictEqual(cfg.parseConfig('snapshotArchive: true   # yes\n').snapshotArchive, true);
   for (const off of ['snapshotArchive: false\n', 'snapshotArchive: yes\n', 'snapshotArchive:\n', '']) assert.strictEqual(cfg.parseConfig(off).snapshotArchive, false, JSON.stringify(off));
+});
+
+test('parseConfig reads noteDuration as a duration in its written form, and ignores what is none', () => {
+  assert.strictEqual(cfg.parseConfig('noteDuration: 15m\n').noteDuration, '15m');
+  assert.strictEqual(cfg.parseConfig('noteDuration: 1h   # an hour\n').noteDuration, '1h');
+  assert.strictEqual(cfg.parseConfig('noteDuration: "1H30"\n').noteDuration, '1h30m');
+  assert.strictEqual(cfg.parseConfig('noteDuration: 90m\n').noteDuration, '1h30m');
+  assert.strictEqual(cfg.parseConfig('noteDuration: 24h\n').noteDuration, '24h');
+  for (const bad of ['', 'soon', '0m', '0h', '25h', '1441m', '1h60', '-5m', '15', '1.5h', 'true']) assert.strictEqual(cfg.parseConfig(`noteDuration: ${bad}\n`).noteDuration, '', JSON.stringify(bad));
+  assert.strictEqual(cfg.parseConfig('assignees:\n  - handle: "@x"\n    noteDuration: 5m\n').noteDuration, '', 'an indented line is not the key');
+  assert.strictEqual(cfg.parseConfig('').noteDuration, '');
+});
+
+test('a noteDuration line is inserted below logbook, replaced in place and removed, and nothing else moves', () => {
+  const dir = tmpBoard();
+  const file = path.join(dir, 'config.yaml');
+  const raw = '# mine\nname: plan\nlogbook: logbook   # notes\ngroups: .groups\nassignees:\n  - handle: "@x"\n';
+  fs.writeFileSync(file, raw);
+  cfg.writeConfigLine(dir, 'noteDuration', '15m', cfg.keyBefore(raw, 'noteDuration'));
+  assert.strictEqual(fs.readFileSync(file, 'utf8'), '# mine\nname: plan\nlogbook: logbook   # notes\nnoteDuration: 15m\ngroups: .groups\nassignees:\n  - handle: "@x"\n');
+  cfg.writeConfigLine(dir, 'noteDuration', '1h');
+  assert.strictEqual(cfg.readConfig(dir).noteDuration, '1h');
+  cfg.writeConfigLine(dir, 'noteDuration', null);
+  assert.strictEqual(fs.readFileSync(file, 'utf8'), raw);
 });

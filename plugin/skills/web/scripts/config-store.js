@@ -34,6 +34,10 @@
 //   logbook: logbook      # the folder of the board's notes (docs/adr/0016), relative to
 //                         # the board, or absolute when written by hand; absent = no
 //                         # logbook and nothing of it shows
+//   noteDuration: 15m     # the duration a new note gets in the web's write bar when none is
+//                         # typed or picked (a duration as the notes palette's field reads one:
+//                         # 5m, 15m, 1h, 1h30m, up to 24h); absent, or a value that is not a
+//                         # duration = none. The web's write bar is the only reader.
 //   scratchpad: .scratchpad  # the folder of the cards' and groups' scratchpads
 //                         # (docs/adr/0016), the same way; absent = no scratchpads
 //   todos: .scratchpad    # the folder of the cards' and groups' todo lists (docs/adr/0021),
@@ -79,6 +83,7 @@ const fs = require('fs');
 const path = require('path');
 const { unquote, quote, scalar } = require('./yaml-list');
 const ids = require('../web/ids');
+const durations = require('../web/durations');
 const { checkVars, resolvePaths } = require('./path-vars');
 
 const FILE = 'config.yaml';
@@ -191,9 +196,16 @@ const LIST_KEYS = ['priorities', 'tags', 'statuses', 'hierarchy'];
 
 const DEFAULT_ID_DIGITS = 4;
 
+// A noteDuration line's text in the written form of a duration (`1h30m`), '' for none: text that is
+// not a duration, or one a note could never take (under a minute, over 24h).
+function noteDurationValue(text) {
+  const minutes = durations.parseDuration(text);
+  return minutes !== null && !durations.durationProblem(minutes, null) ? durations.formatDuration(minutes) : '';
+}
+
 function parseConfig(text) {
   const varEntries = [];
-  const config = { name: '', nextId: null, idDigits: DEFAULT_ID_DIGITS, logbook: '', scratchpad: '', todos: '', groups: '', iterations: false, typesOn: true, snapshotQuery: '', snapshotArchive: false, prefixes: {}, prefixClashes: [], counters: {}, port: null, portInvalid: null, assignees: [], priorities: [], tags: [], statuses: [], hierarchy: [], types: [], pills: [], vars: {}, varNotices: [] };
+  const config = { name: '', nextId: null, idDigits: DEFAULT_ID_DIGITS, logbook: '', noteDuration: '', scratchpad: '', todos: '', groups: '', iterations: false, typesOn: true, snapshotQuery: '', snapshotArchive: false, prefixes: {}, prefixClashes: [], counters: {}, port: null, portInvalid: null, assignees: [], priorities: [], tags: [], statuses: [], hierarchy: [], types: [], pills: [], vars: {}, varNotices: [] };
   let section = null; // 'assignees' | 'types' | one of LIST_KEYS | null
   let cur = null;
   let curType = null;
@@ -246,6 +258,9 @@ function parseConfig(text) {
         section = null;
       } else if (top[1] === 'logbook') {
         config.logbook = scalar(top[2]);
+        section = null;
+      } else if (top[1] === 'noteDuration') {
+        config.noteDuration = noteDurationValue(scalar(top[2]));
         section = null;
       } else if (top[1] === 'scratchpad') {
         config.scratchpad = top[2].trim()[0] === '#' ? '' : scalar(top[2]);
@@ -477,7 +492,7 @@ function writeConfigLine(dir, key, value, after = null) {
 // when the file does not have it yet: below the nearest key before it in this order that the file
 // has, else at the top. keyBefore answers that key: the gear hands it to writeConfigLine as `after`,
 // and writeConfigBlock uses it itself.
-const KEY_ORDER = ['name', 'port', 'nextId', 'idDigits', 'prefixes', 'counters', 'logbook', 'scratchpad', 'todos', 'groups', 'iterations', 'typesOn', 'snapshotQuery', 'snapshotArchive', 'assignees', 'types', 'hierarchy', 'pills'];
+const KEY_ORDER = ['name', 'port', 'nextId', 'idDigits', 'prefixes', 'counters', 'logbook', 'noteDuration', 'scratchpad', 'todos', 'groups', 'iterations', 'typesOn', 'snapshotQuery', 'snapshotArchive', 'assignees', 'types', 'hierarchy', 'pills'];
 // The keys whose whole block the web rewrites (docs/adr/0018).
 const BLOCK_KEYS = ['types', 'hierarchy', 'prefixes'];
 
@@ -607,4 +622,4 @@ function prefixForGroupFolder(config, folder) {
   return '_';
 }
 
-module.exports = { parseConfig, serializeConfig, readConfig, writeConfig, readAssignees, allocateId, writeConfigLine, writeConfigBlock, keyBefore, KEY_ORDER, BLOCK_KEYS, isPrefix, prefixForType, groupFolderOf, prefixForGroupFolder, splitPillEntry, ICON_NAMES };
+module.exports = { noteDurationValue, parseConfig, serializeConfig, readConfig, writeConfig, readAssignees, allocateId, writeConfigLine, writeConfigBlock, keyBefore, KEY_ORDER, BLOCK_KEYS, isPrefix, prefixForType, groupFolderOf, prefixForGroupFolder, splitPillEntry, ICON_NAMES };
