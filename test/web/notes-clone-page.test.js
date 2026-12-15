@@ -32,10 +32,10 @@ async function open({ fail = false } = {}) {
 
 const labels = (p) => p.page.run('notesUi.menu.items.map((b) => b.textContent)');
 
-test('a note row\'s menu lists Clone note between Assign and Delete', async () => {
+test('a note row\'s menu lists Clone note between Day and Delete', async () => {
   const p = await open();
   p.page.run('notesMenuOpen(notesRows()[0], 10, 10)');
-  assert.deepStrictEqual([...labels(p)], ['Edit', 'Assign…', 'Clone note', 'Delete']);
+  assert.deepStrictEqual([...labels(p)], ['Edit', 'Assign…', 'Day…', 'Clone note', 'Delete']);
 });
 
 test('Clone note writes a copy with the same card, day, time, length, author and text', async () => {
@@ -95,7 +95,7 @@ test('a right-click on a Calendar chip opens the row menu with the palette\'s fo
   const p = await open();
   const { calls } = chipFor(p, 0);
   p.page.run('notesOnCalendarMenu(__e)');
-  assert.deepStrictEqual([...labels(p)], ['Edit', 'Assign…', 'Clone note', 'Delete']);
+  assert.deepStrictEqual([...labels(p)], ['Edit', 'Assign…', 'Day…', 'Clone note', 'Delete']);
   assert.deepStrictEqual(calls, ['prevent', 'stop']);
   assert.strictEqual(p.page.run('notesUi.menu.row === notesRows()[0]'), true);
 });
@@ -104,7 +104,7 @@ test('a right-click on a Calendar block opens the same menu', async () => {
   const p = await open();
   chipFor(p, 1, 'cal-note-block');
   p.page.run('notesOnCalendarMenu(__e)');
-  assert.deepStrictEqual([...labels(p)], ['Edit', 'Assign…', 'Clone note', 'Delete']);
+  assert.deepStrictEqual([...labels(p)], ['Edit', 'Assign…', 'Day…', 'Clone note', 'Delete']);
   assert.strictEqual(p.page.run('notesUi.menu.row === notesRows()[1]'), true);
 });
 

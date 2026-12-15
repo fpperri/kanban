@@ -165,3 +165,13 @@ test('the note routes answer a write only: a GET on them is not a route', async 
     assert.strictEqual(res.status, 404);
   });
 });
+
+test('a board with noteDuration set gives a note posted through the API no duration', async () => {
+  const dir = tmpBoard({ config: 'name: t\nlogbook: logbook\nnoteDuration: 15m\n' });
+  await withServer(dir, async (base) => {
+    const r = await req(base, 'POST', '/api/notes', { day: '2026-10-16', target: '7', at: '09:10', note: 'no default here' });
+    assert.strictEqual(r.status, 201);
+    assert.strictEqual(r.json.note.duration, null);
+  });
+  assert.doesNotMatch(fs.readFileSync(path.join(dir, 'logbook', '2026.10.16.0007.logbook.md'), 'utf8'), /duration/);
+});

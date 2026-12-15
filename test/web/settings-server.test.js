@@ -863,3 +863,36 @@ test('a snapshotQuery the search parser cannot read is refused with its reason, 
     assert.strictEqual(config(dir), PLAN);
   });
 });
+
+// --- noteDuration ---------------------------------------------------------------------
+
+test('noteDuration saves as one line in its written form, is read back by the payload, and an empty value removes it', async () => {
+  const dir = tmpBoard({ config: 'name: t\nlogbook: logbook\ngroups: .groups\n' });
+  await withServer(dir, async (base) => {
+    assert.strictEqual((await req(base, 'GET', '/api/board')).json.settings.noteDuration, '');
+    const saved = await set(base, 'noteDuration', ' 15m ');
+    assert.strictEqual(saved.status, 200);
+    assert.strictEqual(saved.json.settings.noteDuration, '15m');
+    assert.strictEqual(config(dir), 'name: t\nlogbook: logbook\nnoteDuration: 15m\ngroups: .groups\n');
+    assert.strictEqual((await set(base, 'noteDuration', '90m')).json.settings.noteDuration, '1h30m');
+    assert.strictEqual(config(dir), 'name: t\nlogbook: logbook\nnoteDuration: 1h30m\ngroups: .groups\n');
+    assert.strictEqual((await req(base, 'GET', '/api/board')).json.settings.noteDuration, '1h30m');
+    const cleared = await set(base, 'noteDuration', '');
+    assert.strictEqual(cleared.status, 200);
+    assert.strictEqual(cleared.json.settings.noteDuration, '');
+    assert.strictEqual(config(dir), 'name: t\nlogbook: logbook\ngroups: .groups\n');
+    assert.strictEqual((await set(base, 'noteDuration', null)).status, 200);
+  });
+});
+
+test('a noteDuration that is not a duration is refused with its reason and the file stays', async () => {
+  const dir = tmpBoard({ config: 'name: t\nnoteDuration: 5m\n' });
+  await withServer(dir, async (base) => {
+    for (const bad of ['soon', '0m', '25h', '1h60', '15', 5, true, 'a\nb']) {
+      const refused = await set(base, 'noteDuration', bad);
+      assert.strictEqual(refused.status, 400, String(bad));
+      assert.match(refused.json.error, /duration/);
+    }
+    assert.strictEqual(config(dir), 'name: t\nnoteDuration: 5m\n');
+  });
+});

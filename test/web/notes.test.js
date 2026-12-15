@@ -601,3 +601,42 @@ test('clearing the chip ends where picking no card ends', () => {
   assert.deepStrictEqual(cleared, n.noteSubjectNoCard(aimed));
   assert.deepStrictEqual(n.noteSubjectTarget({ kind: 'none', day: CTX.today, clockDay: true }), { id: '' }, 'opening on nothing starts on no card');
 });
+
+// --- the Day row ------------------------------------------------------------------------------
+
+test('a note\'s Day row reads its field: another date moves the note, its own day changes nothing, and what is not a date is refused', () => {
+  assert.deepStrictEqual(n.noteDayMove('2026-10-14', '2026-10-15'), { day: '2026-10-14' });
+  assert.deepStrictEqual(n.noteDayMove(' 2026-10-14 ', '2026-10-15'), { day: '2026-10-14' });
+  assert.deepStrictEqual(n.noteDayMove('2026-10-15', '2026-10-15'), { same: true });
+  assert.deepStrictEqual(n.noteDayMove('2026-02-30', '2026-10-15'), { bad: '2026-02-30 is not a date; a date reads YYYY-MM-DD.' });
+  assert.deepStrictEqual(n.noteDayMove('Today', '2026-10-15'), { bad: 'Today is not a date; a date reads YYYY-MM-DD.' }, 'a move names a date: the word Today is the write bar\'s');
+  assert.deepStrictEqual(n.noteDayMove('', '2026-10-15'), { bad: 'A date reads YYYY-MM-DD.' });
+  assert.deepStrictEqual(n.noteDayMove(null, '2026-10-15'), { bad: 'A date reads YYYY-MM-DD.' });
+});
+
+// --- a board's default duration (config.yaml noteDuration) ----------------------------------------
+
+test('the default length a timed note takes ends by 24:00 at the latest, and an untimed note takes none', () => {
+  assert.strictEqual(n.noteDefaultLength('15m', '10:30'), '15m');
+  assert.strictEqual(n.noteDefaultLength('1h', '23:00'), '1h');
+  assert.strictEqual(n.noteDefaultLength('1h', '23:30'), '30m');
+  assert.strictEqual(n.noteDefaultLength('1h30m', '22:50'), '1h10m');
+  assert.strictEqual(n.noteDefaultLength('15m', '24:00'), null);
+  assert.strictEqual(n.noteDefaultLength('15m', null), null);
+  assert.strictEqual(n.noteDefaultLength('', '10:30'), null);
+  assert.strictEqual(n.noteDefaultLength('soon', '10:30'), null);
+});
+
+test('a duration field that still holds the default is written as the default length, and a typed one as typed', () => {
+  const plan = (raw, f) => n.noteWritePlan(n.noteParseLine(raw, KNOWN), { kind: 'none', day: '2026-10-16' }, f, CTX);
+  const held = (value, duration, over = {}) => ({ value, untimed: false, duration, fromDefault: true, ...over });
+  assert.strictEqual(plan('x', held('10:30', '15m')).duration, '15m');
+  assert.strictEqual(plan('x', held('23:50', '1h')).duration, '10m');
+  assert.strictEqual(plan('x', held('23:50', '1h')).bad, '');
+  assert.strictEqual(plan('x', held('10:30', '15m', { untimed: true })).duration, null);
+  assert.strictEqual(plan('- x', held('10:30', '15m')).duration, null);
+  assert.strictEqual(plan('x', held('10:30', '15m', { fromDefault: false })).duration, '15m');
+  assert.match(plan('x', held('23:50', '1h', { fromDefault: false })).bad, /24:00/, 'a typed length that does not fit is still refused');
+  assert.strictEqual(plan('2h x', held('10:30', '15m')).duration, '2h', 'the line\'s length beats the default');
+  assert.strictEqual(plan('x', held('10:30', '')).duration, null, 'an emptied field writes none');
+});

@@ -460,7 +460,7 @@ module.exports = {
     check('notes: a row has no action buttons, not even with the pointer on it', await ev(`!document.querySelector('#notes-palette .np-act, #notes-palette .np-note-acts')`));
     check('notes: so the text runs to the right edge of the row', await ev(`(()=>{const r=document.querySelector(${JSON.stringify(ROW1)});const t=r.querySelector('.np-note-text').getBoundingClientRect();return r.getBoundingClientRect().right-t.right<=8})()`));
     await rightClick(`${ROW1} .np-note-text`);
-    check('notes: a right-click on a row opens a menu of Edit, Assign, Clone note and Delete', await waitFor(`!!${MENU}`, 2000) && JSON.stringify(await ev(MENU_ITEMS)) === JSON.stringify(['Edit', 'Assign…', 'Clone note', 'Delete']), await ev(MENU_ITEMS));
+    check('notes: a right-click on a row opens a menu of Edit, Assign, Day, Clone note and Delete', await waitFor(`!!${MENU}`, 2000) && JSON.stringify(await ev(MENU_ITEMS)) === JSON.stringify(['Edit', 'Assign…', 'Day…', 'Clone note', 'Delete']), await ev(MENU_ITEMS));
     await key('Escape');
     check('notes: Esc closes the menu and leaves the palette up, the focus back on the row', await waitFor(`!${MENU}`, 2000) && await ev(PAL_UP) && await ev(`document.activeElement===document.querySelector(${JSON.stringify(ROW1)})`));
     await rightClick(`${ROW1} .np-note-text`);

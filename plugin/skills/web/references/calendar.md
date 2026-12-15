@@ -169,10 +169,13 @@ and there is no Esc. On release one `PATCH /api/notes` holds the ref and only wh
 writes nothing. A refusal redraws the Calendar and shows the toast `Move failed: <message>` (a
 card's says `Reschedule failed`). `isDragging` holds the poll for the gesture and `pendingDrops`
 for the write, so every guard that skips a live card drag skips this one.
-**A range's edges** — a range's block, and only a block, has a top and a bottom edge handle
-(`.cal-resize-handle.top` and `.bottom`, drawn by `notesCalendarBlock`, with the card block's size,
-cursor and hover wash); a point note's chip, a count bubble and the untimed box have none, so a
-drag never gives a note a duration it did not have. A press on a handle starts the same gesture with
+**A range's edges** — a range's block and a point note's chip have a top and a bottom edge handle
+(`.cal-resize-handle.top` and `.bottom`, drawn by `notesCalendarBlock` and `notesCalendarSlot`, with the
+card block's size, cursor and hover wash; a chip's is 4px); a count bubble and the untimed box have none.
+On a chip the edges give a note with no duration one: the bottom edge dragged down, and the top edge
+dragged up (it moves `at` earlier and the duration runs back to the old time); an edge dragged back to
+the time or the wrong way writes nothing, and the new length is at least 15 minutes
+(`noteResizeTarget`). A press on a handle starts the same gesture with
 an edge (`onCalNoteDown`) in place of a move, and the edge follows the pointer's own minute on the
 15-minute grid with no grab offset, as a card block's edge does. An edge drag stays on its day
 whatever column the pointer is let go in. The top edge changes the start and keeps the end, so
