@@ -49,7 +49,7 @@ const notesUi = {
   range: { mode: 'day', anchor: '' }, rangeTouched: false, rangeRow: null, rangeBtns: [], rangeStepBtns: [], rangeLabel: null, rangeLive: null,
   filter: null, filterRow: null, when: null, tabsEl: null, bySlot: null, byBtns: [], by: 'all', layoutSlot: null, layoutBtns: [], layout: 'grouped', layoutFor: null, body: null, foot: null,
   head: null, fsBtn: null, placeBtn: null, grip: null, place: 'right', box: null, placeFor: null, placeMenu: null, bar: null, selects: [], leaveTimers: { typing: 0, focus: 0 },
-  menu: null, sub: null, scoped: null, finding: false, tab: 'notes', groupSig: '', hi: -1, written: [], editing: 0, writing: false, opener: null,
+  menu: null, sub: null, scoped: null, finding: false, tab: 'notes', groupSig: '', hi: -1, written: [], editing: 0, writing: false, cloning: false, opener: null,
 };
 
 let notesCountsOf = null;
@@ -1305,14 +1305,15 @@ function notesRow(note, named = false, one = false) {
     paintOptions();
     input.focus();
   };
-  row.npActs = { edit, assign, remove, sure: () => sure, onSure: null };
+  const clone = () => notesClone(note);
+  row.npActs = { edit, assign, clone, remove, sure: () => sure, onSure: null };
   view();
   return row;
 }
 
 // ---------- a row's menu ----------
 
-// Edit, Assign and Delete live in a small menu (the card menu's look: .context-menu) that a right-click, a long
+// Edit, Assign, Clone note and Delete live in a small menu (the card menu's look: .context-menu) that a right-click, a long
 // press, the Menu key or Shift+F10 opens on a row. Delete asks twice, in the menu as on the d key.
 //
 // The Scratchpad tab's file list (scratchpad-folder-ui.js) uses the same menu and the same press handling. A row
@@ -1320,7 +1321,7 @@ function notesRow(note, named = false, one = false) {
 // menu of its own `menu` (a list of [name, label, hint]) and `off(name)` (an entry that is greyed). An entry is
 // called with { x, y }, where the menu was, so an entry can open a second menu there (notesMenuOpen's fourth
 // argument is that second menu's actions).
-const NOTES_MENU_ITEMS = [['edit', 'Edit', 'e'], ['assign', 'Assign…', 'a'], ['remove', 'Delete', 'd d']];
+const NOTES_MENU_ITEMS = [['edit', 'Edit', 'e'], ['assign', 'Assign…', 'a'], ['clone', 'Clone note', ''], ['remove', 'Delete', 'd d']];
 const NOTES_MENU_ROW = '.np-note, .spf-row';
 
 function notesMenuClose() {
@@ -1478,6 +1479,29 @@ async function notesDo(method, path, body, row) {
   const rows = notesRows();
   if (rows.length && notesUi.sub) notesFocusRow(Math.min(Math.max(keep, 0), rows.length - 1));
   else if (notesUi.sub) notesUi.input.focus();
+}
+
+// A copy of a note, written beside it (same card, day, time, length, author and text), then opened in its edit row.
+async function notesClone(note) {
+  const u = notesUi;
+  if (u.cloning || !u.sub) return;
+  u.cloning = true;
+  let made;
+  try {
+    made = await api('POST', '/api/notes', { day: note.day, target: note.target, at: note.at || '', ...(note.duration ? { duration: note.duration } : {}), ...(note.by ? { by: note.by } : {}), note: note.note });
+  } catch (e) {
+    toast(e.message);
+    return;
+  } finally {
+    u.cloning = false;
+  }
+  u.editing = 0;
+  await loadBoard();
+  notesPaintBody();
+  const i = notesRowOf(made.note);
+  if (i < 0) return;
+  notesFocusRow(i);
+  notesRows()[i].npActs.edit();
 }
 
 // ---------- writing ----------

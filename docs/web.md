@@ -931,8 +931,11 @@ to it, or "no card"; the column shows the id alone, `#22`, with the card's full 
 it is left out when every listed note is about one card, as in a card's details with its chip, and then each day's head is the Grouped head: the card's name as the same link, the day where Grouped shows it, the count); the filter,
 the switches and the keys work on it as on the grouped one. A row has no action buttons, so its text keeps the
 row's full width: a right-click, a long press, the Menu key or Shift+F10 on a row opens a small menu of **Edit**,
-**Assign…** and **Delete** (the card menu's look; Esc closes it and the arrows move through it), and Delete asks
-twice there as on the `d` key, the second press deleting. A right-click with text selected inside a note keeps the
+**Assign…**, **Clone note** and **Delete** (the card menu's look; Esc closes it and the arrows move through it), and Delete asks
+twice there as on the `d` key, the second press deleting. **Clone note** writes a copy through the same
+`POST /api/notes` a new note takes (same card or group, day, time, length, author and text), then opens the copy's
+edit row with the text focused; Esc there keeps the copy as written. The copy sorts with the day's notes by time, so
+it follows the original unless another note shares that time. The Calendar's chips have no menu and no Clone. A right-click with text selected inside a note keeps the
 browser's own menu. For 800 ms after a long press opened the menu, the browser's own echo of it (its contextmenu,
 and the lifted finger's mouse events where the menu now sits) neither closes nor reopens the menu nor picks an entry. A list narrower than 30em (the list's own width, not the window's) puts the time, the
 author and the card on one line and runs the text under them at full width. A
