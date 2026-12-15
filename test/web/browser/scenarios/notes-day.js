@@ -27,7 +27,7 @@ module.exports = {
   board: 'notes',
   timeoutMs: 80000,
   async run(page) {
-    const { ev, open, waitFor, key, check } = page;
+    const { ev, open, waitFor, key, check, shot } = page;
     const setDay = (text) => ev(`(()=>{const i=${DAY};i.value=${JSON.stringify(text)};i.dispatchEvent(new Event('input',{bubbles:true}));i.focus();return true})()`);
     const focusRow = (text) => ev(`(()=>{const r=${ROW(text)};if(!r)return false;r.focus();return document.activeElement===r})()`);
 
@@ -92,10 +92,12 @@ module.exports = {
     await key('e');
     check('notes-day: e opens the edit box with the note\'s day in its day field', await waitFor(`!!${q('.np-edit-box')}`, 2500) && await ev(`${q('.np-edit-day')}.value==='2026-10-14'&&document.activeElement===${q('.np-edit-text')}`));
     let g = await ev(GEO);
+    await shot('edit-box-wide');
     check('notes-day: in the wide dock the fields, Save and Cancel are one strip above the text, the text has the row\'s width and the picker\'s button shows', g.full && g.above && g.line && g.pick && g.save > 40, JSON.stringify(g));
     await ev(`document.documentElement.style.setProperty('--np-dock-w','340px')`);
     await waitFor(`${PAL}.getBoundingClientRect().width<=341`, 3000);
     g = await ev(GEO);
+    await shot('edit-box-340');
     check('notes-day: at 340 px the strip is still one line above a full-width text, the picker\'s button is gone and Save and Cancel are drawn small', g.full && g.above && g.line && !g.pick && g.save < 40 && await ev(`${q('.np-edit-save')}.textContent==='Save'&&${q('.np-edit-cancel')}.textContent==='Cancel'`), JSON.stringify(g));
     await ev(`${q('.np-edit-day')}.click()`);
     const opened = await waitFor(PICKER_UP, 3000);
