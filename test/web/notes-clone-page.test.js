@@ -131,13 +131,6 @@ test('a right-click off a chip or block, or on a note the list lacks, leaves the
   assert.deepStrictEqual(gone.calls, []);
 });
 
-test('a board poll while the row menu is open leaves the menu up', async () => {
-  const p = await open();
-  p.page.run('notesMenuOpen(notesRows()[0], 10, 10)');
-  p.page.run('notesOnBoard()');
-  assert.notStrictEqual(p.page.run('notesUi.menu'), null);
-});
-
 test('a right-click chorded into a live note drag opens nothing', async () => {
   const p = await open();
   p.page.run('isDragging = true');

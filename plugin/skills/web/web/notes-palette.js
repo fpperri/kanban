@@ -2007,7 +2007,7 @@ function notesOnBoard() {
     if (!typing) notesPaint(); // a field being typed in keeps its text until the poll finds it free
     return;
   }
-  if (u.editing > 0 || notesPressHeld() || u.menu) return;
+  if (u.editing > 0 || notesPressHeld()) return;
   const row = document.activeElement && document.activeElement.closest && document.activeElement.closest('.np-note');
   const at = row ? notesRows().indexOf(row) : -1;
   notesPaint();
