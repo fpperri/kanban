@@ -974,7 +974,7 @@ test('with no iteration to pick, or a path with no <iteration>, the list is the 
   } finally { plain.close(); }
 });
 
-test('a iteration\'s Todos offers the open todos of the iteration before it, and Move here moves them', async () => {
+test('an iteration\'s Todos offers the open todos of the iteration before it, and Move here moves them', async () => {
   const t = await setup({ config: ITERATION_CONFIG, files: { ...ITERATIONS, 'lists/I0001.one/_iteration.todo.md': '- [ ] a\n- [x] b\n- [ ] c\n' } });
   try {
     await openNoCard(t, 'todos');

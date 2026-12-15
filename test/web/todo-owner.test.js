@@ -29,7 +29,7 @@ const tmpWith2 = () => {
   return dir;
 };
 
-test('a iteration\'s list is in the iteration\'s folder as _iteration.todo.md', () => {
+test('an iteration\'s list is in the iteration\'s folder as _iteration.todo.md', () => {
   const dir = tmpWith2();
   const made = add(dir, '_iteration-6', 'ship it');
   assert.strictEqual(made.target, '_iteration-6');
@@ -45,7 +45,7 @@ test('the board-wide list drops both placeholders', () => {
   assert.deepStrictEqual(fs.readdirSync(path.join(dir, 'lists')), ['_board.todo.md']);
 });
 
-test('a iteration\'s page is in the iteration\'s folder', () => {
+test('an iteration\'s page is in the iteration\'s folder', () => {
   const dir = tmpWith2();
   const page = sp.writePad(dir, '_iteration-5', 'notes');
   assert.strictEqual(page.file, '_iteration.scratchpad.md');
@@ -54,7 +54,7 @@ test('a iteration\'s page is in the iteration\'s folder', () => {
   assert.strictEqual(sp.readPad(dir, '_iteration-6').exists, false);
 });
 
-test('a iteration the board does not have is refused, and so is a bad owner', () => {
+test('an iteration the board does not have is refused, and so is a bad owner', () => {
   const dir = tmpWith2();
   assert.throws(() => td.readTodos(dir, '_iteration-9'), (e) => e.status === 404);
   assert.throws(() => td.readTodos(dir, '_iteration-x'), (e) => e.status === 400);
@@ -62,7 +62,7 @@ test('a iteration the board does not have is refused, and so is a bad owner', ()
   assert.throws(() => td.readTodos(dir, '../_board'), (e) => e.status === 400);
 });
 
-test('a path without <iteration> has a iteration refused and one board-wide list', () => {
+test('a path without <iteration> has an iteration refused and one board-wide list', () => {
   const dir = tmpBoard('name: t\ntodos: .todo\ngroups: .groups\n');
   iteration(dir, '5', '0005.sprint-496', '2026-10-12', '2026-10-23');
   assert.throws(() => td.readTodos(dir, '_iteration-5'), (e) => e.status === 404);

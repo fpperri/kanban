@@ -6,7 +6,7 @@ const path = require('node:path');
 const { createServer } = require('../../plugin/skills/web/scripts/server');
 
 // The todo list and the scratchpad of what the palette aimed at no card: `_board`, and `_iteration-<id>` for a
-// iteration, through the server's HTTP API, with POST .../carry moving a iteration's open todos to the next.
+// iteration, through the server's HTTP API, with POST .../carry moving an iteration's open todos to the next.
 
 const CONFIG = ['name: t', 'nextId: 30', 'groups: .groups', 'iterations: true', 'scratchpad: pads/<iteration>/<card>', 'todos: lists/<iteration>/<card>', 'prefixes:', '  I: .groups/iteration', ''].join('\n');
 const iteration = (id, name, start) => `---\nid: ${id}\nname: ${name}\nstart_date: ${start}\nend_date: ${start}\ncards: []\n---\n`;
@@ -38,7 +38,7 @@ async function req(base, method, url, body) {
 
 const read = (dir, rel) => fs.readFileSync(path.join(dir, rel), 'utf8');
 
-test('a iteration\'s list and page are read and written through their owner path', async () => {
+test('an iteration\'s list and page are read and written through their owner path', async () => {
   const dir = tmpBoard();
   await withServer(dir, async (base) => {
     const got = await req(base, 'GET', '/api/todos/_iteration-I2');

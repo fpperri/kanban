@@ -57,7 +57,7 @@ module.exports = {
     await setToday('2026-10-15');
     check('sprint-pad: zephyr-2 is picked', await waitFor(`${SEL}.value==='I2'`, 3000), await ev(`${SEL}.value`));
 
-    // --- a iteration picked: its own list, and the carry -------------------------------------------------------------------------
+    // --- an iteration picked: its own list, and the carry -------------------------------------------------------------------------
     await key('n');
     check('sprint-pad: n with no card opens the palette on Notes, Scratchpad and Todos', await waitFor(PAL_UP, 3000) && await ev(TABS) === 'Notes*,Scratchpad,Todos', await ev(TABS));
     await tab('todos');
