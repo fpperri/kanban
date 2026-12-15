@@ -215,7 +215,15 @@ function settingsFeatureNodes(key, label, what) {
 }
 
 function settingsLogbookNodes() {
-  return settingsFeatureNodes('logbook', 'Logbook', 'the notes');
+  const nodes = settingsFeatureNodes('logbook', 'Logbook', 'the notes');
+  const st = state.settings;
+  nodes.push(settingsField('noteDuration', 'Default duration', st.noteDuration || '', {
+    placeholder: '15m, 1h; empty = none',
+    disabled: !st.logbook.on || !!st.lock,
+    hint: 'noteDuration: the duration a new note starts with in the write bar, like 5m, 15m or 1h. A duration typed or picked for one note wins, and an untimed note has none. Empty removes the line.',
+    save: (text) => settingsSave('noteDuration', text, settingsNoteDurationProblem(text), settingsNoteDurationBody(text, state.settings.version)),
+  }));
+  return nodes;
 }
 
 function settingsOpenGroup(id) {

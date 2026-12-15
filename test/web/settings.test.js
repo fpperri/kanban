@@ -392,3 +392,13 @@ test('a drop lands among the rows by where the pointer is against their midpoint
   assert.strictEqual(s.settingsDropIndex([10, 30, 50], 99), 3);
   assert.strictEqual(s.settingsDropIndex([], 4), 0);
 });
+
+test('the page refuses a default duration that is not a duration, and an empty one clears it', () => {
+  for (const bad of ['soon', '0m', '25h', '1441m', '1h60', '15', '-5m', 'a\nb']) assert.match(s.settingsNoteDurationProblem(bad), /not a duration/, JSON.stringify(bad));
+  for (const ok of ['', '  ', '5m', ' 15M ', '1h', '1h30', '24h']) assert.strictEqual(s.settingsNoteDurationProblem(ok), '', JSON.stringify(ok));
+});
+
+test('the default duration is sent trimmed, with the version, an empty one as empty', () => {
+  assert.deepStrictEqual(s.settingsNoteDurationBody(' 15m ', 'v1'), { key: 'noteDuration', value: '15m', version: 'v1' });
+  assert.deepStrictEqual(s.settingsNoteDurationBody('  ', 'v1'), { key: 'noteDuration', value: '', version: 'v1' });
+});
