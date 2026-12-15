@@ -757,7 +757,7 @@ back button.
 - *Hotkeys* lists every key the page answers, each with what it does, and shows the state
   it is in for the keys that have one: `names: relevant`, `slice: all` or the cut,
   `pill: off` or the pills that are on, `isolate: off` and `panel on focus: on`. The keys
-  are `/`, `Ctrl/Cmd+F`, `Esc`, `Enter`, `Space`, `Shift+Space`, `Ctrl+Space`, `Ctrl/Cmd+S`, `Alt+Enter`, `n`, `e`, `a` and `d d`, `t`, `Space` `e` `c` `d d` `Alt+Up` `Alt+Down` `Tab` `Shift+Tab` on a todo item, `Alt+1` `Alt+2` `Alt+3` `Alt+4`, `Tab` and `Shift+Tab`, `Ctrl+M`, `Ctrl+B` `Ctrl+I` `Ctrl+U` `Alt+S` `Ctrl+E` `Ctrl+K`, `Ctrl+Shift+7` `Ctrl+Shift+8` `Ctrl+Shift+.`, `Ctrl+Shift+D`, `Ctrl/Cmd+Shift+V`, `l`, `[` `]` `{` `}`,
+  are `/`, `Ctrl/Cmd+F`, `Esc`, `Enter`, `Space`, `Shift+Space`, `Ctrl+Space`, `Ctrl/Cmd+S`, `Alt+Enter`, `n`, `e`, `a`, `y` and `d d`, `t`, `Space` `e` `c` `d d` `Alt+Up` `Alt+Down` `Tab` `Shift+Tab` on a todo item, `Alt+1` `Alt+2` `Alt+3` `Alt+4`, `Tab` and `Shift+Tab`, `Ctrl+M`, `Ctrl+B` `Ctrl+I` `Ctrl+U` `Alt+S` `Ctrl+E` `Ctrl+K`, `Ctrl+Shift+7` `Ctrl+Shift+8` `Ctrl+Shift+.`, `Ctrl+Shift+D`, `Ctrl/Cmd+Shift+V`, `l`, `[` `]` `{` `}`,
   `Menu` and `Shift+F10` on a focused slice entry, `m` and `Shift+m`, `i`, `p` and `?`. The
   state is read each time the sheet opens, and the `panel on focus` row follows the checkbox
   at once. `?` opens the sheet at this section: it is typed, not read, while a field has
@@ -931,7 +931,7 @@ to it, or "no card"; the column shows the id alone, `#22`, with the card's full 
 it is left out when every listed note is about one card, as in a card's details with its chip, and then each day's head is the Grouped head: the card's name as the same link, the day where Grouped shows it, the count); the filter,
 the switches and the keys work on it as on the grouped one. A row has no action buttons, so its text keeps the
 row's full width: a right-click, a long press, the Menu key or Shift+F10 on a row opens a small menu of **Edit**,
-**Assign…** and **Delete** (the card menu's look; Esc closes it and the arrows move through it), and Delete asks
+**Assign…**, **Day…** and **Delete** (the card menu's look; Esc closes it and the arrows move through it), and Delete asks
 twice there as on the `d` key, the second press deleting. A right-click with text selected inside a note keeps the
 browser's own menu. For 800 ms after a long press opened the menu, the browser's own echo of it (its contextmenu,
 and the lifted finger's mouse events where the menu now sits) neither closes nor reopens the menu nor picks an entry. A list narrower than 30em (the list's own width, not the window's) puts the time, the
@@ -957,7 +957,10 @@ only one of the two menus is open at a time, and they close when the list scroll
 the list's view, and when the edit ends;
 clearing it and saving removes the duration; the save sends the duration only when it changed, and
 names the duration the page read in its ref, so a note whose duration changed at the desk since is refused
-as one whose time changed is), `a` assigns it to another card (or to none) and `d d` deletes it. The palette's
+as one whose time changed is), `a` assigns it to another card (or to none), `y` moves it to another day and `d d` deletes it. The day row has one field, the note's day as
+YYYY-MM-DD, with the date picker's button, Move and Cancel: Enter or Move sends the day alone, so the note keeps its
+time, its duration, its text and its card, and a toast names the day it went to, which the list may not be showing;
+a text that is not a date is refused with a toast and the row stays open, and the note's own day changes nothing. The palette's
 header has the card details' full screen button, and `Alt+Enter` does the same while the palette is the
 popup that is up, from any box of it (over the card details it toggles the palette, not the details):
 full screen it fills the window (not full screen, from 760 px, it is the dock), and the list, the Scratchpad tab's box and its Preview take the

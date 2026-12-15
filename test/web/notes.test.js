@@ -601,3 +601,15 @@ test('clearing the chip ends where picking no card ends', () => {
   assert.deepStrictEqual(cleared, n.noteSubjectNoCard(aimed));
   assert.deepStrictEqual(n.noteSubjectTarget({ kind: 'none', day: CTX.today, clockDay: true }), { id: '' }, 'opening on nothing starts on no card');
 });
+
+// --- the Day row ------------------------------------------------------------------------------
+
+test('a note\'s Day row reads its field: another date moves the note, its own day changes nothing, and what is not a date is refused', () => {
+  assert.deepStrictEqual(n.noteDayMove('2026-10-14', '2026-10-15'), { day: '2026-10-14' });
+  assert.deepStrictEqual(n.noteDayMove(' 2026-10-14 ', '2026-10-15'), { day: '2026-10-14' });
+  assert.deepStrictEqual(n.noteDayMove('2026-10-15', '2026-10-15'), { same: true });
+  assert.deepStrictEqual(n.noteDayMove('2026-02-30', '2026-10-15'), { bad: '2026-02-30 is not a date; a date reads YYYY-MM-DD.' });
+  assert.deepStrictEqual(n.noteDayMove('Today', '2026-10-15'), { bad: 'Today is not a date; a date reads YYYY-MM-DD.' }, 'a move names a date: the word Today is the write bar\'s');
+  assert.deepStrictEqual(n.noteDayMove('', '2026-10-15'), { bad: 'A date reads YYYY-MM-DD.' });
+  assert.deepStrictEqual(n.noteDayMove(null, '2026-10-15'), { bad: 'A date reads YYYY-MM-DD.' });
+});

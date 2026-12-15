@@ -1305,14 +1305,45 @@ function notesRow(note, named = false, one = false) {
     paintOptions();
     input.focus();
   };
-  row.npActs = { edit, assign, remove, sure: () => sure, onSure: null };
+  // Day…: the note moves to another day and keeps its time, its length, its text and its card. One field, the
+  // write bar's day field with its date picker.
+  const day = () => {
+    enter();
+    const input = notesEl('input', 'np-day-input');
+    Object.assign(input, { type: 'text', value: note.day, maxLength: 10, placeholder: 'YYYY-MM-DD', autocomplete: 'off', inputMode: 'numeric' });
+    input.setAttribute('aria-label', 'Day to move the note to');
+    input.setAttribute('data-date-only', ''); // the picker's grid without its clock row
+    const pick = notesButton('np-date-btn date-pick-btn', '📅', 'Pick the day', () => {});
+    pick.setAttribute('aria-label', 'Pick the day to move the note to');
+    wireDatePickButton(pick, input); // app.js: the one date picker
+    const leave = () => { if (datePickerFor === input) closeDatePicker(); view(); row.focus(); };
+    const submit = () => {
+      const to = noteDayMove(input.value, note.day);
+      if (to.bad) { toast(to.bad); return; }
+      if (to.same) { leave(); return; }
+      if (datePickerFor === input) closeDatePicker();
+      notesDo('PATCH', '/api/notes', { ref: noteRef(note), day: to.day }, row).then((moved) => { if (moved) toast(`Moved to ${to.day}.`); }); // the row may have left the days the list shows
+    };
+    const move = notesButton('np-edit-save', 'Move', '', () => submit());
+    const cancel = notesButton('np-edit-cancel', 'Cancel', '', () => leave());
+    const form = notesEl('div', 'np-edit np-day');
+    form.append(notesEl('span', 'np-muted', 'Move to day'), input, pick, move, cancel);
+    form.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') { e.preventDefault(); e.stopPropagation(); leave(); }
+      else if (e.key === 'Enter' && e.target === input) { e.preventDefault(); submit(); }
+    });
+    row.replaceChildren(form);
+    input.focus();
+    input.select();
+  };
+  row.npActs = { edit, assign, day, remove, sure: () => sure, onSure: null };
   view();
   return row;
 }
 
 // ---------- a row's menu ----------
 
-// Edit, Assign and Delete live in a small menu (the card menu's look: .context-menu) that a right-click, a long
+// Edit, Assign, Day and Delete live in a small menu (the card menu's look: .context-menu) that a right-click, a long
 // press, the Menu key or Shift+F10 opens on a row. Delete asks twice, in the menu as on the d key.
 //
 // The Scratchpad tab's file list (scratchpad-folder-ui.js) uses the same menu and the same press handling. A row
@@ -1320,7 +1351,7 @@ function notesRow(note, named = false, one = false) {
 // menu of its own `menu` (a list of [name, label, hint]) and `off(name)` (an entry that is greyed). An entry is
 // called with { x, y }, where the menu was, so an entry can open a second menu there (notesMenuOpen's fourth
 // argument is that second menu's actions).
-const NOTES_MENU_ITEMS = [['edit', 'Edit', 'e'], ['assign', 'Assign…', 'a'], ['remove', 'Delete', 'd d']];
+const NOTES_MENU_ITEMS = [['edit', 'Edit', 'e'], ['assign', 'Assign…', 'a'], ['day', 'Day…', 'y'], ['remove', 'Delete', 'd d']];
 const NOTES_MENU_ROW = '.np-note, .spf-row';
 
 function notesMenuClose() {
@@ -1464,13 +1495,16 @@ function notesOnRowMenu(e) {
 
 // One write on a note, then the board is read again so the list shows what the file now holds;
 // a note that changed under us (409) reads again too, and says so.
+// Answers whether the request went through; after a refusal for a note that changed (409) the list is still read again.
 async function notesDo(method, path, body, row) {
   const keep = notesRows().indexOf(row);
+  let done = true;
   try {
     await api(method, path, body);
   } catch (e) {
     toast(e.message);
-    if (e.status !== 409) return;
+    if (e.status !== 409) return false;
+    done = false;
   }
   notesUi.editing = 0;
   await loadBoard();
@@ -1478,6 +1512,7 @@ async function notesDo(method, path, body, row) {
   const rows = notesRows();
   if (rows.length && notesUi.sub) notesFocusRow(Math.min(Math.max(keep, 0), rows.length - 1));
   else if (notesUi.sub) notesUi.input.focus();
+  return done;
 }
 
 // ---------- writing ----------
@@ -1737,6 +1772,7 @@ function notesOnBodyKey(e) {
   else if (e.key === 'ArrowUp') { own(); if (i <= 0) { notesUi.hi = -1; notesUi.input.focus(); } else notesFocusRow(i - 1); }
   else if (e.key === 'e' || e.key === 'Enter') { own(); act('edit'); }
   else if (e.key === 'a') { own(); act('assign'); }
+  else if (e.key === 'y') { own(); act('day'); }
   else if (e.key === 'd') { own(); act('remove'); }
   else if (e.key === 'ContextMenu' || (e.key === 'F10' && e.shiftKey)) { own(); const at = row.getBoundingClientRect(); notesMenuOpen(row, at.left + 24, at.bottom); }
   else if (e.key === 'Backspace') { own(); notesUi.input.focus(); }

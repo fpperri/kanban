@@ -2275,7 +2275,7 @@ button.np-note-card:hover { color: var(--accent); }
 .np-note-by:empty { display: none; }
 .np-note-text { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; color: var(--prose); }
 .np-note-text code.mention { color: var(--mention); background: var(--mention-bg); }
-/* A row's Edit, Assign and Delete are a menu (notes-palette.js notesMenuOpen), so the text keeps the row's width.
+/* A row's Edit, Assign, Day and Delete are a menu (notes-palette.js notesMenuOpen), so the text keeps the row's width.
    Delete's second press shows Sure? at the row's right end. */
 .np-sure { grid-column: 1 / -1; justify-self: end; color: var(--crit); font-size: 0.9em; }
 /* A narrow list (the palette over a phone, or a card's details at their least): the time, the author and the card
@@ -2296,6 +2296,8 @@ button.np-note-card:hover { color: var(--accent); }
 .np-edit-duration { width: 6.4em; text-align: center; }
 .np-edit-text { flex: 1 1 12em; line-height: 1.4; resize: none; overflow-y: hidden; }
 .np-assign-input { flex: 1 1 12em; }
+.np-edit.np-day { align-items: center; }
+.np-day-input { width: 7.4em; text-align: center; font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; }
 .np-assign-list { flex: 1 0 100%; display: flex; flex-direction: column; }
 .np-assign-item { padding: 3px 7px; border-radius: .15rem; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .np-assign-item.on, .np-assign-item:hover { background: var(--accent-wash); }

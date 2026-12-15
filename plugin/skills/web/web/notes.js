@@ -77,6 +77,15 @@ function noteFieldDay(text) {
   return Number.isNaN(d.getTime()) || d.toISOString().slice(0, 10) !== day ? null : day;
 }
 
+// What a note's Day row does with its field's text, for a note on `day`: `day` to move it to, `same` when the
+// text is the note's own day, `bad` when it is not a date. The word Today is the write bar's; a move names a date.
+function noteDayMove(text, day) {
+  const typed = String(text == null ? '' : text).trim();
+  const to = noteFieldDay(typed);
+  if (to === null) return { bad: typed === '' ? 'A date reads YYYY-MM-DD.' : noteBadDay(typed) };
+  return to === day ? { same: true } : { day: to };
+}
+
 // A range's end as minutes: a time, or 24:00 for the end of the day. NaN is no time.
 function noteRangeEnd(h, min) {
   if (h === 24 && min === 0) return 24 * 60;
@@ -595,7 +604,7 @@ function noteLayoutSave(storage, projectName, layout) {
 const NOTES_EXPORTS = {
   NOTE_NO_CARD, noteIsTarget, noteIsAboutCards,
   NOTE_TODAY, NOTE_NOW, noteIsToday, noteIsNow, noteDayField, noteTimeField,
-  noteFieldTime, noteFieldDay, noteParseLine, noteSubjectFrom, noteTabs, noteSubjectAimed, noteSubjectNoCard, noteSubjectTarget, noteSubjectCleared, noteSubjectOnDay, noteSubjectNotes,
+  noteFieldTime, noteFieldDay, noteDayMove, noteParseLine, noteSubjectFrom, noteTabs, noteSubjectAimed, noteSubjectNoCard, noteSubjectTarget, noteSubjectCleared, noteSubjectOnDay, noteSubjectNotes,
   NOTE_RANGE_MODES, noteRangeBounds, noteRangeStep, noteRangeLabel, noteRangeFor, noteRangeOnDay, noteInRange, noteListNotes,
   noteLineTime, noteWriteTime, noteWritePlan, notePreview, noteDurationOptions, noteEditDuration, noteTimeLabel, noteAuthorKind, noteParseFilter, noteFilter, noteGroups, noteTimeline, noteOneTarget, noteBoxSize, noteTabKey, noteCounts, noteRef, noteClock, noteDayName, noteLayoutLoad, noteLayoutSave,
 };
