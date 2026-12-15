@@ -162,7 +162,7 @@ function noteMoveFields(note, day, min) {
 // keeps the end, so it sends `at` and `duration`; the bottom edge moves the end and keeps the start, so it
 // sends `duration`. A range stays at least 15 minutes, and its end may reach 24:00 (a card's block stops at
 // 23:59). A point note has edges too: its time is both ends, so either edge dragged away from it gives it a
-// length of 15 minutes at least. Null when the edge ends where it started, or for an untimed note.
+// length of 15 minutes at least, so a point note within 15 minutes of the day's edge has no room and its edge writes nothing. Null when the edge ends where it started, or for an untimed note.
 const NCAL_RANGE_MIN = 15;
 
 function noteResizeTarget(note, edge, min) {
@@ -171,8 +171,8 @@ function noteResizeTarget(note, edge, min) {
   const length = nCalLength(note);
   // A note with no length grows from its time: an edge back at it, or dragged the wrong way past it, is no change.
   if (length === null) {
-    if (edge === 'start') return min >= start ? start : Math.max(0, Math.min(start - NCAL_RANGE_MIN, min));
-    if (edge === 'end') return min <= start ? start : Math.min(NCAL_DAY_MIN, Math.max(start + NCAL_RANGE_MIN, min));
+    if (edge === 'start') return min >= start || start < NCAL_RANGE_MIN ? start : Math.max(0, Math.min(start - NCAL_RANGE_MIN, min));
+    if (edge === 'end') return min <= start || start + NCAL_RANGE_MIN > NCAL_DAY_MIN ? start : Math.min(NCAL_DAY_MIN, Math.max(start + NCAL_RANGE_MIN, min));
     return null;
   }
   if (edge === 'start') return Math.max(0, Math.min(start + length - NCAL_RANGE_MIN, min));

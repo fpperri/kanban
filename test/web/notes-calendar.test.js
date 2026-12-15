@@ -440,6 +440,9 @@ test('a point note\'s first length is 15 minutes at least, and one off the grid 
 });
 
 test('an end edge never passes midnight, even for a note that starts in the last 15 minutes', () => {
-  assert.deepStrictEqual(c.noteResizeFields(note(DAY, '23:50', '7', 'late point'), 'end', 1440), { duration: '10m' });
+  assert.strictEqual(c.noteResizeFields(note(DAY, '23:50', '7', 'late point'), 'end', 1440), null);
+  assert.deepStrictEqual(c.noteResizeFields(note(DAY, '23:45', '7', 'last point'), 'end', 1440), { duration: '15m' });
+  assert.strictEqual(c.noteResizeFields(note(DAY, '00:05', '7', 'early point'), 'start', 0), null);
+  assert.deepStrictEqual(c.noteResizeFields(note(DAY, '00:15', '7', 'first point'), 'start', 0), { at: '00:00', duration: '15m' });
   assert.deepStrictEqual(c.noteResizeFields(ranged(DAY, '23:50', '5m', 'late range'), 'end', 1440), { duration: '10m' });
 });
