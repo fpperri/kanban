@@ -47,15 +47,15 @@ test('the page keeps what the board payload says in state.todos, seeded null', (
 test('the palette takes its tabs from noteTabs, draws the Todos tab from todosPanel, opens it for a todos request and follows the board with todosOnBoard', () => {
   assert.match(palette, /return noteTabs\(notesUi\.sub, \{ notesOn: notesOn\(\), scratchpadOn: scratchpadOn\(\), todosOn: todosOn\(\) \}\);/);
   assert.match(palette, /todos: 'Todos'/);
-  assert.match(palette, /u\.tab === 'todos'\) \{\s*u\.body\.replaceChildren\(todosPanel\(u\.sub\.id\)\)/);
+  assert.match(palette, /u\.tab === 'todos'\) \{\s*u\.owner = notesPanelTarget\('todos'\);\s*u\.body\.replaceChildren\(todosPanel\(u\.owner\)\)/);
   assert.match(palette, /req\.kind === 'todos' \? 'todos'/);
   assert.match(palette, /if \(u\.tab === 'todos'\) \{ todosOnBoard\(\); return; \}/);
   assert.match(palette, /todosHints\(\)\.map/);
 });
 
 test('a card with the logbook off keeps its palette open on a board refresh while it has a scratchpad or todos', () => {
-  assert.match(palette, /if \(missing \|\| \(!notesOn\(\) && sub\.kind !== 'group' && !\(sub\.kind === 'card' && \(scratchpadOn\(\) \|\| todosOn\(\)\)\)\)\) \{ notesClose\(\); return; \}/);
-  assert.match(palette, /if \(!notesOn\(\) && sub\.kind !== 'group' && !\(sub\.kind === 'card' && \(scratchpadOn\(\) \|\| todosOn\(\)\)\)\) return;/);
+  assert.match(palette, /if \(missing \|\| \(!notesOn\(\) && sub\.kind !== 'group' && !\(sub\.kind === 'card' && \(scratchpadOn\(\) \|\| todosOn\(\)\)\) && !notesOwnsPads\(sub\)\)\) \{ notesClose\(\); return; \}/);
+  assert.match(palette, /if \(!notesOn\(\) && sub\.kind !== 'group' && !\(sub\.kind === 'card' && \(scratchpadOn\(\) \|\| todosOn\(\)\)\) && !notesOwnsPads\(sub\)\) return;/);
 });
 
 test('the card menu has a Todos… entry for one card, and a tile or a badge carries the count', () => {
@@ -72,7 +72,7 @@ test('the delete popup tells the plan whether the board keeps todo lists and whi
 
 test('the tab reads and writes through /api/todos only: GET, POST, PATCH, DELETE and .../move for the list, and one PUT of the whole text for Edit', () => {
   assert.deepStrictEqual([...new Set([...ui.matchAll(/api\('([A-Z]+)', url/g)].map((m) => m[1]))].sort(), ['GET', 'PUT']);
-  assert.deepStrictEqual([...ui.matchAll(/send\('([A-Z]+)', '([^']*)'/g)].map((m) => `${m[1]} ${m[2]}`).sort(), ['DELETE ', 'PATCH ', 'PATCH ', 'POST ', 'POST /move']);
+  assert.deepStrictEqual([...ui.matchAll(/send\('([A-Z]+)', '([^']*)'/g)].map((m) => `${m[1]} ${m[2]}`).sort(), ['DELETE ', 'PATCH ', 'PATCH ', 'POST ', 'POST /carry', 'POST /move']);
   assert.match(ui, /const url = `\/api\/todos\/\$\{encodeURIComponent\(target\)\}`;/);
   assert.match(ui, /\{ \.\.\.body, version: list\.version \}/);
   assert.strictEqual((ui.match(/'PUT'/g) || []).length, 1);

@@ -196,6 +196,12 @@ const noteTimeField = (sub) => (sub.kind === 'untimed' || sub.untimed ? '' : sub
 // them alone.
 function noteTabs(sub, o) {
   const target = !!sub && noteIsTarget(sub);
+  if (sub && sub.kind === 'none' && (o.scratchpadOn || o.todosOn)) {
+    const tabs = o.notesOn ? ['notes'] : [];
+    if (o.scratchpadOn) tabs.push('scratch');
+    if (o.todosOn) tabs.push('todos');
+    return tabs;
+  }
   if (!target) return ['notes'];
   const tabs = [];
   if (o.notesOn || (sub.kind === 'card' && !o.scratchpadOn && !o.todosOn)) tabs.push('notes');
@@ -203,6 +209,13 @@ function noteTabs(sub, o) {
   if (o.scratchpadOn) tabs.push('scratch');
   if (o.todosOn) tabs.push('todos');
   return tabs;
+}
+
+// Who keeps the Scratchpad and Todos of a palette aimed at no card: the picked sprint (`_sprint-<id>`) when
+// the tab's configured path holds `<iteration>` as a whole segment, else the board (`_board`).
+function noteOwnerOf(pick, folder) {
+  const named = String(folder).split(/[\\/]/).includes('<iteration>');
+  return pick && named ? `_sprint-${pick}` : '_board';
 }
 
 // A bare mention re-aims the palette at a card or group. From a slot or a day's untimed
@@ -595,7 +608,7 @@ function noteLayoutSave(storage, projectName, layout) {
 const NOTES_EXPORTS = {
   NOTE_NO_CARD, noteIsTarget, noteIsAboutCards,
   NOTE_TODAY, NOTE_NOW, noteIsToday, noteIsNow, noteDayField, noteTimeField,
-  noteFieldTime, noteFieldDay, noteParseLine, noteSubjectFrom, noteTabs, noteSubjectAimed, noteSubjectNoCard, noteSubjectTarget, noteSubjectCleared, noteSubjectOnDay, noteSubjectNotes,
+  noteFieldTime, noteFieldDay, noteParseLine, noteSubjectFrom, noteTabs, noteOwnerOf, noteSubjectAimed, noteSubjectNoCard, noteSubjectTarget, noteSubjectCleared, noteSubjectOnDay, noteSubjectNotes,
   NOTE_RANGE_MODES, noteRangeBounds, noteRangeStep, noteRangeLabel, noteRangeFor, noteRangeOnDay, noteInRange, noteListNotes,
   noteLineTime, noteWriteTime, noteWritePlan, notePreview, noteDurationOptions, noteEditDuration, noteTimeLabel, noteAuthorKind, noteParseFilter, noteFilter, noteGroups, noteTimeline, noteOneTarget, noteBoxSize, noteTabKey, noteCounts, noteRef, noteClock, noteDayName, noteLayoutLoad, noteLayoutSave,
 };

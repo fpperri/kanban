@@ -80,6 +80,16 @@ function iterationChoiceWrite(pick, under) {
   return JSON.stringify({ pick, under: under || '' });
 }
 
+// The iteration before `id`: the next older dated one in the dropdown's order, or null for the oldest, an
+// undated one (it has no place in time) or an id that is not an iteration.
+function iterationBefore(groups, id) {
+  const list = iterationList(groups);
+  const at = list.findIndex((g) => g.id === id);
+  if (at === -1 || !list[at].start_date) return null;
+  const older = list[at + 1];
+  return older && older.start_date ? older : null;
+}
+
 // The ids of the picked iteration's cards, or null for All cards, no pick or a pick that is gone.
 // The views intersect this with what the search box leaves; it never writes the box or a group.
 function iterationCut(groups, pick) {
@@ -132,7 +142,7 @@ function iterationShades(span, day) {
 
 const ITERATION_EXPORTS = {
   iterationGroups, iterationList, iterationRunning, iterationLabel, iterationPick, iterationChoiceRead, iterationChoiceWrite,
-  iterationCut, iterationBumpName, iterationNextDraft, iterationSpan, iterationShades,
+  iterationCut, iterationBefore, iterationBumpName, iterationNextDraft, iterationSpan, iterationShades,
 };
 
 if (typeof module !== 'undefined' && module.exports) {

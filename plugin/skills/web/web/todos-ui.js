@@ -95,7 +95,7 @@ function todoCountButton(id) {
 
 // ---------- the Todos tab ----------
 
-// The panel of the palette's Todos tab for one card or group id.
+// The panel of the palette's Todos tab for one card or group id, or for what no card is aimed at: `_sprint-<id>` or `_board`.
 function todosPanel(target) {
   const wrap = todoEl('div', 'td');
   wrap.dataset.target = target;
@@ -122,8 +122,10 @@ function todosPanel(target) {
   const rows = todoEl('div', 'td-list');
   rows.setAttribute('role', 'list');
   rows.setAttribute('aria-label', 'Todos');
+  const carry = todoEl('p', 'td-carry'); // a sprint's list: the open items of the sprint before it, to move here
+  carry.hidden = true;
   const pane = todoEl('div', 'td-pane'); // List: the box that adds and the rows
-  pane.append(bar, rows, empty);
+  pane.append(carry, bar, rows, empty);
 
   // Edit and Preview: the scratchpad's box, preview and Save row.
   const keyName = scratchKeyName();
@@ -190,7 +192,21 @@ function todosPanel(target) {
     if (had) add.focus();
   };
 
+  const carryFrom = target.startsWith('_sprint-') ? iterationBefore(groupsList(), target.slice(8)) : null;
+  const paintCarry = () => {
+    const there = carryFrom ? state.todos.counts[`_sprint-${carryFrom.id}`] : null;
+    const n = there ? there.open : 0;
+    carry.hidden = n === 0;
+    if (n === 0) { carry.replaceChildren(); return; }
+    const go = todoEl('button', 'td-carry-go', 'Move here');
+    go.type = 'button';
+    go.title = 'Move the open todos here: they leave the earlier sprint and are added at the end of this list; the done ones stay there';
+    go.addEventListener('click', () => send('POST', '/carry', () => ({ from: `_sprint-${carryFrom.id}` }), () => undefined));
+    carry.replaceChildren(todoEl('span', 'td-carry-text', `${n} open todo${n === 1 ? '' : 's'} from ${carryFrom.name || `#${carryFrom.id}`}: `), go);
+  };
+
   const paintRows = (focusIndex) => {
+    paintCarry();
     const here = document.activeElement && rows.contains(document.activeElement) ? document.activeElement.closest('.td-row') : null;
     const keep = here ? Number(here.dataset.index) : null;
     const p = todosUi.parent;
@@ -345,6 +361,7 @@ function todosPanel(target) {
         const at = answer.todos.at;
         paintRows(after && focusedIndex() === from ? after(answer.todos, at) : undefined);
         try { await loadBoard(); } catch (e) { toast(e.message); }
+        paintCarry(); // the counts are the board's, read just now
         return true;
       } catch (e) {
         toast(e.message);
@@ -522,6 +539,7 @@ function todosPanel(target) {
   // The board refreshed: an agent's or a hand edit shows, unless a write is on its way or an item is being edited.
   todosUi.refresh = async () => {
     if (!list || !wrap.isConnected || todosUi.pending > 0 || todosUi.editing > 0) return;
+    paintCarry();
     try {
       const fresh = (await api('GET', url)).todos;
       if (todosUi.pending > 0 || todosUi.editing > 0 || fresh.version === list.version) return;
