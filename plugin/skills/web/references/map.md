@@ -1,13 +1,14 @@
 How the Dependency map (the Map view) works: its button, option panel, nodes, lines, focus, zoom, pan and keys.
 
 **Dependency map** — a top-bar "Map view" button (a line icon, then the words) swaps the board for a hand-rolled
-layered SVG graph: nodes are cards (id + title), solid edges are `waiting_for` (arrow from
-the depended-on card to the card waiting on it), dashed lines are parents (below).
+layered SVG graph: nodes are cards (id + title), dependency edges are `waiting_for` (a dashed orange arrow from
+the depended-on card to the card waiting on it), fine grey dotted lines are parents (below), and the line that closes a
+dependency loop is solid red. The lines take the Graph's styles.
 Nodes come from both live and archived cards — blocking is location-independent.
 **Parent lines:** a child card's `parent: <id>` (this board's own name in `board#id` form is read as a plain id,
-here and in `tree:`/`path:`) is drawn as a dashed line in the dependency grey, one hop
+here and in `tree:`/`path:`) is drawn as a fine dotted grey line (thinner than a dependency, 2 2.5 dots), one hop
 from a parent to an immediate child and never from a grandparent to a grandchild, with
-a small dot on the parent's end. The parent sits **below** its children by default —
+a grey arrowhead on the parent's end. The parent sits **below** its children by default —
 down is later on the map and a parent is the end of the work under it (its own status
 stays the human's call: done with open leaves warns, never gates). Which children get a
 line is the **Parent lines** option. **Chain ends**, the default: per parent, only the
@@ -20,11 +21,11 @@ pill never moves a line. A parent is not a dependency: it never makes a card wai
 the `doing` gate ignores it, and a card with only a parent relation is in a graph, not
 in the No relations row. A parent hidden by a filter, or with no card, is not drawn and no line runs to it: its child heads its own tree, or goes to the No relations row when every relation it has is to a card that is not drawn. A parent on another board is one
 muted, dashed stub per `board#id` mention, labelled with it and not clickable; each child keeps
-its own line to the stub, drawn at full strength and dotted. Self-parent is ignored. A child that waits on
+its own line to the stub, drawn at full strength with a sparser dash (2 6) than a parent on this board. Self-parent is ignored. A child that waits on
 its parent, or the reverse, is placed by that dependency alone and still gets its
 parent line. A parent line that runs against the layout (a loop of parents, or a
-dependency that put the parent on the other side) bows out to the side like a back
-edge, one that would lie on a solid arrow is nudged 9px aside, and a parent with three
+dependency that put the parent on the other side) leaves the right side of its card, bows out to the right and comes into the right side of its
+target like a back edge (see below), one that would lie on a dependency arrow is nudged 9px aside, and a parent with three
 or more lines spreads where they meet it.
 **Graphs and rows:** by default one small graph per **tree** — every card any
 dependency or parent relation joins, drawn or not — stacked biggest first (ties by the
@@ -77,8 +78,11 @@ manual **blocked** sticker is no border at all: a blocked node wears a red pill 
 same `--blocked-bg` ground and `--blocked-ink` text as the tile's pill) — the map twin of the board tile's blocked pill,
 tooltipped "blocked: <reason>" (bare "blocked" when the reason is unspecified) — shown
 on archived nodes too: a stop sign is identity, not location, and unlike the stroke it
-doesn't share a channel with the archived grey. Cycles in `waiting_for` render as a
-visibly distinct amber curved "back edge" rather than hanging the layout.
+doesn't share a channel with the archived grey. Cycles in `waiting_for` never hang the layout: the line that
+closes a loop (the back edge) is solid red with a red head. It leaves the right side of its source card, bows out to the right
+and comes into the right side of its target at mid-height, so the arrowhead lies wholly outside the card and points into it
+(a backward parent line is routed the same way, its head on the parent). Where a loop line and a backward parent line end on
+the same side of a card their heads are moved a head's height apart, and the canvas is widened so no bow is clipped.
 **Status-filter row** — the Map draws no pill row of its own: its status pills sit in the search panel's Statuses section, which keeps the guarantee that a control is always left to turn a status back on. One toggle pill per board column (the configured statuses in
 column order + Archive, the location pseudo-column), each led by a dot in its column's
 color (hollow, with the label struck through, when the pill is off) — all ON by default, and the section is there even when everything is filtered out (so a toggle can always be turned back on). These are the glossary's **status pills**: they

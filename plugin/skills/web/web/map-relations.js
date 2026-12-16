@@ -216,18 +216,102 @@ function mapRowPositions(rows, heights, align, dims) {
   return { pos, bottom: y - dims.gapY };
 }
 
-const MAP_LINE_NUDGE = 9;
 const MAP_LINE_BOW = 0.65;
 const MAP_PORT_FIRST = 0.14;
 const MAP_PORT_SPAN = 0.72;
 
-// One dashed line per drawn pair in `graph.lines`, as a path and whether it is
-// dimmed (an end is a stub). It runs child to parent when the parent sits below
-// and parent to child when above, so the dot goes on the parent's end, which has
-// no arrowhead. A line that would lie on a solid arrow is nudged aside, one that
-// runs against the layout bows out to the side like a back edge, and a parent with
-// three or more lines spreads where they meet it. `maxX` is how far a bow reaches.
-function mapParentLinePaths(graph, pos, layer, parentSits, dims) {
+// An arrowhead is a box MAP_HEAD long and MAP_HEAD tall, its tip on the line's end.
+// A line that runs against the layout (a loop's closing dependency, a parent line
+// that goes up when the parent sits below) leaves its source's right side, runs in
+// the gap beside that card, along the gap above its row, down the gap beside its
+// target and comes back into the right side of the target, level there, so the head
+// lies wholly outside the card and points into it, and no stretch of the line runs
+// under a card. `slots` counts the heads already on a card's right side, so a second
+// one is moved up or down a head's height. A parent line keeps MAP_PARENT_LANE
+// outside a loop line, so its dots never run over the red.
+const MAP_HEAD = 10;
+const MAP_HEAD_STEP = MAP_HEAD + 2;
+const MAP_LINE_NUDGE = MAP_HEAD_STEP;
+const MAP_REACH_NUDGE = 9;
+const MAP_CORNER = 7;
+const MAP_PARENT_LANE = 4;
+
+function mapSideSlot(slots, id, h) {
+  const k = slots.get(id) || 0;
+  slots.set(id, k + 1);
+  const off = (k % 2 ? 1 : -1) * Math.ceil(k / 2) * MAP_HEAD_STEP;
+  const room = Math.max(0, h / 2 - MAP_HEAD / 2);
+  return Math.max(-room, Math.min(room, off));
+}
+
+// A path through `pts`, every turn a right angle rounded off by up to MAP_CORNER.
+function mapRoundedPath(pts) {
+  const round = (n) => Math.round(n * 100) / 100;
+  const at = (p) => `${round(p[0])},${round(p[1])}`;
+  const list = pts.filter((p, i) => i === 0 || p[0] !== pts[i - 1][0] || p[1] !== pts[i - 1][1]);
+  let d = `M${at(list[0])}`;
+  for (let i = 1; i < list.length - 1; i++) {
+    const a = list[i - 1], b = list[i], c = list[i + 1];
+    const la = Math.hypot(b[0] - a[0], b[1] - a[1]), lc = Math.hypot(c[0] - b[0], c[1] - b[1]);
+    const r = Math.min(MAP_CORNER, la / 2, lc / 2);
+    const p1 = [b[0] - (b[0] - a[0]) / la * r, b[1] - (b[1] - a[1]) / la * r];
+    const p2 = [b[0] + (c[0] - b[0]) / lc * r, b[1] + (c[1] - b[1]) / lc * r];
+    d += ` L${at(p1)} Q${at(b)} ${at(p2)}`;
+  }
+  return `${d} L${at(list[list.length - 1])}`;
+}
+
+// The path of a line that runs against the layout, from `from` to `to`. `headAtStart`
+// says which end carries the head, the end that takes the slot a head needs.
+function mapBackPath(from, to, dims, headAtStart, slots, lane = 0) {
+  const xs = from.x + dims.nodeW;
+  const xt = to.x + dims.nodeW;
+  const ys = from.y + from.h / 2 + (headAtStart ? mapSideSlot(slots, from.id, from.h) : 0);
+  const yt = to.y + to.h / 2 + (headAtStart ? 0 : mapSideSlot(slots, to.id, to.h));
+  const side = MAP_HEAD + MAP_CORNER + lane;
+  const yc = from.y - dims.gapY / 2 - lane;
+  return mapRoundedPath([[xs, ys], [xs + side, ys], [xs + side, yc], [xt + side, yc], [xt + side, yt], [xt, yt]]);
+}
+
+// How far right the canvas must reach for a line against the layout between the
+// centres `x1` and `x2`: the width the first Map drew, kept so that no card moves
+// when the canvas is centred. The line itself stays inside it.
+function mapBackReach(x1, x2, bow) {
+  return Math.max(x1, x2) + bow;
+}
+
+const MAP_BACK_BOW = 0.9;
+
+// One path per dependency edge. An edge to a card in the same row or above runs
+// against the layout and is a back edge, the line that closes a loop.
+function mapDependencyPaths(graph, pos, layer, dims, slots = new Map()) {
+  const paths = [];
+  let maxX = 0;
+  for (const e of graph.edges) {
+    const from = pos.get(e.from);
+    const to = pos.get(e.to);
+    if (!from || !to) continue;
+    const back = (layer.get(e.to) || 0) <= (layer.get(e.from) || 0);
+    if (back) {
+      maxX = Math.max(maxX, mapBackReach(from.cx, to.cx, dims.nodeW * MAP_BACK_BOW));
+      paths.push({ d: mapBackPath({ ...from, id: e.from }, { ...to, id: e.to }, dims, false, slots), back });
+    } else {
+      const x1 = from.cx, y1 = from.y + from.h, x2 = to.cx, y2 = to.y;
+      const midY = (y1 + y2) / 2;
+      paths.push({ d: `M${x1},${y1} C${x1},${midY} ${x2},${midY} ${x2},${y2}`, back });
+    }
+  }
+  return { paths, maxX };
+}
+
+// One line per drawn pair in `graph.lines`, as a path and whether it is dimmed (an
+// end is a stub). It runs child to parent when the parent sits below and parent to
+// child when above, so the head goes on the parent's end: the end of the path, or
+// its start when the parent is above. A line that would lie on a dependency arrow is
+// nudged aside, one that runs against the layout bows out to the side like a back
+// edge (mapBackPath), and a parent with three or more lines spreads where they meet
+// it. `maxX` is how far a bow reaches.
+function mapParentLinePaths(graph, pos, layer, parentSits, dims, slots = new Map()) {
   const above = parentSits === 'above';
   const stubIds = new Set(graph.ghosts.map((g) => g.id));
   const byParent = new Map();
@@ -265,8 +349,10 @@ function mapParentLinePaths(graph, pos, layer, parentSits, dims) {
       const px2 = above ? x2 : portX.get(l);
       d = `M${px1},${y1} C${px1},${midY} ${px2},${midY} ${px2},${y2}`;
     } else if (back) {
-      maxX = Math.max(maxX, x1 + bow, x2 + bow);
-      d = `M${x1},${y1} C${x1 + bow},${y1} ${x2 + bow},${y2} ${x2},${y2}`;
+      const n1 = from.cx + (depLeaves.has(fromId) ? MAP_REACH_NUDGE : 0);
+      const n2 = to.cx + (depArrives.has(toId) ? MAP_REACH_NUDGE : 0);
+      maxX = Math.max(maxX, mapBackReach(n1, n2, bow));
+      d = mapBackPath({ ...from, id: fromId }, { ...to, id: toId }, dims, above, slots, MAP_PARENT_LANE);
     } else {
       d = `M${x1},${y1} C${x1},${midY} ${x2},${midY} ${x2},${y2}`;
     }
@@ -310,7 +396,7 @@ function mapRootsText(graph, titleOf) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     MAP_OPTION_VALUES, MAP_OPTION_DEFAULTS, mergeMapOptions, mapParentLineEnds, mapShapeRelations, mapOrderRow,
-    mapRowPositions, mapParentLinePaths, mapRichBox, mapPlural, mapGraphCounts, mapGraphsLabel, mapRootsText,
+    mapRowPositions, mapParentLinePaths, mapDependencyPaths, mapBackPath, MAP_HEAD, mapRichBox, mapPlural, mapGraphCounts, mapGraphsLabel, mapRootsText,
   };
 } else {
   window.MAP_OPTION_VALUES = MAP_OPTION_VALUES;
@@ -321,6 +407,8 @@ if (typeof module !== 'undefined' && module.exports) {
   window.mapOrderRow = mapOrderRow;
   window.mapRowPositions = mapRowPositions;
   window.mapParentLinePaths = mapParentLinePaths;
+  window.mapDependencyPaths = mapDependencyPaths;
+  window.MAP_HEAD = MAP_HEAD;
   window.mapRichBox = mapRichBox;
   window.mapPlural = mapPlural;
   window.mapGraphCounts = mapGraphCounts;

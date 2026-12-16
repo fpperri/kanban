@@ -416,6 +416,18 @@ for (const [name, set] of [['light', LIGHT], ['dark', DARK]]) {
     clears(set, tokenIn(declsFor('#map-arrow path').fill, 'arrowhead'), '--surface', UI, 'arrowhead');
   });
 
+  test(`${name}: the loop line and the parent line are full-strength marks that clear ${UI}:1, heads included`, () => {
+    for (const [line, head] of [['.map-edge.back-edge', '#map-arrow-loop path'], ['.map-edge.map-parent-line', '#map-arrow-parent path']]) {
+      const d = declsFor(line);
+      assert.ok(!('opacity' in d) && !('stroke-opacity' in d), `${line} dims with opacity`);
+      clears(set, tokenIn(d.stroke, line), '--surface', UI, line);
+      clears(set, tokenIn(declsFor(head).fill, head), '--surface', UI, head);
+    }
+    assert.strictEqual(tokenIn(declsFor('.map-edge.back-edge').stroke, 'loop'), '--blocked-ink');
+    assert.strictEqual(tokenIn(declsFor('.map-edge.map-parent-line').stroke, 'parent'), '--mut');
+    assert.strictEqual(tokenIn(declsFor('.map-edge').stroke, 'dependency'), '--id-waiting');
+  });
+
   test(`${name}: the gantt today line is a full-strength accent mark on the surface`, () => {
     const d = declsFor('.gantt-today-line');
     assert.ok(!('opacity' in d), 'the today line dims with opacity');
@@ -485,12 +497,12 @@ test("the archived done dot's ring never outweighs the selected, hovered and foc
 
 test('a parent line to a parent on another board has a dash of its own, told apart from a live parent line', () => {
   const dash = (sel) => declsFor(sel)['stroke-dasharray'];
-  const parent = dash('.map-parent-line');
-  const external = dash('.map-parent-line.external-edge');
+  const parent = dash('.map-edge.map-parent-line');
+  const external = dash('.map-edge.map-parent-line.external-edge');
   assert.ok(external, 'a parent line to a parent on another board is dashed');
   assert.notStrictEqual(external, parent);
   const at = (sel) => css.indexOf(sel + ' {');
-  assert.ok(at('.map-parent-line.external-edge') > at('.map-parent-line'), 'it comes after the rule it overrides');
+  assert.ok(at('.map-edge.map-parent-line.external-edge') > at('.map-edge.map-parent-line'), 'it comes after the rule it overrides');
 });
 
 // Every way a stylesheet can dim: opacity, and its paint twins fill-opacity and stroke-opacity, to anything under 1.
