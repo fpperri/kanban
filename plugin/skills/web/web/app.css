@@ -2721,3 +2721,5 @@ main#board::-webkit-scrollbar-thumb:hover,
 .notif-list::-webkit-scrollbar-thumb:hover {
   background: var(--mut);
 }
+.wt-editor:empty { display: none; }
+.wt-editor { display: flex; flex-direction: column; gap: .5rem; }

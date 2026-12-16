@@ -106,8 +106,8 @@ function loadUi() {
   return sandbox;
 }
 
-test('This board lists Logbook, Groups, Types, Prefixes, Counters and Snapshot', () => {
-  assert.deepStrictEqual(ids(loadUi().pages), ['logbook', 'groups', 'types', 'prefixes', 'counters', 'snapshot']);
+test('This board lists Logbook, Time tracking, Groups, Types, Prefixes, Counters and Snapshot', () => {
+  assert.deepStrictEqual(ids(loadUi().pages), ['logbook', 'time', 'groups', 'types', 'prefixes', 'counters', 'snapshot']);
 });
 
 test('a later page is added after the one named, else at the end', () => {
@@ -115,7 +115,7 @@ test('a later page is added after the one named, else at the end', () => {
   ctx.add({ id: 'scratchpad', title: 'Scratchpad', build: () => [] }, 'logbook');
   ctx.add({ id: 'last', title: 'Last', build: () => [] });
   ctx.add({ id: 'unknown-anchor', title: 'U', build: () => [] }, 'nothing');
-  assert.deepStrictEqual(ids(ctx.pages), ['logbook', 'scratchpad', 'groups', 'types', 'prefixes', 'counters', 'snapshot', 'last', 'unknown-anchor']);
+  assert.deepStrictEqual(ids(ctx.pages), ['logbook', 'scratchpad', 'time', 'groups', 'types', 'prefixes', 'counters', 'snapshot', 'last', 'unknown-anchor']);
 });
 
 // --- the page's own open and click ------------------------------------------------------------
@@ -214,7 +214,7 @@ const act = (row, a) => row.one((el) => el.tag === 'button' && el.dataset.act ==
 
 test('the Types page sits between Groups and Prefixes in the menu', () => {
   const ctx = loadPages();
-  assert.deepStrictEqual(ids(ctx.run('settingsBoardPages')), ['logbook', 'groups', 'types', 'prefixes', 'counters', 'snapshot']);
+  assert.deepStrictEqual(ids(ctx.run('settingsBoardPages')), ['logbook', 'time', 'groups', 'types', 'prefixes', 'counters', 'snapshot']);
   assert.strictEqual(ctx.run("settingsBoardPages.find((p) => p.id === 'types').title"), 'Types');
 });
 
@@ -1000,4 +1000,95 @@ test('in a built page, where the gear saves nothing, the Default duration field 
   const input = inputOf(ctx.page('logbook'), 'noteDuration');
   assert.strictEqual(input.disabled, true);
   assert.strictEqual(input.value, '15m');
+});
+
+// --- the Time tracking page ----------------------------------------------------------------------
+
+const TIME = (over = {}) => ({ on: true, by: '', marks: [], fill: 'never', mode: 'after', workTime: false, ...over });
+const timeCtx = (time, logbookOn = true) => {
+  const ctx = loadPages();
+  ctx.state.settings = { ...BASE_SETTINGS(), logbook: { on: logbookOn, folder: 'logbook' }, time };
+  return ctx;
+};
+const switchBtn = (root, key, value) => root.one((el) => el.tag === 'button' && el.dataset.switch === key && el.dataset.value === value);
+
+test('Time tracking off shows the switch and nothing of the counting lines', () => {
+  const root = timeCtx(TIME({ on: false })).page('time');
+  assert.strictEqual(switchBtn(root, 'timeTracking', 'off').attrs['aria-pressed'], 'true');
+  assert.strictEqual(switchBtn(root, 'timeTracking', 'on').disabled, undefined);
+  assert.strictEqual(root.one((el) => el.id === 'pf-timeBy'), undefined);
+  assert.strictEqual(root.one((el) => el.id === 'work-time-editor'), undefined);
+});
+
+test('with the logbook off the switch cannot be turned on and the page says why in words', () => {
+  const root = timeCtx(TIME({ on: false }), false).page('time');
+  assert.strictEqual(switchBtn(root, 'timeTracking', 'on').disabled, true);
+  assert.match(root.one((el) => el.dataset.note === 'time-needs-logbook').textContent, /needs the logbook on/);
+});
+
+test('switching it on saves timeTracking: true with the version', async () => {
+  const ctx = timeCtx(TIME({ on: false }));
+  await switchBtn(ctx.page('time'), 'timeTracking', 'on').fire('click');
+  await ctx.settle();
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(ctx.calls)), [['POST', '/api/config', { key: 'timeTracking', value: true, version: 'v1' }]]);
+});
+
+test('a refusal of the switch shows its words under it', async () => {
+  const ctx = timeCtx(TIME({ on: false }));
+  ctx.fail = { status: 409, message: 'Turn the logbook on first: the Time view counts the logbook\'s notes.' };
+  await switchBtn(ctx.page('time'), 'timeTracking', 'on').fire('click');
+  await ctx.settle();
+  assert.match(ctx.page('time').one(byClass('prefs-error')).textContent, /Turn the logbook on first/);
+});
+
+test('on, the page shows the counting lines each with a plain line, then the Work time switch and the empty hours container', () => {
+  const root = timeCtx(TIME({ by: '@human', marks: ['@afk', '@hitl'], fill: 'open', mode: 'both', workTime: true })).page('time');
+  assert.strictEqual(root.one((el) => el.id === 'pf-timeBy').value, '@human');
+  assert.strictEqual(root.one((el) => el.id === 'pf-timeMarks').value, '@afk, @hitl');
+  assert.strictEqual(switchBtn(root, 'timeFill', 'open').attrs['aria-pressed'], 'true');
+  assert.strictEqual(switchBtn(root, 'timeFill', 'never').attrs['aria-pressed'], 'false');
+  assert.strictEqual(switchBtn(root, 'timeFillMode', 'both').attrs['aria-pressed'], 'true');
+  assert.strictEqual(switchBtn(root, 'workTime', 'on').attrs['aria-pressed'], 'true');
+  assert.match(root.one((el) => el.dataset.note === 'timeFill-line').textContent, /no duration/);
+  assert.match(root.one((el) => el.dataset.note === 'timeFillMode-line').textContent, /forward first, then back/);
+  const editor = root.one((el) => el.id === 'work-time-editor');
+  assert.deepStrictEqual(editor.children, []);
+  const order = root.all((el) => el.id === 'work-time-editor' || el.id === 'pf-workTime-switch' || el.id === 'pf-timeFillMode-choice').map((el) => el.id);
+  assert.deepStrictEqual(order, ['pf-timeFillMode-choice', 'pf-workTime-switch', 'work-time-editor']);
+});
+
+test('each control saves its own line', async () => {
+  const ctx = timeCtx(TIME());
+  const click = async (key, value) => { await switchBtn(ctx.page('time'), key, value).fire('click'); await ctx.settle(); };
+  await click('timeFill', 'all');
+  await click('timeFillMode', 'before');
+  await click('workTime', 'on');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(ctx.calls.map((c) => c[2]))), [
+    { key: 'timeFill', value: 'all', version: 'v1' },
+    { key: 'timeFillMode', value: 'before', version: 'v1' },
+    { key: 'workTime', value: true, version: 'v1' },
+  ]);
+});
+
+test('typed handles save through their field, a bad one is refused on the page with the text kept', async () => {
+  const ctx = timeCtx(TIME());
+  const type = async (key, text) => {
+    const root = ctx.page('time');
+    root.one((el) => el.id === `pf-${key}`).value = text;
+    await root.one((el) => el.tag === 'form' && el.one((i) => i.id === `pf-${key}`)).fire('submit');
+    await ctx.settle();
+  };
+  await type('timeBy', ' @human ');
+  await type('timeMarks', '@afk, hitl');
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(ctx.calls.map((c) => c[2]))), [{ key: 'timeBy', value: '@human', version: 'v1' }]);
+  assert.match(ctx.page('time').one(byClass('prefs-error')).textContent, /hitl is not a handle/);
+});
+
+test('a locked sheet leaves the counting controls standing still', () => {
+  const ctx = timeCtx(TIME());
+  ctx.state.settings.lock = 'The Board artifact is read only';
+  const root = ctx.page('time');
+  assert.strictEqual(root.one((el) => el.id === 'pf-timeBy').disabled, true);
+  assert.strictEqual(switchBtn(root, 'timeFill', 'all').disabled, true);
+  assert.strictEqual(switchBtn(root, 'workTime', 'on').disabled, true);
 });
