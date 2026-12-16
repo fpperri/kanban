@@ -56,6 +56,10 @@
 //                 (the shared isReviewValue/isBlockedValue predicate), never
 //                 dropped as mid-typing. `review:PR` / `blocked:vendor` is a
 //                 case-insensitive substring match on the sticker's text.
+//   prompt:       the same family, on the card's AI prompt: a bare `prompt:` is a
+//                 complete term meaning "the card has a prompt", `prompt:cutover` a
+//                 case-insensitive substring match on the prompt's text. A bare word
+//                 never reads the prompt: it matches title, body and tags only.
 //   tree:74 / tree:#74   card #74's dependency tree — the connected component
 //                 (undirected) reachable from card 74 over the edges the
 //                 map's graph is built from (waiting_for + parent edges —
@@ -143,10 +147,10 @@ function graphTerm(field, raw) {
   if (cut && cut[1]) return { field, value: cut[1].replace(/^#/, ''), side: cut[2].toLowerCase() };
   return text ? { field, value: text } : null;
 }
-// ADR 0009: review:/blocked: are their own field family — a
+// ADR 0009: review:/blocked: (and prompt:, which reads the same way) are their own field family — a
 // bare value is a valid presence term (unlike KNOWN_FIELDS, where a bare
 // scope is dropped as mid-typing), so they're parsed separately below.
-const STICKER_FIELDS = ['review', 'blocked'];
+const STICKER_FIELDS = ['review', 'blocked', 'prompt'];
 // `A:`/`a:` is a thin alias for `assignee:` — resolved here,
 // before the KNOWN_FIELDS check, so the alias falls through the exact same
 // value/lowercasing path as the long form rather than duplicating it.
@@ -766,6 +770,7 @@ function termMatchesCard(term, card) {
     // substring term matches, exactly mirroring the pill's own label).
     case 'review': return term.value ? searchFieldHit(WBS.reviewReason(card.review), term) : WBS.isReviewValue(card.review);
     case 'blocked': return term.value ? searchFieldHit(WBS.blockedReason(card.blocked), term) : WBS.isBlockedValue(card.blocked);
+    case 'prompt': { const text = String(card.prompt || '').trim(); return term.value ? searchFieldHit(text, term) : text !== ''; }
     // pre-resolved by filterCards (below) into an id Set — a raw,
     // unresolved graph term ('tree', 'path' and the four Explore sets), 'waiting' or 'slice' has no
     // graph to resolve against here (a single (term, card) pair isn't enough), so it matches

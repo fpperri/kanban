@@ -347,3 +347,24 @@ test('searchQueryProblem names why a query cannot be kept, and is empty for one 
   for (const bad of ['()', '|', 'tags:', '( | )', '""']) assert.match(searchQueryProblem(bad), /no search term/, bad);
   assert.match(searchQueryProblem('tags:ui\nstatus:doing'), /one line/);
 });
+
+test('prompt: bare matches the cards with a prompt, prompt:text substring-matches its text', () => {
+  const cards = [
+    { id: 1, title: 'a', body: '', status: 'todo', priority: 'Normal', tags: [], prompt: 'Run the Cutover tonight' },
+    { id: 2, title: 'b', body: '', status: 'todo', priority: 'Normal', tags: [], prompt: '   ' },
+    { id: 3, title: 'c', body: '', status: 'todo', priority: 'Normal', tags: [], prompt: null },
+    { id: 4, title: 'd', body: '', status: 'todo', priority: 'Normal', tags: [] },
+  ];
+  const ids = (q) => filterCards(cards, parseSearchQuery(q)).map((c) => c.id);
+  assert.deepStrictEqual(parseSearchQuery('prompt:'), [{ field: 'prompt', value: '' }]);
+  assert.deepStrictEqual(parseSearchQuery('prompt:Cutover'), [{ field: 'prompt', value: 'cutover' }]);
+  assert.deepStrictEqual(ids('prompt:'), [1]);
+  assert.deepStrictEqual(ids('prompt:cutover'), [1]);
+  assert.deepStrictEqual(ids('prompt:nope'), []);
+  assert.deepStrictEqual(ids('prompt: title:a'), [1]);
+});
+
+test('a bare word never matches the prompt text', () => {
+  const cards = [{ id: 1, title: 'a', body: '', status: 'todo', priority: 'Normal', tags: [], prompt: 'cutover' }];
+  assert.deepStrictEqual(filterCards(cards, parseSearchQuery('cutover')).map((c) => c.id), []);
+});
