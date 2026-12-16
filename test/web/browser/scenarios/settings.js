@@ -124,6 +124,60 @@ module.exports = {
     check('a folder outside the board is refused on the page, under the field', await waitFor(`${errorText}.length>0`, 3000) && /outside the board/.test(await ev(errorText)), await ev(errorText));
     check('the refused text is still in the field and config.yaml is untouched', await ev(`${field('logbook')}.value`) === '../outside' && config() === beforeRefusal);
 
+    // --- Time tracking -----------------------------------------------------------------------------
+    const timeBefore = config();
+    const optOn = (key_, value) => `(()=>{const b=document.querySelector('.prefs-opt[data-switch="${key_}"][data-value="${value}"]');return !!b&&b.getAttribute('aria-pressed')==='true'})()`;
+    const settledSave = () => waitFor(`settingsUi.sending===0`, 4000);
+    const lineNote = (key_) => `(()=>{const e=document.querySelector('#prefs-board-page [data-note="${key_}-line"]');return e?e.textContent:''})()`;
+    await goPage('board:time');
+    check('the Time tracking page is in the menu and says off', await ev(pageTitle) === 'Time tracking' && await ev(menuState('board:time')) === 'off');
+    check('off, the switch is off and none of the counting lines show', await ev(switchOff('timeTracking')) && !(await ev(shown('#pf-timeBy'))) && !(await ev(shown('#work-time-editor'))) && !(await ev(shown('[data-fk="timeFill:open"]'))));
+    await clickOn('.prefs-opt[data-switch="timeTracking"][data-value="on"]');
+    check('on writes timeTracking: true and no other line changes', await waitConfig((c) => c.includes('timeTracking: true\n')) && config().split(/\r?\n/).filter((l) => l !== 'timeTracking: true').join('|') === timeBefore.split(/\r?\n/).join('|'), config());
+    check('the page shows it on with every counting line at its default, each with one line of words', await waitFor(`${switchOn('timeTracking')}&&${shown('#pf-timeBy')}`, 3000) && await ev(menuState('board:time')) === 'on'
+      && await ev(optOn('timeFill', 'never')) && await ev(optOn('timeFillMode', 'after')) && await ev(switchOff('workTime')) && await ev(`${field('timeBy')}.value`) === '' && await ev(`${field('timeMarks')}.value`) === ''
+      && /^Time no note's duration covers is not counted/.test(await ev(lineNote('timeFill'))) && /forward, to the next note/.test(await ev(lineNote('timeFillMode'))));
+    check('the hours editor has its empty, named place under the Work time switch', await ev(`(()=>{const e=document.getElementById('work-time-editor');return !!e&&e.children.length===0&&!!e.previousElementSibling&&!!e.previousElementSibling.querySelector('[data-switch="workTime"]')})()`));
+    await type('timeBy', '@human');
+    await save('timeBy');
+    check('a handle saves as one quoted line', await waitConfig((c) => c.includes('timeBy: "@human"\n')));
+    await type('timeBy', 'human');
+    await save('timeBy');
+    check('a handle with no @ is refused on the page, the text stays and the line is as it was', await waitFor(`/is not a handle/.test(${errorText})`, 3000) && await ev(`${field('timeBy')}.value`) === 'human' && config().includes('timeBy: "@human"\n'), await ev(errorText));
+    await type('timeMarks', '@afk, @hitl');
+    await save('timeMarks');
+    check('handles that only mark the card save as one list line', await waitConfig((c) => c.includes('timeMarks: ["@afk", "@hitl"]\n')));
+    await clickOn('.prefs-opt[data-switch="timeFill"][data-value="open"]');
+    await settledSave();
+    await clickOn('.prefs-opt[data-switch="timeFillMode"][data-value="both"]');
+    await settledSave();
+    check('Fill and Fill mode save their words and the lines under them follow', await waitConfig((c) => c.includes('timeFill: open\n') && c.includes('timeFillMode: both\n')) && /^A note with no duration grows/.test(await ev(lineNote('timeFill'))) && /forward first, then back/.test(await ev(lineNote('timeFillMode'))));
+    await clickOn('.prefs-opt[data-switch="workTime"][data-value="on"]');
+    check('the Work time switch writes workTime: true', await waitConfig((c) => c.includes('workTime: true\n')) && await waitFor(switchOn('workTime'), 3000));
+    check('the board payload reads the lines', await ev(`JSON.stringify(state.settings.time)`) === JSON.stringify({ on: true, by: '@human', marks: ['@afk', '@hitl'], fill: 'open', mode: 'both', workTime: true }));
+    await type('timeBy', '');
+    await save('timeBy');
+    await type('timeMarks', '');
+    await save('timeMarks');
+    await clickOn('.prefs-opt[data-switch="timeFill"][data-value="never"]');
+    await settledSave();
+    await clickOn('.prefs-opt[data-switch="timeFillMode"][data-value="after"]');
+    await settledSave();
+    await clickOn('.prefs-opt[data-switch="workTime"][data-value="off"]');
+    await settledSave();
+    check('every choice put back to its default removes its line', await waitConfig((c) => !/^(timeBy|timeMarks|timeFill|timeFillMode|workTime):/m.test(c) && c.includes('timeTracking: true\n')), config());
+    await clickOn('.prefs-opt[data-switch="timeTracking"][data-value="off"]');
+    check('off removes the last line and config.yaml is as it was', await waitConfig((c) => c === timeBefore.replace(/\r\n/g, '\n')) && await waitFor(switchOff('timeTracking'), 3000), config());
+    await goPage('board:logbook');
+    await clickOn('.prefs-opt[data-switch="logbook"][data-value="off"]');
+    await waitConfig((c) => !c.includes('logbook:'));
+    await goPage('board:time');
+    check('with the logbook off the switch cannot be turned on and the page says so in words', await waitFor(`${switchDisabled('timeTracking')}`, 3000) && /needs the logbook on/.test(await ev(`(document.querySelector('#prefs-board-page [data-note="time-needs-logbook"]')||{textContent:''}).textContent`)));
+    await goPage('board:logbook');
+    await type('logbook', 'notes/day');
+    await save('logbook');
+    check('the logbook is back on with the folder it had', await waitConfig((c) => c.includes('logbook: notes/day\n')));
+
     // --- Groups ----------------------------------------------------------------------------
     await goPage('board:groups');
     check('the Groups page shows the switch on, the folder, Iterations off and the groups found', await ev(pageTitle) === 'Groups' && await ev(switchOn('groups')) && await ev(`${field('groups')}.value`) === '.groups'
@@ -229,6 +283,19 @@ module.exports = {
     await openNarrow();
     check('a narrow sheet shows the menu alone, with no page and no back button', await ev(`document.getElementById('prefs-panel').classList.contains('is-drill')`)
       && await ev(shown('#prefs-menu')) && !(await ev(shown('#prefs-pages'))) && !(await ev(shown('#prefs-back'))));
+    await clickOn(item('board:time'));
+    check('on a phone the Time tracking page drills down with its switch', await waitFor(shown('#prefs-back'), 2500) && await ev(pageTitle) === 'Time tracking' && await ev(shown('.prefs-opt[data-switch="timeTracking"][data-value="on"]')));
+    await clickOn('.prefs-opt[data-switch="timeTracking"][data-value="on"]');
+    check('on a phone the counting lines show, inside the sheet, with the hours container', await waitFor(`${shown('#pf-timeBy')}&&${shown('[data-fk="timeFill:all"]')}&&${shown('[data-switch="workTime"]')}`, 3000)
+      && await ev(`(()=>{const p=document.getElementById('prefs-board-page');return p.scrollWidth<=p.clientWidth+1})()`) && await ev(`!!document.getElementById('work-time-editor')`));
+    await clickOn('.prefs-opt[data-switch="timeFill"][data-value="all"]');
+    check('on a phone a choice saves its line', await waitConfig((c) => c.includes('timeFill: all\n')));
+    await clickOn('.prefs-opt[data-switch="timeFill"][data-value="never"]');
+    await settledSave();
+    await clickOn('.prefs-opt[data-switch="timeTracking"][data-value="off"]');
+    check('on a phone off puts config.yaml back', await waitConfig((c) => !c.includes('timeTracking') && !c.includes('timeFill')));
+    await key('Escape');
+    await waitFor(shown('#prefs-menu'), 2500);
     await clickOn(item('board:prefixes'));
     check('a menu item drills down: the page shows with a back button and the menu is gone', await waitFor(shown('#prefs-back'), 2500) && await ev(pageTitle) === 'Prefixes' && !(await ev(shown('#prefs-menu'))));
     check('focus is on the back button', await ev(`document.activeElement===document.getElementById('prefs-back')`));
