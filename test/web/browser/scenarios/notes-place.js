@@ -33,7 +33,8 @@ module.exports = {
     const menuGone = (ms) => waitFor(`!${q(MENU)}`, ms || 2500);
     const pal = () => ev(RECT(PAL));
     const board = () => ev(RECT(BOARD));
-    const pressPlaceButton = async () => { const b = await centre('.np-place-btn'); await click(b.x, b.y); };
+    const FS = '#notes-fullscreen-btn';
+    const pressPlaceButton = async () => { await ev(`${q(FS)}.focus()`); await key('ArrowDown'); };
     const choose = async (place) => {
       await pressPlaceButton();
       if (!(await menuUp())) return false;
@@ -50,7 +51,7 @@ module.exports = {
     const near = (a, b, tol = 2) => Math.abs(a - b) <= tol;
     // A point on the head that is none of its buttons or tabs: scanned over the head's whole box, from the left and the top, for the
     // first one whose element is the head or its tab row and not a control; ok is false only where there is none.
-    const grabPoint = () => ev(`(()=>{const h=${q('#notes-palette .np-head')}.getBoundingClientRect();const stop=${q('.np-place-btn')}.getBoundingClientRect().left-4;for(let y=h.bottom-4;y>h.top+2;y-=4){for(let x=h.left+6;x<stop;x+=6){const t=document.elementFromPoint(x,y);if(t&&${PAL}.contains(t)&&!t.closest('button,input,select,textarea,a'))return {x,y,ok:true}}}return {x:h.left+8,y:h.bottom-6,ok:false}})()`);
+    const grabPoint = () => ev(`(()=>{const h=${q('#notes-palette .np-head')}.getBoundingClientRect();const stop=${q(FS)}.getBoundingClientRect().left-4;for(let y=h.bottom-4;y>h.top+2;y-=4){for(let x=h.left+6;x<stop;x+=6){const t=document.elementFromPoint(x,y);if(t&&${PAL}.contains(t)&&!t.closest('button,input,select,textarea,a'))return {x,y,ok:true}}}return {x:h.left+8,y:h.bottom-6,ok:false}})()`);
 
     await open('/', 'notes');
     check('place: the Board draws', await waitFor(`document.querySelectorAll('#board .card-el').length>20`, 10000));
@@ -58,21 +59,30 @@ module.exports = {
     await openCard();
     const win = await ev(`({w:innerWidth,h:innerHeight})`);
 
-    // --- Right is the dock as it was, and the place button sits left of the full screen button ------------
+    // --- Right is the dock as it was, and the head has no place button -------------------------------------
     const right = await pal();
     check('place: it opens on the right, as a dock', near(right.r, win.w) && await ev(BODY_HAS('notes-docked')) && !(await ev(BODY_HAS('notes-dock-left'))), right);
-    check('place: the place button is just left of the full screen button', await ev(`(()=>{const p=${q('.np-place-btn')}.getBoundingClientRect();const f=${q('#notes-fullscreen-btn')}.getBoundingClientRect();return p.right<=f.left+1&&f.left-p.right<16&&Math.abs((p.top+p.bottom)-(f.top+f.bottom))<=2})()`));
+    check('place: the head has no place button, and the full screen button is the menu button', await ev(`!document.querySelector('.np-place-btn')&&${q(FS)}.getAttribute('aria-haspopup')==='menu'&&${q(FS)}.getAttribute('aria-expanded')==='false'&&/for placement/.test(${q(FS)}.title)`));
 
     // --- the menu, by keyboard ----------------------------------------------------------------------------
-    await ev(`${q('.np-place-btn')}.focus()`);
-    await key('Enter');
-    check('menu: Enter on the place button opens the Place menu', await menuUp());
+    await ev(`${q(FS)}.focus()`);
+    await key('ArrowDown');
+    check('menu: ArrowDown on the full screen button opens the Place menu', await menuUp() && await ev(`${q(FS)}.getAttribute('aria-expanded')==='true'`));
     check('menu: it lists Dock right, Dock left and Floating, with a check on the current place, then Full screen with its key', await ev(`(()=>{const m=${q(MENU)};const r=[...m.querySelectorAll('[role=menuitemradio]')];return r.map((b)=>b.dataset.place+':'+b.getAttribute('aria-checked')).join()==='right:true,left:false,float:false'&&r.every((b)=>b.querySelector('svg'))&&!!m.querySelector('[role=separator]')&&m.querySelector('.np-place-full').dataset.hint==='Alt+Enter'&&/Full screen/.test(m.querySelector('.np-place-full').textContent)})()`));
     check('menu: the focus is on the current place', await ev(`document.activeElement===${q(ITEM('right'))}`));
     await key('Escape');
-    check('menu: Esc closes the menu and not the palette, and the focus is back on the button', await menuGone() && await ev(PAL_UP) && await ev(`document.activeElement===${q('.np-place-btn')}`));
-    await key(' ');
-    check('menu: Space on the button opens it too', await menuUp());
+    check('menu: Esc closes the menu and not the palette, and the focus is back on the button', await menuGone() && await ev(PAL_UP) && await ev(`document.activeElement===${q(FS)}`));
+    await key('ArrowDown', { alt: true });
+    check('menu: Alt+ArrowDown on the button opens it too', await menuUp());
+    await key('Escape');
+    await menuGone();
+    await key('Enter');
+    check('menu: Enter on the button only toggles full screen, with no menu', !(await ev(`!!${q(MENU)}`)) && await ev(`${PAL}.classList.contains('fullscreen')`));
+    await key('Enter');
+    await waitFor(`!${PAL}.classList.contains('fullscreen')`, 2500);
+    await ev(`${q(FS)}.focus()`);
+    await key('ArrowDown');
+    await menuUp();
     await key('ArrowDown');
     check('menu: the down arrow moves to Dock left', await ev(`document.activeElement===${q(ITEM('left'))}`));
     await key('Enter');
@@ -113,8 +123,8 @@ module.exports = {
     await drag(back, 340 - corner.l, 260 - corner.t);
     const placed = await pal();
     check('drag: and moved again from there', near(placed.l, 340) && near(placed.t, 260), placed);
-    await ev(`${q('.np-place-btn')}.focus()`);
-    const btn = await centre('.np-place-btn');
+    await ev(`${q(FS)}.focus()`);
+    const btn = await centre(FS);
     await mouse('mousePressed', btn.x, btn.y);
     await mouse('mouseMoved', btn.x - 120, btn.y + 80, { buttons: 1 });
     await mouse('mouseReleased', btn.x - 120, btn.y + 80);
@@ -177,10 +187,10 @@ module.exports = {
     check('tabs: the todos board draws', await waitFor(`document.querySelectorAll('#board .card-el').length>20`, 10000));
     await ev(`openNotes({ kind: 'group', gid: 'I2' })`);
     check('tabs: the group opens its palette with four tabs', await palUp() && await ev(`[...document.querySelectorAll('#notes-palette .np-tab')].map((b)=>b.textContent).join()`) === 'Notes,Group,Scratchpad,Todos');
-    const HEAD = `(()=>{const r=(e)=>{const b=e.getBoundingClientRect();return {l:Math.round(b.left),t:Math.round(b.top),r:Math.round(b.right),b:Math.round(b.bottom)}};const row=${q('#notes-palette .np-tabs')};return {w:Math.round(${PAL}.getBoundingClientRect().width),row:r(row),rowScroll:[row.scrollWidth,row.clientWidth],tabs:[...row.children].map(r),place:r(${q('.np-place-btn')}),fs:r(${q('#notes-fullscreen-btn')}),close:r(${q('#notes-palette .np-close-btn')}),head:r(${q('#notes-palette .np-head')})}})()`;
-    const headFits = (m, scrolls) => m.tabs.length === 4 && m.tabs.every((t) => t.t === m.tabs[0].t && t.b === m.tabs[0].b) && m.tabs.every((t, i) => i === 0 || t.l >= m.tabs[i - 1].r) && m.row.r <= m.place.l && m.place.r <= m.fs.l && m.fs.r <= m.close.l && m.close.r <= m.head.r && (scrolls ? m.rowScroll[0] > m.rowScroll[1] : m.tabs[3].r <= m.row.r);
+    const HEAD = `(()=>{const r=(e)=>{const b=e.getBoundingClientRect();return {l:Math.round(b.left),t:Math.round(b.top),r:Math.round(b.right),b:Math.round(b.bottom)}};const row=${q('#notes-palette .np-tabs')};return {w:Math.round(${PAL}.getBoundingClientRect().width),row:r(row),rowScroll:[row.scrollWidth,row.clientWidth],tabs:[...row.children].map(r),fs:r(${q('#notes-fullscreen-btn')}),close:r(${q('#notes-palette .np-close-btn')}),head:r(${q('#notes-palette .np-head')})}})()`;
+    const headFits = (m, scrolls) => m.tabs.length === 4 && m.tabs.every((t) => t.t === m.tabs[0].t && t.b === m.tabs[0].b) && m.tabs.every((t, i) => i === 0 || t.l >= m.tabs[i - 1].r) && m.row.r <= m.fs.l && m.fs.r <= m.close.l && m.close.r <= m.head.r && (scrolls ? m.rowScroll[0] > m.rowScroll[1] : m.tabs[3].r <= m.row.r);
     const right4 = await ev(HEAD);
-    check('tabs: in the 340 px Right dock the four tabs stand on one line, apart from each other and from the place, full screen and close buttons', near(right4.w, 340) && headFits(right4), right4);
+    check('tabs: in the 340 px Right dock the four tabs stand on one line, apart from each other and from the buttons, full screen and close buttons', near(right4.w, 340) && headFits(right4), right4);
     await choose('left');
     const left4 = await ev(HEAD);
     check('tabs: and in the 340 px Left dock', near(left4.w, 340) && headFits(left4), left4);
@@ -188,6 +198,6 @@ module.exports = {
     const grip5 = await centre('.np-grip');
     await drag(grip5, -grip5.x, -grip5.y);
     const least4 = await ev(HEAD);
-    check('tabs: and in Floating at its least width, 300 px, where the row scrolls beside the buttons and not under them', near(least4.w, 300) && headFits(least4, true), least4);
+    check('tabs: and in Floating at its least width, 300 px, where they still fit beside the buttons and not under them', near(least4.w, 300) && headFits(least4), least4);
   },
 };
