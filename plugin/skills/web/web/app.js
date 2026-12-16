@@ -3533,7 +3533,17 @@ function renderDetailRollup(id) {
   box.classList.remove('hidden');
 }
 
+// A prompt typed in the popup but not yet saved (its change event waits for a blur): the text, or null.
+function unsavedDetailPrompt() {
+  if (currentDetailId == null || $('#detail-modal').classList.contains('hidden')) return null;
+  const card = state.active.find((c) => c.id === currentDetailId);
+  if (!card) return null;
+  const typed = $('#detail-prompt').value.trim();
+  return typed === (card.prompt || '') ? null : typed;
+}
+
 function closeDetailModal() {
+  if (unsavedDetailPrompt() !== null) saveDetailPrompt(); // Esc and the backdrop close before the field blurs
   detailRequestId++; // invalidate any in-flight fetch so it can't reopen the modal after close
   currentDetailId = null;
   currentDetailArchived = false;
@@ -3873,8 +3883,9 @@ function editFromDetail() {
   if (currentDetailId == null || currentDetailArchived) return;
   const card = state.active.find((c) => c.id === currentDetailId);
   if (!card) { closeDetailModal(); toast('Card not found — Refresh.'); return; }
+  const draft = unsavedDetailPrompt(); // the form opens from the cached card, which the typed prompt has not reached yet
   closeDetailModal();
-  openModal(card);
+  openModal(draft === null ? card : Object.assign({}, card, { prompt: draft }));
   editFromCardId = card.id;
 }
 

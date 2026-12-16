@@ -71,6 +71,23 @@ module.exports = {
     await leave(D_IN);
     check('prompt-sparkle: a blank leaves no prompt line', await ev(`fetch('/api/cards/3/detail').then((r)=>r.json()).then((d)=>!/^prompt:/m.test(d.frontmatter))`));
 
+    await waitFor(`!document.getElementById('detail-modal').classList.contains('hidden')`, 10000);
+    await click(D_BTN);
+    await type(D_IN, 'kept on esc');
+    await ev(`document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))`);
+    check('prompt-sparkle: Esc closes the details', await waitFor(`document.getElementById('detail-modal').classList.contains('hidden')`, 3000));
+    check('prompt-sparkle: a draft typed before Esc is saved', await waitFor(`fetch('/api/cards/3/detail').then((r)=>r.json()).then((d)=>d.prompt==='kept on esc')`, 5000), await ev(saved(3)));
+
+    await open('/?view=board&card=3');
+    await waitFor(`${rowUp(D_ROW)}&&${D_IN}.value==='kept on esc'`, 10000);
+    await type(D_IN, 'edited then Edit');
+    await ev(`document.getElementById('detail-edit-btn').click()`);
+    check('prompt-sparkle: Edit straight after typing opens the form with the typed prompt', await waitFor(`${E_IN}.value==='edited then Edit'`, 4000), await ev(`${E_IN}.value`));
+    await ev(`document.getElementById('modal-save').click()`);
+    check('prompt-sparkle: saving that form keeps the typed prompt', await waitFor(`fetch('/api/cards/3/detail').then((r)=>r.json()).then((d)=>d.prompt==='edited then Edit')`, 5000), await ev(saved(3)));
+    await open('/?view=board&card=3');
+    await waitFor(`!document.getElementById('detail-modal').classList.contains('hidden')`, 10000);
+
     await ev(`document.getElementById('detail-close').click()`);
     await waitFor(`document.getElementById('detail-modal').classList.contains('hidden')`, 3000);
     await ev(`document.getElementById('new-btn').click()`);
