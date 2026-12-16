@@ -65,7 +65,18 @@ function hourLinesCss(scale, color) {
   return `linear-gradient(to bottom, ${stops.join(', ')})`;
 }
 
-const HOUR_SCALE_EXPORTS = { plainHeights, eachHeights, hourScale, hourLinesCss, HSCALE_HOUR_PX, HSCALE_CHIP_PX };
+// A column background drawing a 1px line at the top of each hour's second, third and fourth quarter.
+function quarterLinesCss(scale, color) {
+  const stops = [];
+  for (let m = 0; m < HSCALE_HOURS * 60; m += 15) {
+    if (m % 60 === 0) continue;
+    const y = Math.round(scale.yOf(m));
+    stops.push(`transparent ${y}px ${y}px`, `${color} ${y}px ${y + 1}px`, `transparent ${y + 1}px ${y + 1}px`);
+  }
+  return `linear-gradient(to bottom, ${stops.join(', ')})`;
+}
+
+const HOUR_SCALE_EXPORTS = { plainHeights, eachHeights, hourScale, hourLinesCss, quarterLinesCss, HSCALE_HOUR_PX, HSCALE_CHIP_PX };
 
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = HOUR_SCALE_EXPORTS;

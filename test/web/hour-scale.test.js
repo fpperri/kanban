@@ -52,6 +52,15 @@ test('the lines gradient puts a 1px line at the foot of each hour, at its own he
   assert.ok(g.includes('transparent 60px 99px, var(--l) 99px 100px'));
 });
 
+test('the quarter lines gradient marks three lines in each hour, never on the hour', () => {
+  const g = h.quarterLinesCss(h.hourScale(h.plainHeights()), 'var(--q)');
+  assert.ok(g.includes('var(--q) 10px 11px'));
+  assert.ok(g.includes('var(--q) 20px 21px'));
+  assert.ok(g.includes('var(--q) 30px 31px'));
+  assert.ok(!g.includes('var(--q) 40px 41px'));
+  assert.strictEqual(g.split('var(--q)').length - 1, 72);
+});
+
 test('an hour is as tall as the most notes any shown day has in it, never under 40px', () => {
   const a = c.noteCalendarDay([note('2026-10-15', '10:00', 'a'), note('2026-10-15', '10:20', 'b', 1), note('2026-10-15', '10:40', 'c', 2), note('2026-10-15', '11:05', 'd', 3)], '2026-10-15');
   const b = c.noteCalendarDay([note('2026-10-16', '10:10', 'e'), note('2026-10-16', '10:50', 'f', 1)], '2026-10-16');

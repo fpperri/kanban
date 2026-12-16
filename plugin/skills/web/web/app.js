@@ -5233,7 +5233,7 @@ function renderCalendarTimeGrid(container, subview, keepMin) {
     col.className = 'cal-tg-col cal-drop' + (day === today ? ' today' : '') + (shaded(day) ? ' in-iteration' : '');
     col.dataset.day = day;
     col.style.height = `${scale.total}px`;
-    if (each) col.style.backgroundImage = hourLinesCss(scale, 'var(--line-soft)');
+    col.style.backgroundImage = `${hourLinesCss(scale, 'var(--line-soft)')}, ${quarterLinesCss(scale, 'var(--quarter-line)')}`;
     const dayNotes = notesByDay.get(day);
     const strip = dayNotes && (dayNotes.slots.length || dayNotes.ranges.length); // a day with timed notes keeps a strip right of the card blocks for them
     if (strip) col.classList.add('has-notes');
@@ -5744,6 +5744,19 @@ window.addEventListener('DOMContentLoaded', () => {
   calView.addEventListener('pointercancel', onCalNoteCancel);
   calView.addEventListener('keydown', onCalNotesDividerKey);
   calView.addEventListener('dblclick', onCalNotesDividerDblClick);
+  // The quarter an empty click would land on lights under the pointer: one .cal-quarter-hover
+  // per column, placed through the scale, so it follows hours that grew for their notes.
+  const calQuarterHide = () => { for (const q of calView.querySelectorAll('.cal-quarter-hover')) q.remove(); };
+  calView.addEventListener('mousemove', (e) => {
+    const col = e.target.closest(CALENDAR_CREATE_COLUMNS);
+    if (!col || e.target.closest('.card-el, .cal-note, .cal-note-divider') || isDragging || ganttDrag || calTimeDrag || !calendarNotesOn()) { calQuarterHide(); return; }
+    const q = noteQuarterMin(calScaleCur.minOf(e.clientY - col.getBoundingClientRect().top));
+    let el = col.querySelector('.cal-quarter-hover');
+    if (!el) { calQuarterHide(); el = document.createElement('div'); el.className = 'cal-quarter-hover'; col.appendChild(el); }
+    el.style.top = `${calScaleCur.yOf(q)}px`;
+    el.style.height = `${calScaleCur.span(q, q + 15)}px`;
+  });
+  calView.addEventListener('mouseleave', calQuarterHide);
   $('#calendar-view').addEventListener('click', (e) => {
     // The sub-view switcher rides the same delegated listener as
     // prev/today/next — all four button sets are rebuilt every render.

@@ -336,15 +336,20 @@ function noteUntimedRequest(day) {
   return { kind: 'untimed', day };
 }
 
-// A click on an empty part of a day's column, `rawMin` minutes from midnight: the hour it is in.
-// `keepsAim`: an open palette on a card or group stays on it and takes this hour (noteSubjectKept).
+// The quarter hour `rawMin` minutes from midnight is in, clamped to the grid's first and last quarter.
+function noteQuarterMin(rawMin) {
+  return Math.max(0, Math.min(23 * 60 + 45, Math.floor(rawMin / 15) * 15));
+}
+
+// A click on an empty part of a day's column, `rawMin` minutes from midnight: the quarter hour it is in.
+// `keepsAim`: an open palette on a card or group stays on it and takes this time (noteSubjectKept).
 function noteHourRequest(day, rawMin) {
-  const hour = Math.max(0, Math.min(23, Math.floor(rawMin / 60)));
-  return { kind: 'slot', day, fromMin: hour * 60, toMin: hour * 60 + 60, keepsAim: true };
+  const q = noteQuarterMin(rawMin);
+  return { kind: 'slot', day, fromMin: q, toMin: q + 15, keepsAim: true };
 }
 
 const NOTES_CALENDAR_EXPORTS = {
-  noteCalendarDay, noteFirstWords, noteSlotTargets, noteTip, noteSlotTip, noteUntimedTip, noteSlotRequest, noteChipRequest, noteUntimedRequest, noteHourRequest,
+  noteCalendarDay, noteFirstWords, noteSlotTargets, noteTip, noteSlotTip, noteUntimedTip, noteSlotRequest, noteChipRequest, noteUntimedRequest, noteHourRequest, noteQuarterMin,
   noteLayerState, noteLayerNext, noteLayerParts, noteLayerLabel, noteLayerPressed, noteLayerTitle,
   noteEachChips, noteHourCounts, noteStripLayout, noteStartMin, noteEndMin, noteMoveTarget, noteMoveFields, noteResizeTarget, noteResizeFields, noteModeLoad, noteModeSave,
   noteStripClamp, noteStripFromPointer, noteStripStep, noteStripCss, noteStripPercent, noteChipWords, noteStripLoad, noteStripSave,

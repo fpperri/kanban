@@ -33,6 +33,7 @@
   --mut: #6a6861;
   --line: #e8e6dc;
   --line-soft: #f0eee6;
+  --quarter-line: #f5f3ec;
   --line-strong: #d6d3c7;
   --graph-bracket: #4a4842;
   --accent: #a94b29;
@@ -105,6 +106,7 @@
     --mut: #949389;
     --line: #2f2f2e;
     --line-soft: #262625;
+    --quarter-line: #222221;
     --line-strong: #3d3d3b;
     --graph-bracket: #c4c3ba;
     --accent: #d97757;
@@ -178,6 +180,7 @@
   --mut: #949389;
   --line: #2f2f2e;
   --line-soft: #262625;
+  --quarter-line: #222221;
   --line-strong: #3d3d3b;
   --graph-bracket: #c4c3ba;
   --accent: #d97757;
@@ -1450,6 +1453,7 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
 .cal-tg-gutter .cal-tg-hour:first-child { transform: none; } /* 00:00 sits below the band edge, not clipped on it */
 .cal-tg-col { position: relative; border-left: 1px solid var(--line-soft);
   background: repeating-linear-gradient(to bottom, transparent 0 39px, var(--line-soft) 39px 40px); } /* 40px = HSCALE_HOUR_PX */
+.cal-quarter-hover { position: absolute; left: 0; right: 0; background: var(--accent-soft); pointer-events: none; z-index: 0; }
 .cal-tg-col.in-iteration { background-color: var(--iter-wash); }
 .cal-tg-col.today { background-color: var(--today-wash); }
 .cal-tg-col.drag-over, .cal-tg-allday-cell.drag-over { background-color: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent) inset; }
