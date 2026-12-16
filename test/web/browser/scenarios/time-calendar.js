@@ -98,13 +98,17 @@ module.exports = {
     check('time-calendar: no day is changed to start with', await ev(`document.querySelectorAll('#time-view .tc-changed').length`) === 0);
 
     // --- notes: chips, blocks, side by side, marks, untimed, outside work time ----------------------------------------
-    check('time-calendar: Monday has its five notes as chips and blocks', await ev(`document.querySelectorAll('#time-view .tc-col[data-day="2026-10-12"] .tc-note').length`) === 5);
+    check('time-calendar: Monday has its four notes as chips and blocks, the archived card 19\'s is outside the selection and not drawn', await ev(`document.querySelectorAll('#time-view .tc-col[data-day="2026-10-12"] .tc-note').length`) === 4 && await ev(`!document.querySelector('#time-view .tc-col[data-day="2026-10-12"] .tc-note[data-note-file$="2026.10.12.0019.logbook.md"]')`));
+    check('time-calendar: a day\'s head adds up the notes drawn only, as Summary does: Monday 7h15m, Saturday none (card 5 is outside the selection)', await ev(`document.querySelector('#time-view .tc-dayhead[data-day="2026-10-12"] .tc-total').textContent`) === '7h15m' && await ev(`document.querySelector('#time-view .tc-dayhead[data-day="2026-10-17"] .tc-total').textContent`) === '' && await ev(`document.querySelectorAll('#time-view .tc-col[data-day="2026-10-17"] .tc-note').length`) === 0, await ev(`document.querySelector('#time-view .tc-dayhead[data-day="2026-10-12"] .tc-total').textContent`));
     check('time-calendar: notes that overlap are side by side', await ev(`(()=>{const n=[...document.querySelectorAll('#time-view .tc-col[data-day="2026-10-12"] .tc-note')].map((e)=>e.getBoundingClientRect());
       const over=(a,b)=>a.left<b.right-1&&b.left<a.right-1&&a.top<b.bottom&&b.top<a.bottom;
-      for(let i=0;i<n.length;i++)for(let j=i+1;j<n.length;j++)if(over(n[i],n[j]))return false;return n.length===5})()`));
+      for(let i=0;i<n.length;i++)for(let j=i+1;j<n.length;j++)if(over(n[i],n[j]))return false;return n.length===4})()`));
     check('time-calendar: a note wears its card\'s colour and name', await ev(`(()=>{const e=document.querySelector('#time-view .tc-col[data-day="2026-10-12"] .tc-note');return /^var\\(--hash-[a-h]\\)$/.test(e.style.getPropertyValue('--c'))&&/#\\d+ /.test(e.querySelector('.tc-name').textContent)})()`));
     check('time-calendar: the mark by a mark-only handle has no edges', await ev(`(()=>{const m=document.querySelectorAll('#time-view .tc-col[data-day="2026-10-13"] .tc-mark');return m.length===1&&m[0].querySelectorAll('.tc-handle').length===0})()`));
     check('time-calendar: a note with no time is in the day\'s head', await ev(`document.querySelectorAll('#time-view .tc-dayhead[data-day="2026-10-13"] .tc-untimed-note').length`) === 1);
+    // every card, so that card 5's note on the Saturday is drawn
+    await ev(`(()=>{iterationSaveChoice('');renderBoard();return true})()`);
+    await waitFor(`document.querySelectorAll('#time-view .tc-col[data-day="2026-10-17"] .tc-note').length===1`, 6000);
     check('time-calendar: a note outside work time is outlined', await ev(`document.querySelectorAll('#time-view .tc-col[data-day="2026-10-13"] .tc-out').length>=1&&document.querySelectorAll('#time-view .tc-col[data-day="2026-10-17"] .tc-out').length===1`));
     await shot('calendar-desk');
     check('time-calendar: a day says what it adds up to', await ev(`document.querySelector('#time-view .tc-dayhead[data-day="2026-10-14"] .tc-total').textContent.length>0`));
@@ -126,7 +130,7 @@ module.exports = {
     check('time-calendar: the save says what it did and has an Undo', await waitFor(`/Note saved: Mon 12 Oct 09:00 to 11:00\\./.test(${toastText})&&!!document.querySelector('#toast .toast-undo')`, 4000), await ev(toastText));
     await clickOn('#toast .toast-undo');
     check('time-calendar: Undo puts the duration back', await waitFor(`${durationOf('2026-10-12', '3')}==='1h30m'`, 8000), await ev(durationOf('2026-10-12', '3')));
-    await waitFor(`document.querySelectorAll('#time-view .tc-col[data-day="2026-10-12"] .tc-note').length===5`, 4000);
+    await waitFor(`document.querySelectorAll('#time-view .tc-col[data-day="2026-10-12"] .tc-note').length===4`, 4000);
 
     // --- the far edge of filled time makes it logged -----------------------------------------------------------------
     check('time-calendar: card 7\'s note on Monday has no duration', await ev(durationOf('2026-10-12', '7')) === null);
@@ -143,6 +147,16 @@ module.exports = {
     check('time-calendar: ... and it says so', await waitFor(`/Note saved: Mon 12 Oct 10:30 to 11:30\\./.test(${toastText})`, 4000), await ev(toastText));
     await clickOn('#toast .toast-undo');
     check('time-calendar: Undo makes it open ended again', await waitFor(`${durationOf('2026-10-12', '7')}===null`, 8000));
+    // the filled time goes on after lunch: dragging its far edge logs the filled time up to there, and not the lunch hour
+    await waitFor(`document.querySelectorAll(${JSON.stringify(handle7)}).length>=2`, 4000);
+    await ev(`(()=>{const e=document.querySelectorAll(${JSON.stringify(handle7)})[1];const s=document.querySelector('#time-view .tc-scroll');const r=e.getBoundingClientRect();const sr=s.getBoundingClientRect();s.scrollTop+=r.top-sr.top-(s.clientHeight-60)/2;return true})()`);
+    await frames();
+    const afterLunch = await ev(`(()=>{const e=document.querySelectorAll(${JSON.stringify(handle7)})[1];const r=e.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}})()`);
+    const half1 = await ev(`${afterLunch.y}-kanbanTimeCalendar.tcScale().span(13*60+30,14*60)`);
+    await drag(afterLunch, { x: afterLunch.x, y: half1 });
+    check('time-calendar: dragging the far edge of the filled time after lunch to 13:30 logs 2h, the lunch hour is not logged', await waitFor(`${durationOf('2026-10-12', '7')}==='2h'`, 8000), await ev(durationOf('2026-10-12', '7')));
+    await clickOn('#toast .toast-undo');
+    check('time-calendar: Undo makes it open ended again after lunch too', await waitFor(`${durationOf('2026-10-12', '7')}===null`, 8000));
 
     // --- a click on a note opens the notes palette ---------------------------------------------------------------
     await waitFor(`document.querySelectorAll('#time-view .tc-col[data-day="2026-10-14"] .tc-note').length>=3`, 4000);

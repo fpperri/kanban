@@ -147,6 +147,13 @@ const timeCountModule = (() => {
     return out;
   }
 
+  // The lines of the targets a filter leaves (a Set of keys, '' the loose row; null for no filter). The day was
+  // counted whole first, so a note that is not shown still stops a fill and keeps its place in `lines`.
+  function timeShownLines(lines, shown) {
+    const list = Array.isArray(lines) ? lines : [];
+    return shown ? list.filter((line) => shown.has(targetOf(line))) : list;
+  }
+
   // A day's counted lines in minutes: what was logged, what was filled, and both together.
   function timeDayTotal(lines) {
     const list = Array.isArray(lines) ? lines : [];
@@ -155,7 +162,7 @@ const timeCountModule = (() => {
     return { logged, filled, total: logged + filled };
   }
 
-  return { timeCountDay, timeRows, timeSplit, timeDayTotal };
+  return { timeCountDay, timeRows, timeSplit, timeShownLines, timeDayTotal };
 })();
 
 if (typeof module !== 'undefined' && module.exports) {

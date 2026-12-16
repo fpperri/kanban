@@ -269,3 +269,12 @@ test('a day total adds the logged and the filled time of the counted lines', () 
   assert.deepStrictEqual(t.timeDayTotal([]), { logged: 0, filled: 0, total: 0 });
   assert.deepStrictEqual(t.timeDayTotal(null), { logged: 0, filled: 0, total: 0 });
 });
+
+test('the lines of the cards a filter leaves: the count came first, so a hidden note still stops a fill, and the loose row is ""', () => {
+  const lines = [L('3', 60, 0), L('7', 0, 30), L('', 15, 0), L('0009', 5, 0)];
+  assert.deepStrictEqual(t.timeShownLines(lines, null), lines);
+  assert.deepStrictEqual(t.timeShownLines(lines, new Set(['7', ''])).map((l) => l.logged + l.filled), [30, 15]);
+  assert.deepStrictEqual(t.timeShownLines(lines, new Set(['9'])).map((l) => l.logged), [5]);
+  assert.deepStrictEqual(t.timeShownLines(lines, new Set()), []);
+  assert.deepStrictEqual(t.timeShownLines(null, new Set(['7'])), []);
+});

@@ -146,9 +146,11 @@ const timeAuditModule = (() => {
     return entries.concat(left);
   }
 
-  // What the day's total was and would be with `note` marked `audit` (`fine`, `ignored` or null for none).
-  function timeAfter(notes, note, audit, o) {
-    const total = (list) => count.timeDayTotal(count.timeCountDay(list, o)).total;
+  // What the day's total was and would be with `note` marked `audit` (`fine`, `ignored` or null for none). With
+  // `shown` (a Set of targets, null for every one) the total of the cards the filter leaves, as the ledger under
+  // it adds them; the day is counted whole first.
+  function timeAfter(notes, note, audit, o, shown) {
+    const total = (list) => count.timeDayTotal(count.timeShownLines(count.timeCountDay(list, o), shown || null)).total;
     return { before: total(notes), after: total(notes.map((n) => (n === note ? { ...n, audit } : n))) };
   }
 

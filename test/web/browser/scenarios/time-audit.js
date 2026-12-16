@@ -95,7 +95,7 @@ module.exports = {
 
     // --- Don't count -----------------------------------------------------------------------------------------
     await clickEl(`${within('.tv-aud-warnings .tv-aud-item', 'started on the schema port')}.querySelector('.tv-aud-ignore')`);
-    check('time-audit: Don\'t count says what it did to the day\'s total', await waitFor(`/^Not counted\\. Mon 12 Oct goes from 7h35m to 5h5m\\./.test(${toastText})`, 5000), await ev(toastText));
+    check('time-audit: Don\'t count says what it did to the day\'s total, the cards the filter leaves (the archived card 19\'s 20m is outside the selection)', await waitFor(`/^Not counted\\. Mon 12 Oct goes from 7h15m to 4h45m\\./.test(${toastText})`, 5000), await ev(toastText));
     check('time-audit: the note is kept as not counted and the warning leaves', await waitFor(`${badge}==='5'`, 5000) && await ev(`${notesOf('started on the schema port')}[0].audit`) === 'ignored');
     check('time-audit: the ledger lists it as not counted, with Put back', await ev(`/Not counted: you chose Don't count\\./.test(${within('.tv-aud-line', 'started on the schema port')}.textContent)`) && await ev(`!!${within('.tv-aud-line', 'started on the schema port')}.querySelector('.tv-aud-back')`));
     await clickOn('#toast .toast-undo');
@@ -127,7 +127,7 @@ module.exports = {
     await clickOn('#toast .toast-undo');
     check('time-audit: Undo gives the note no card again', await waitFor(`${count('.tv-aud-loose-box .tv-aud-item')}===2&&${notesOf('inbox')}[0].target===''`, 5000));
     await clickEl(`${within('.tv-aud-loose-box .tv-aud-item', 'standup')}.querySelector('.tv-aud-ignore')`);
-    check('time-audit: a loose note is not counted from its own row', await waitFor(`/^Not counted\\. Mon 12 Oct goes from 7h35m to 7h20m\\./.test(${toastText})&&${badge}==='5'`, 5000), await ev(toastText));
+    check('time-audit: a loose note is not counted from its own row', await waitFor(`/^Not counted\\. Mon 12 Oct goes from 7h15m to 7h\\./.test(${toastText})&&${badge}==='5'`, 5000), await ev(toastText));
     await clickOn('#toast .toast-undo');
     await waitFor(`${badge}==='6'`, 5000);
     await clickEl(`${within('.tv-aud-loose-box .tv-aud-item', 'inbox')}.querySelector('.tv-aud-assign-btn')`);

@@ -174,7 +174,8 @@ function tcUntimedEl(line, index) {
 
 function tcHeadEl(ctx, day, workOn) {
   const parts = kanbanTimeRange.timeDayParts(day);
-  const lines = ctx.linesByDay[day] || [];
+  const all = ctx.linesByDay[day] || [];
+  const lines = ctx.shownLinesOf(day);
   const head = timeEl('div', `tc-dayhead${day === ctx.today ? ' tc-now' : ''}`);
   head.dataset.day = day;
   const open = timeEl('button', 'tc-day');
@@ -211,7 +212,7 @@ function tcHeadEl(ctx, day, workOn) {
   const untimed = kanbanTimeCalendar.tcUntimed(lines);
   if (untimed.length) {
     const box = timeEl('div', 'tc-untimed');
-    for (const line of untimed) box.append(tcUntimedEl(line, lines.indexOf(line)));
+    for (const line of untimed) box.append(tcUntimedEl(line, all.indexOf(line)));
     head.append(box);
   }
   return head;
@@ -222,15 +223,16 @@ function tcColEl(ctx, day, workOn) {
   col.dataset.day = day;
   col.style.height = `${TC_SCALE.total}px`;
   col.style.backgroundImage = hourLinesCss(TC_SCALE, 'var(--line-soft)');
-  const lines = ctx.linesByDay[day] || [];
+  const all = ctx.linesByDay[day] || [];
+  const lines = ctx.shownLinesOf(day);
   if (workOn) {
     const ranges = ctx.rangesOf(day);
     tcDrawWork(col, day, kanbanTimeCalendar.tcWorkLines(ranges, ctx.usualOf(day), kanbanTimeCalendar.tcDayChanged(ctx.workTime, day)));
   }
   for (const line of lines) {
-    kanbanTimeCalendar.tcSpans(line).forEach((span, i) => col.append(tcSpanEl(line, lines.indexOf(line), span, i, tcColorOf(line.note))));
+    kanbanTimeCalendar.tcSpans(line).forEach((span, i) => col.append(tcSpanEl(line, all.indexOf(line), span, i, tcColorOf(line.note))));
   }
-  for (const item of kanbanTimeCalendar.tcLayout(lines, TC_SCALE)) col.append(tcNoteEl(item, lines.indexOf(item.line), workOn));
+  for (const item of kanbanTimeCalendar.tcLayout(lines, TC_SCALE)) col.append(tcNoteEl(item, all.indexOf(item.line), workOn));
   if (day === ctx.today && ctx.now !== null) {
     const now = timeEl('div', 'tc-nowline');
     now.style.top = `${TC_SCALE.yOf(ctx.now)}px`;
@@ -249,7 +251,7 @@ function tcFirstScroll(ctx, days) {
     if (ranges && ranges.length) first = Math.min(first, ranges[0][0]);
   }
   if (!Number.isFinite(first)) {
-    for (const day of days) for (const l of ctx.linesByDay[day] || []) if (l.start !== null) first = Math.min(first, l.start);
+    for (const day of days) for (const l of ctx.shownLinesOf(day)) if (l.start !== null) first = Math.min(first, l.start);
   }
   return TC_SCALE.yOf(Number.isFinite(first) ? Math.max(0, first - 60) : 7 * 60);
 }

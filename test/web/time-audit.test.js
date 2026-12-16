@@ -187,6 +187,17 @@ test('a day goes from one total to another when a note is not counted, and keeps
   assert.strictEqual(audit.timeAfter(notes, notes[1], null, o).after, 135);
 });
 
+test('a save says the day\'s total of the cards the filter leaves, not the whole day\'s', () => {
+  const notes = [note('7', '09:00', '1h'), note('3', '10:00', '15m'), note('5', '11:00', '20m')];
+  const o = opts({ fill: 'open', ranges: [[9 * 60, 12 * 60]] });
+  const all = audit.timeAfter(notes, notes[1], 'ignored', o);
+  assert.deepStrictEqual([all.before, all.after], [95, 80]);
+  const cut = audit.timeAfter(notes, notes[1], 'ignored', o, new Set(['7', '3']));
+  assert.deepStrictEqual([cut.before, cut.after], [75, 60]);
+  const fine = audit.timeAfter(notes, notes[1], 'fine', o, new Set(['7', '3']));
+  assert.deepStrictEqual([fine.before, fine.after], [75, 75]);
+});
+
 test('what a save says: the note as it now stands, and what the day\'s total did', () => {
   assert.strictEqual(audit.timeSaid('fine', 'Wed 16 Dec', 135, 135), "Marked as fine. Wed 16 Dec stays at 2h15m.");
   assert.strictEqual(audit.timeSaid('ignored', 'Wed 16 Dec', 135, 180), "Not counted. Wed 16 Dec goes from 2h15m to 3h.");

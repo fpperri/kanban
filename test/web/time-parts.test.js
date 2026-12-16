@@ -289,3 +289,12 @@ test('a failure with no message still says something', async () => {
   assert.strictEqual(await saves.workHours(ENTRY, 'x'), false);
   assert.deepStrictEqual(deps.failed, ['That was not saved.']);
 });
+
+test('the lines a part draws for a day are the filter\'s: the rest of the day is counted but not drawn', () => {
+  const none = p.buildTimeContext(input());
+  assert.deepStrictEqual(none.shownLinesOf('2026-12-14'), none.linesByDay['2026-12-14']);
+  const ctx = p.buildTimeContext(input({ shown: new Set(['3']) }));
+  assert.deepStrictEqual(ctx.shownLinesOf('2026-12-14').map((l) => l.note.target), ['3']);
+  assert.deepStrictEqual(ctx.linesByDay['2026-12-14'].map((l) => l.note.target), ['3', '7'], 'the counted lines keep every note, so their indexes hold');
+  assert.deepStrictEqual(ctx.shownLinesOf('2026-12-25'), []);
+});

@@ -48,7 +48,7 @@ function auditOpenNote(note) {
 }
 
 async function auditMark(ctx, day, note, audit) {
-  const { before, after } = kanbanTimeAudit.timeAfter(ctx.notesByDay[day] || [], note, audit, auditOptions(ctx, day));
+  const { before, after } = kanbanTimeAudit.timeAfter(ctx.notesByDay[day] || [], note, audit, auditOptions(ctx, day), ctx.shown);
   await ctx.save.note(note, { audit }, kanbanTimeAudit.timeSaid(audit, kanbanTimeRange.timeDayLong(day), before, after));
 }
 

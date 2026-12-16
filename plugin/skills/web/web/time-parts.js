@@ -61,6 +61,7 @@ const timePartsModule = (() => {
     return {
       days, today: input.today, now: Number.isFinite(input.nowMin) ? input.nowMin : null, time, workTime: input.workTime || null,
       linesByDay, notesByDay, rows, split: count.timeSplit(rows, input.shown || null), shown: input.shown || null,
+      shownLinesOf: (day) => count.timeShownLines(linesByDay[day], input.shown || null),
       rangesOf, usualOf, goTo: input.goTo, focusDay: input.focusDay || null, redraw: input.redraw, save: input.save,
     };
   }
