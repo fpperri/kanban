@@ -15,6 +15,12 @@ prefixes:         # a prefix for a card type: a new card of that type takes it, 
   I: .groups/iteration   # a group in iteration/ is I1, I2...
 counters: { G: 3, O: 5, I: 2 }   # one line, one counter per prefix: the next number of each
 noteDuration: 15m   # the duration a new note starts with in the web's write bar; absent = none (a human writes it)
+timeTracking: true  # the web's Time view, hours per card from the notes; needs logbook; absent = off (a human writes it)
+timeBy: "@human"    # the handle whose notes count as hours; absent = every note counts
+timeMarks: ["@afk"] # handles whose notes mark the card but add no hours of their own; absent = none
+timeFill: open      # what fills the time no duration covers: open or all; absent = never
+timeFillMode: both  # which way a note grows into a gap: before or both; absent = after
+workTime: true      # the Time view stops filling at the hours of work-time.yaml; absent = off
 groups: .groups   # the folder of the board's groups; absent = no groups (a human writes it)
 iterations: true  # the web's iteration dropdown; needs groups; absent = off (a human writes it)
 snapshotQuery: tags:ui | group:I2   # the Snapshot query the built page carries, in the search box's words; absent = every live card
@@ -101,6 +107,8 @@ A `field:*` entry, such as `tags:*` or `assignee:*`, expands in the web app's se
 
 **`noteDuration` — the duration a new note starts with.** `noteDuration: 15m` is a duration as the notes palette's duration field reads one (`5m`, `15m`, `1h`, `1h30m`, up to `24h`; `notes-kit.md` has the forms). The web's write bar starts its duration field at it each time the bar is made ready for a new note; a duration typed or picked for one note wins, an emptied field writes that note with none, and an untimed note never gets one. A default that would end after 24:00 from the note's time gives the length that ends at 24:00. Absent, or a value that is not a duration, means none and is ignored, never an error. Only the web's write bar reads it: a note written through the HTTP API, the CLI or this skill's scripts takes no default. The gear sheet (This board, Logbook, Default duration) writes that one line, and an empty value removes it; nothing that services the board invents it.
 
+**`timeTracking`, `timeBy`, `timeMarks`, `timeFill`, `timeFillMode` and `workTime` — the Time view.** Six lines, each its own key, and a default is the absence of its line. `timeTracking: true` turns the web's Time view on (hours per card, counted from the logbook's notes and their durations) and needs the `logbook:` line: without a logbook the view is off whatever this line says. `timeBy: "@human"` is the handle whose notes count; absent, every note counts. `timeMarks: ["@afk"]` is a flow list of handles whose notes mark the card they are on but add no hours of their own; absent, none. `timeFill` is `open` (a note with no duration grows to fill the time after it) or `all` (every note does); absent, or any other value, is `never`. `timeFillMode` is `before` or `both`; absent, or any other value, is `after`. `workTime: true` makes filling stop at the hours of `work-time.yaml` (below); absent is off. A handle is `@` and a name; a value that is none of what its line takes reads as absent and is never an error. The web writes each line one at a time (`POST /api/config`) and a default removes its line; nothing that services the board invents them.
+
 **`groups` — the folder of the board's groups.** `groups: .groups` turns groups on; without the line the board keeps none and you write none. The gear sheet (This board, Groups) never writes a folder outside the board. See `references/groups.md`.
 
 **`iterations` — the web's iteration dropdown.** `iterations: true` adds a dropdown to the web header over the groups in the `iteration/` folder (a group sitting in exactly that folder, no subtype). It needs the `groups:` line and does nothing without it; it only adds a picker to the web, and an iteration is otherwise an ordinary group. The gear sheet (This board, Groups, Iterations) writes that one line (turning groups off leaves it, ignored, until groups are back).
@@ -118,6 +126,24 @@ A `field:*` entry, such as `tags:*` or `assignee:*`, expands in the web app's se
 **`snapshotQuery` and `snapshotArchive` — what the built page carries.** `snapshotQuery: tags:ui | group:I2` is the **Snapshot query** (GLOSSARY.md) a build or refresh of the Web with the board inside uses when it is given no `--query`: the text of the line, in the search box's words, read by the same search module; the gear writes it quoted when it starts with `#`, a quote or another YAML indicator (`[ { & * ! % > | @`), or holds ` #`, so `#3` stays a query and not a comment. Absent or empty = every live card. `snapshotArchive: true` makes the build carry the archive too; the search words cannot say that, so it is its own line, and absent or any other value = no archive. A flag of the build wins for that one build: `--query` (an empty one too), `--archive` and `--no-archive`. A query that holds no search term, or that matches no card, refuses the build with the reason and writes no file, and a page that would pass 16 MB is refused with its size. The gear sheet (This board, Snapshot) shows and saves both at the desk, and refuses a query the search module cannot read; in a built page it shows them read only. A human writes them, or sets them in the gear; nothing that services the board invents them.
 
 **Who writes what.** Only a human, or a session a human tells to, writes `hierarchy:`, `pills:` and `icon:`; nothing that services the board invents them. The starter config (above) is the one source that writes `hierarchy:`, `prefixes:` and `icon:` for a new board, and `apply-starter.js` copies it to an existing one when a human asks. They are not exceptions to "never invent a config key" and have no seed trigger. `prefixes:` and `idDigits:` follow the same rule: only a human writes them (the web's gear sheet writes `idDigits:` for the human, one line, and `prefixes:` one block, and shows `counters:` read only). The `assignees`, `priorities`, `tags` and `statuses` lists are the ones SKILL.md describes.
+
+## work-time.yaml: the hours of work
+
+`work-time.yaml` sits in the board folder beside `config.yaml` and holds the hours the Time view stops filling at (it is read when `workTime: true`). It is a file of its own, and not lines of `config.yaml`, because it grows by a day at a time and a one-line save cannot hold that. A human edits it by hand or through the web's gear and its Calendar.
+
+```yaml
+# The hours you work. The Time view stops filling at these.
+hours:
+  - from: 2026-12-14
+    usual: "09:00-12:00, 13:00-17:00"
+    days: [mon, tue, wed, thu, fri]
+    fri: "09:00-12:00"
+changed:
+  2026-12-17: "09:00-12:00, 13:00-16:00"
+  2026-12-19: none
+```
+
+`hours:` is a list of entries, oldest first. An entry holds from the week (Monday to Sunday) that its `from` is in until the next entry's, and the oldest holds for every week before it too, so a change of the usual hours from a week on leaves earlier weeks as they were. `usual` is the day's ranges and has at least one; `days` are the weekdays worked (`mon` to `sun`; absent, Monday to Friday), and a weekday not in `days` has no work time; a weekday key (`fri`) is that weekday's own hours. `changed:` has one line per day a person changed, in date order, and `none` means no work time that day; it beats the entry. A range is `HH:MM-HH:MM` in whole minutes, from 00:00 to 24:00; ranges are in order, do not touch or overlap, and end after they start. No file, or no `hours:`, is 09:00-12:00 and 13:00-17:00 from Monday to Friday. The reader is tolerant: an entry, a weekday line or a day that does not read is left out, never an error. A write rewrites one entry or one day and keeps every other byte: the comments, the keys it does not know, the file's line ending.
 
 ## Migrating `epic: true` to `type: epic`
 
