@@ -129,7 +129,7 @@ test('a press on Flow draws the board by its dependencies in frontier columns, k
   assert.deepStrictEqual(pressedKinds(s), ['flow']);
   assert.deepStrictEqual(heads(s), ['done · 1', 'ready now · 2', '1 step · 1', '2 steps · 1', 'no dependency either way · 1 card']);
   assert.strictEqual(s.stored[key('kanban', 'graph.layout')], 'flow');
-  assert.deepStrictEqual(s.address, ['/?graph=flow&deps=frontier&lanes=0']);
+  assert.deepStrictEqual(s.address, ['/?graph=flow&deps=frontier&lanes=0&parents=0']);
   assert.strictEqual(byClass(s.host, 'graph-options').length, 1, 'the fan\'s option row is the Hierarchy\'s');
   assert.strictEqual(byClass(s.host, 'graph-flow-options').length, 1);
   assert.ok(s.run(`graphCur.svg.classes.includes('graph-flow-frontier')`), 'the drawing says which columns it has');
@@ -140,7 +140,7 @@ test('a press on Flow draws the board by its dependencies in frontier columns, k
 test('the Dependencies switch is two buttons, frontier pressed at first, and a press on all redraws the columns and is kept and written', async () => {
   const s = await open();
   s.click(kind(s, 'flow'));
-  assert.deepStrictEqual(byClass(s.host, 'graph-flow-options')[0].children.map((g) => byClass(g, 'graph-option-label')[0].textContent), ['Dependencies', 'Lanes']);
+  assert.deepStrictEqual(byClass(s.host, 'graph-flow-options')[0].children.map((g) => byClass(g, 'graph-option-label')[0].textContent), ['Dependencies', 'Lanes', 'Parents']);
   assert.deepStrictEqual(byClass(s.host, 'graph-option-btn').filter((b) => b.dataset.key === 'deps').map((b) => [b.dataset.val, b.textContent]), [['frontier', 'frontier'], ['all', 'all']]);
   assert.deepStrictEqual(pressedDeps(s), ['frontier']);
   assert.ok(byClass(s.host, 'graph-option-btn').filter((b) => b.dataset.key === 'deps').every((b) => b.dataset.keepsSelection === '' && b.dataset.holdsPoll === undefined));
@@ -148,13 +148,13 @@ test('the Dependencies switch is two buttons, frontier pressed at first, and a p
   assert.deepStrictEqual(pressedDeps(s), ['all']);
   assert.deepStrictEqual(heads(s), ['waits for nothing · 2', 'chain 1 · 1', 'chain 2 · 1', 'chain 3 · 1', 'no dependency either way · 1 card']);
   assert.strictEqual(s.stored[key('kanban', 'graph.deps')], 'all');
-  assert.strictEqual(search(s), '?graph=flow&deps=all&lanes=0');
+  assert.strictEqual(search(s), '?graph=flow&deps=all&lanes=0&parents=0');
   assert.ok(!s.run(`graphCur.svg.classes.includes('graph-flow-frontier')`));
   assert.ok(s.run(`graphCur.svg.classes.includes('graph-flow-all')`));
   s.click(depsButton(s, 'all'));
   assert.strictEqual(s.address.length, 2, 'a press on the pressed button changes nothing');
   s.click(depsButton(s, 'frontier'));
-  assert.strictEqual(search(s), '?graph=flow&deps=frontier&lanes=0');
+  assert.strictEqual(search(s), '?graph=flow&deps=frontier&lanes=0&parents=0');
 });
 
 test('a press on Hierarchy goes back to the tier fan, keeps the choice and takes deps and lanes out of the address', async () => {
@@ -198,12 +198,12 @@ test('the Graph reads graph= of an address itself, and writes it with the switch
   assert.strictEqual(kindOf('?graph=hierarchy'), 'hierarchy');
   for (const bad of ['?graph=tiers', '?graph=force', '?graph=', '', '?deps=all']) assert.strictEqual(kindOf(bad), null, bad);
   const addressFor = (search, k, deps, laned) => s.run(`graphAddressFor(${JSON.stringify(search)}, ${JSON.stringify(k)}, ${JSON.stringify(deps)}, ${laned})`);
-  assert.strictEqual(addressFor('', 'flow', 'frontier', false), '?graph=flow&deps=frontier&lanes=0');
-  assert.strictEqual(addressFor('?view=graph&q=a+b&card=7', 'flow', 'all', true), '?view=graph&q=a+b&card=7&graph=flow&deps=all&lanes=1');
+  assert.strictEqual(addressFor('', 'flow', 'frontier', false), '?graph=flow&deps=frontier&lanes=0&parents=0');
+  assert.strictEqual(addressFor('?view=graph&q=a+b&card=7', 'flow', 'all', true), '?view=graph&q=a+b&card=7&graph=flow&deps=all&lanes=1&parents=0');
   assert.strictEqual(addressFor('?graph=flow&deps=all&lanes=0&q=x', 'hierarchy', 'all', false), '?graph=hierarchy&q=x');
-  assert.strictEqual(addressFor('?graph=flow&deps=frontier&lanes=0', 'flow', 'all', false), '?graph=flow&deps=all&lanes=0');
+  assert.strictEqual(addressFor('?graph=flow&deps=frontier&lanes=0&parents=0', 'flow', 'all', false), '?graph=flow&deps=all&lanes=0&parents=0');
   assert.strictEqual(addressFor('?graph=hierarchy', 'hierarchy', 'frontier', false), null, 'an address that already says it is left alone');
-  assert.strictEqual(addressFor('?graph=flow&deps=all&lanes=0', 'flow', 'all', false), null);
+  assert.strictEqual(addressFor('?graph=flow&deps=all&lanes=0&parents=0', 'flow', 'all', false), null);
   assert.strictEqual(addressFor('?graph=flow&deps=all', 'radial', 'all', false), '?graph=hierarchy');
 });
 
@@ -265,11 +265,11 @@ test('the address says the shown Graph on a load too, replacing the entry and ke
   const plain = await open({ search: '?view=graph&q=wait' });
   assert.deepStrictEqual(plain.onLoad, ['/?view=graph&q=wait&graph=hierarchy'], 'the Hierarchy from memory is written');
   const flow = await open({ stored: { [key('kanban', 'graph.layout')]: 'flow', [key('kanban', 'graph.deps')]: 'all', [key('kanban', 'graph.lanes')]: '1' } });
-  assert.deepStrictEqual(flow.onLoad, ['/?graph=flow&deps=all&lanes=1'], 'the Flow with its switches from memory is written');
-  const said = await open({ search: '?view=graph&graph=flow&deps=all&lanes=0' });
+  assert.deepStrictEqual(flow.onLoad, ['/?graph=flow&deps=all&lanes=1&parents=0'], 'the Flow with its switches from memory is written');
+  const said = await open({ search: '?view=graph&graph=flow&deps=all&lanes=0&parents=0' });
   assert.deepStrictEqual(said.onLoad, [], 'an address that already says it is left alone');
   const partial = await open({ search: '?graph=flow', stored: { [key('kanban', 'graph.deps')]: 'all' } });
-  assert.deepStrictEqual(partial.onLoad, ['/?graph=flow&deps=all&lanes=0'], 'what the link left out is filled from memory');
+  assert.deepStrictEqual(partial.onLoad, ['/?graph=flow&deps=all&lanes=0&parents=0'], 'what the link left out is filled from memory');
   flow.run('renderGraphView()');
   assert.deepStrictEqual(flow.address, [], 'a redraw, as the poll makes, writes nothing more');
 });
@@ -282,7 +282,7 @@ test('the address is left alone while another view shows', async () => {
 test('a press writes the address with the parameters it already has kept, and replaces the entry rather than adding one', async () => {
   const s = await open({ search: '?view=graph&q=wait&card=2' });
   s.click(kind(s, 'flow'));
-  assert.strictEqual(search(s), '?view=graph&q=wait&card=2&graph=flow&deps=frontier&lanes=0');
+  assert.strictEqual(search(s), '?view=graph&q=wait&card=2&graph=flow&deps=frontier&lanes=0&parents=0');
   assert.ok(s.page.ctx.history.replaceState, 'it is replaceState');
   assert.strictEqual(s.page.run('typeof history.pushState'), 'undefined', 'the test history has no pushState to be called');
 });
@@ -342,12 +342,12 @@ test('a press on on draws a lane for each tier card with its header, and the pre
   ]);
   assert.deepStrictEqual(heads(s), ['done \u00b7 1', 'ready now \u00b7 2', '1 step \u00b7 1', 'no open dependency \u00b7 5 cards']);
   assert.strictEqual(s.stored[key('kanban', 'graph.lanes')], '1');
-  assert.strictEqual(search(s), '?graph=flow&deps=frontier&lanes=1');
+  assert.strictEqual(search(s), '?graph=flow&deps=frontier&lanes=1&parents=0');
   s.click(lanesButton(s, 'on'));
   assert.strictEqual(s.address.length, 1, 'a press on the pressed button changes nothing');
   s.click(lanesButton(s, 'off'));
   assert.strictEqual(s.stored[key('kanban', 'graph.lanes')], '0');
-  assert.strictEqual(search(s), '?graph=flow&deps=frontier&lanes=0');
+  assert.strictEqual(search(s), '?graph=flow&deps=frontier&lanes=0&parents=0');
   assert.strictEqual(laneHeads(s).length, 0);
 });
 
@@ -424,9 +424,9 @@ test('a stored lanes this version does not offer reads as the default, on', asyn
 
 test('the address wins on a load: lanes=1 opens the lanes whatever the board kept, lanes=0 closes them, and junk leaves the board its own', async () => {
   const kept = { [key('kanban', 'graph.layout')]: 'flow' };
-  const on = await open({ board: makeLaneBoard(), search: '?graph=flow&lanes=1', stored: { ...kept, [key('kanban', 'graph.lanes')]: '0' } });
+  const on = await open({ board: makeLaneBoard(), search: '?graph=flow&lanes=1&parents=0', stored: { ...kept, [key('kanban', 'graph.lanes')]: '0' } });
   assert.deepStrictEqual(pressedLanes(on), ['on']);
-  const off = await open({ board: makeLaneBoard(), search: '?graph=flow&lanes=0', stored: { ...kept, [key('kanban', 'graph.lanes')]: '1' } });
+  const off = await open({ board: makeLaneBoard(), search: '?graph=flow&lanes=0&parents=0', stored: { ...kept, [key('kanban', 'graph.lanes')]: '1' } });
   assert.deepStrictEqual(pressedLanes(off), ['off']);
   const junk = await open({ board: makeLaneBoard(), search: '?graph=flow&lanes=maybe', stored: { ...kept, [key('kanban', 'graph.lanes')]: '1' } });
   assert.deepStrictEqual(pressedLanes(junk), ['on']);
@@ -438,7 +438,7 @@ test('a press on Hierarchy takes lanes out of the address, and the Flow brings i
   s.click(kind(s, 'hierarchy'));
   assert.strictEqual(search(s), '?graph=hierarchy');
   s.click(kind(s, 'flow'));
-  assert.strictEqual(search(s), '?graph=flow&deps=frontier&lanes=1');
+  assert.strictEqual(search(s), '?graph=flow&deps=frontier&lanes=1&parents=0');
   assert.strictEqual(laneHeads(s).length, 2);
 });
 
@@ -450,7 +450,7 @@ test('the Flow opens on Dependencies all and Lanes on when nothing is stored and
   assert.strictEqual(s.run('graphLoadLanes()'), true);
   assert.ok(laneHeads(s).length > 0, 'the lanes are drawn');
   assert.ok(s.run(`graphCur.svg.classes.includes('graph-flow-all')`));
-  assert.deepStrictEqual(s.onLoad, ['/?graph=flow&deps=all&lanes=1'], 'the address says what is shown');
+  assert.deepStrictEqual(s.onLoad, ['/?graph=flow&deps=all&lanes=1&parents=0'], 'the address says what is shown');
 });
 
 test('a press on Flow from a fresh Hierarchy writes the new defaults to the address and keeps nothing until a switch is pressed', async () => {
@@ -458,7 +458,7 @@ test('a press on Flow from a fresh Hierarchy writes the new defaults to the addr
   s.click(kind(s, 'flow'));
   assert.deepStrictEqual(pressedDeps(s), ['all']);
   assert.deepStrictEqual(pressedLanes(s), ['on']);
-  assert.deepStrictEqual(s.address, ['/?graph=flow&deps=all&lanes=1']);
+  assert.deepStrictEqual(s.address, ['/?graph=flow&deps=all&lanes=1&parents=0']);
   assert.strictEqual(s.stored[key('kanban', 'graph.deps')], undefined);
   assert.strictEqual(s.stored[key('kanban', 'graph.lanes')], undefined);
 });
@@ -467,10 +467,99 @@ test('a stored choice and the address still win over the new defaults', async ()
   const kept = await open({ fresh: true, stored: { [key('kanban', 'graph.layout')]: 'flow', [key('kanban', 'graph.deps')]: 'frontier', [key('kanban', 'graph.lanes')]: '0' } });
   assert.deepStrictEqual(pressedDeps(kept), ['frontier']);
   assert.deepStrictEqual(pressedLanes(kept), ['off']);
-  const link = await open({ fresh: true, search: '?view=graph&graph=flow&deps=frontier&lanes=0' });
+  const link = await open({ fresh: true, search: '?view=graph&graph=flow&deps=frontier&lanes=0&parents=0' });
   assert.deepStrictEqual(pressedDeps(link), ['frontier']);
   assert.deepStrictEqual(pressedLanes(link), ['off']);
   const half = await open({ fresh: true, search: '?view=graph&graph=flow&deps=frontier' });
   assert.deepStrictEqual(pressedDeps(half), ['frontier']);
   assert.deepStrictEqual(pressedLanes(half), ['on'], 'a link without lanes takes the default');
+});
+
+// --- the parents ----------------------------------------------------------------------------
+
+const parentsButton = (s, val) => matcher(byClass(s.host, 'graph-option-btn').find((b) => b.dataset.key === 'parents' && b.dataset.val === val));
+const pressedParents = (s) => byClass(s.host, 'graph-option-btn').filter((b) => b.dataset.key === 'parents' && b.getAttribute('aria-pressed') === 'true').map((b) => b.dataset.val);
+const parentLines = (s) => json(s, 'graphCur.plan.links.filter((l) => l.kind === "parent").map((l) => l.from + ">" + l.to)').sort();
+const FLOW = { [key('kanban', 'graph.layout')]: 'flow' };
+
+test('the Parents switch stands beside Dependencies and Lanes, off and on, off pressed at first, and no parent arrow is drawn while it is off', async () => {
+  const s = await open({ board: makeLaneBoard(), stored: FLOW });
+  assert.deepStrictEqual(byClass(s.host, 'graph-flow-options')[0].children.map((g) => byClass(g, 'graph-option-label')[0].textContent), ['Dependencies', 'Lanes', 'Parents']);
+  const buttons = byClass(s.host, 'graph-option-btn').filter((b) => b.dataset.key === 'parents');
+  assert.deepStrictEqual(buttons.map((b) => [b.dataset.val, b.textContent]), [['off', 'off'], ['on', 'on']]);
+  assert.deepStrictEqual(pressedParents(s), ['off']);
+  assert.ok(buttons.every((b) => b.dataset.keepsSelection === '' && b.dataset.holdsPoll === undefined));
+  assert.deepStrictEqual(parentLines(s), []);
+  assert.strictEqual(byClass(s.host, 'graph-link-parent').length, 0);
+  assert.strictEqual(s.run('graphLoadParents()'), false);
+});
+
+test('a press on on draws an arrow from each last child to its parent, kept for the board and written to the address, and a press on off takes them away', async () => {
+  const s = await open({ board: makeLaneBoard(), stored: FLOW });
+  s.click(parentsButton(s, 'on'));
+  assert.deepStrictEqual(pressedParents(s), ['on']);
+  assert.deepStrictEqual(parentLines(s), ['12>10', '22>20', '31>30', '32>30']);
+  const drawn = byClass(s.host, 'graph-link-parent');
+  assert.strictEqual(drawn.length, 4);
+  assert.ok(drawn.every((p) => p.attrs['marker-end'] === 'url(#graph-arrow-head-parent)' && p.classes.includes('graph-link-flow-parent')), 'the arrowhead of its own, in the parents\' grey');
+  assert.ok(byClass(s.host, 'graph-link-wait').every((p) => p.attrs['marker-end'] === 'url(#graph-arrow-head)'), 'dependencies keep theirs');
+  assert.strictEqual(byClass(s.host, 'graph-arrow-parent').length, 1);
+  assert.strictEqual(s.stored[key('kanban', 'graph.parents')], '1');
+  assert.strictEqual(search(s), '?graph=flow&deps=frontier&lanes=0&parents=1');
+  s.click(parentsButton(s, 'on'));
+  assert.strictEqual(s.address.length, 1, 'a press on the pressed button changes nothing');
+  s.click(parentsButton(s, 'off'));
+  assert.strictEqual(s.stored[key('kanban', 'graph.parents')], '0');
+  assert.strictEqual(search(s), '?graph=flow&deps=frontier&lanes=0&parents=0');
+  assert.deepStrictEqual(parentLines(s), []);
+});
+
+test('with Parents and Lanes on a lane\'s card is a dot in its own lane and its header counts the others', async () => {
+  const s = await open({ board: makeLaneBoard(), stored: { ...FLOW, [key('kanban', 'graph.lanes')]: '1', [key('kanban', 'graph.parents')]: '1', [key('kanban', 'graph.deps')]: 'all' } });
+  assert.deepStrictEqual(json(s, 'graphCur.plan.flow.heads.map((h) => h.text)'), [
+    'goal \u00b7 #10 Card 10 \u00b7 2 cards \u00b7 1 ready', 'goal \u00b7 #20 Card 20 \u00b7 2 cards \u00b7 1 ready', 'goal \u00b7 #30 Card 30 \u00b7 2 cards \u00b7 0 ready',
+  ]);
+  const dots = (id) => byClass(s.host, 'graph-node').filter((n) => n.attrs['data-id'] === id && !n.classes.includes('graph-flow-lane-head'));
+  assert.deepStrictEqual(['10', '20', '30'].map((id) => dots(id).length), [1, 1, 1], 'each lane card still has its one dot');
+  assert.deepStrictEqual(json(s, 'graphCur.layout.flow.lanes.map((l) => l.head)'), ['10', '20', '30']);
+});
+
+test('a stored Parents this version does not offer reads as off, and the address wins on a load', async () => {
+  for (const junk of ['yes', '2', 'on', '']) {
+    const s = await open({ fresh: true, board: makeLaneBoard(), stored: { ...FLOW, [key('kanban', 'graph.parents')]: junk } });
+    assert.deepStrictEqual(pressedParents(s), ['off'], junk);
+  }
+  const on = await open({ board: makeLaneBoard(), search: '?graph=flow&parents=1', stored: { ...FLOW, [key('kanban', 'graph.parents')]: '0' } });
+  assert.deepStrictEqual(pressedParents(on), ['on']);
+  const off = await open({ board: makeLaneBoard(), search: '?graph=flow&parents=0', stored: { ...FLOW, [key('kanban', 'graph.parents')]: '1' } });
+  assert.deepStrictEqual(pressedParents(off), ['off']);
+  const junk = await open({ board: makeLaneBoard(), search: '?graph=flow&parents=maybe', stored: { ...FLOW, [key('kanban', 'graph.parents')]: '1' } });
+  assert.deepStrictEqual(pressedParents(junk), ['on'], 'junk leaves the board its own');
+  const other = await open({ name: 'other', board: makeLaneBoard('other'), stored: { [key('other', 'graph.layout')]: 'flow' } });
+  assert.deepStrictEqual(pressedParents(other), ['off'], 'another board has kept nothing, so the default');
+});
+
+test('a press on Hierarchy takes parents out of the address, and the Flow brings it back as it was', async () => {
+  const s = await open({ board: makeLaneBoard(), stored: FLOW });
+  s.click(parentsButton(s, 'on'));
+  s.click(kind(s, 'hierarchy'));
+  assert.strictEqual(search(s), '?graph=hierarchy');
+  s.click(kind(s, 'flow'));
+  assert.strictEqual(search(s), '?graph=flow&deps=frontier&lanes=0&parents=1');
+  assert.strictEqual(parentLines(s).length, 4);
+  const fresh = await open({ fresh: true, board: makeLaneBoard(), stored: FLOW });
+  assert.deepStrictEqual(fresh.onLoad, ['/?graph=flow&deps=all&lanes=1&parents=0'], 'the address says Parents off by default');
+});
+
+test('a lone card lights with the cards of its parent links as well while Parents is on, and a line the pointer is on lights its two cards', async () => {
+  const s = await open({ board: makeLaneBoard(), stored: FLOW });
+  assert.strictEqual(s.run('graphLinkKind()'), 'wait');
+  s.click(parentsButton(s, 'on'));
+  assert.deepStrictEqual(json(s, 'graphLinkKind()'), ['wait', 'parent']);
+  const line = json(s, 'graphCur.plan.links.findIndex((l) => l.kind === "parent" && l.from === "12")');
+  assert.ok(line >= 0);
+  s.run(`graphSetLineFocus(${line})`);
+  const near = byClass(s.host, 'graph-near').map((n) => n.attrs['data-id'] || 'line').sort();
+  assert.deepStrictEqual(near, ['10', '12', 'line']);
+  assert.deepStrictEqual(json(s, 'graphLineCards(graphCur.plan.links[' + line + '])'), ['12', '10']);
 });

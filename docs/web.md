@@ -290,7 +290,7 @@ fainter than they were before the options and the side the camera faces reads fi
 before.
 
 **Flow** lays the board out by its dependencies instead, in columns from left to right, with an arrow
-from each card waited for to the card that waits, and no parent line. A **Dependencies** switch under the
+from each card waited for to the card that waits, and no parent line unless the Parents switch is on. A **Dependencies** switch under the
 choice, **all** by default or **frontier**, decides the columns. Frontier counts the steps until a card is
 ready, and only the dependencies that are not done: the first column is `done`, faded, then `ready now`
 (the first column with work in it is what you can pick up now), `1 step`, `2 steps`, and a card in or
@@ -314,8 +314,8 @@ the header and the dot of its card light and select together. A dot keeps its st
 and grows with the dependencies it is in; in frontier the done ones are faded. Search lighting, the status pills,
 `slice:` cuts, isolate, selection, the card menu, double-click and Enter and the zoom work as in Hierarchy, but
 a lone card picked by a click lights it with the cards its dependencies join to it, not its parent, and hovering a
-card lights what *On hover show* ticks, `dlinks` and `hlinks` at first, so the cards its dependencies join to it and its parent and children. A dot cannot be dragged. The choice and the switches are remembered per board in your browser and written
-in the address as `graph=hierarchy|flow`, `deps=frontier|all` and `lanes=0|1`: a link's values win on that load, and a press
+card lights what *On hover show* ticks, `dlinks` and `hlinks` at first, so the cards its dependencies join to it and its parent and children. A **Parents** switch beside Lanes, **off** by default, draws each parent link as "the parent finishes after the child": the parent stands to the right of its children (columns come from the longest chain over the dependencies plus the parent links, so a card that waits for a parent stands right of it, and with frontier a done child holds nothing up), and an arrow in the parent lines' grey, dashed finer than a dependency's and with a grey head of its own, runs from each **last child** to its parent. A child gets no arrow when a dependency path leads from it to a sibling that has one; siblings in a dependency loop with each other all count as last, and with frontier an open child's path counts only through cards that are not done. A parent link whose child waits for that parent, directly or through others, would make a loop and is left out, while the dependency stays. It changes nothing a card or the board knows: what is ready, the lanes' ready counts and the order of the lanes read dependencies alone, and nothing is saved on a card. While it is on, the frontier's headings read `nothing left before it`, `1 step before it`, `2 steps before it` (all reads `nothing before it` and then `chain 1`), a card with a parent link and no dependency leaves the strip, which reads `no link either way`, and with Lanes on a card that heads a lane stands as a dot at the right end of its own lane, after its last children, its header counting the lane's cards and ready cards without that dot. Hovering, focus and selection light a parent arrow where the Hierarchy's line would. A dot cannot be dragged. The choice and the switches are remembered per board in your browser and written
+in the address as `graph=hierarchy|flow`, `deps=frontier|all`, `lanes=0|1` and `parents=0|1`: a link's values win on that load, and a press
 replaces the page's address without adding a step to Back. A load writes the address the same way, from the link and
 what the board remembered, keeping every other parameter, so a link copied after a plain reload opens the same picture. In the phone's bottom sheet the switches are its first rows; the Hierarchy | Flow choice stays in the toolbar.
 
