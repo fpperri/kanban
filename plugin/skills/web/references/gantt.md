@@ -62,7 +62,7 @@ match inside the window the sub-view draws, the anchor moves to the nearest matc
 Month is the month's own days, with no leading or trailing days, because the Gantt draws
 none. **All** never jumps, since it already fits every dated card. Entering the Gantt
 makes the check once; a poll, a re-render and paging never do.
-**Status-filter row** — no row sits above the timeline: the status pills sit in the search panel's Statuses section, sharing the Map's pill mechanism: one toggle per LIVE board status in column order, all ON by default, PLUS
+**Status-filter row** — no row sits above the timeline: the status pills sit in the search panel's Statuses section, sharing the Map's pill mechanism and its one set: one toggle per LIVE board status in column order, all ON by default, PLUS
 an Archive pseudo-pill (same id list as the map's row) that defaults **OFF** —
 archived rows are opt-in, so the base gantt stays live-only. Flipping Archive ON
 appends ONE more group AFTER the live status groups — every dated ARCHIVED card,
@@ -76,8 +76,7 @@ never mute, gantt gutter included) and colors off the card's true on-disk status
 regardless of `card.archived`. The rendered window includes archived bars/diamonds
 ONLY while the pill is on — turning it off narrows the window back to the live data,
 same re-derive-from-what's-rendered rule below. Persists per board in `localStorage`
-under its own key (`gantt.statusFilter`, same defensive-merge discipline as
-`map.statusFilter` but its own default-shape merge helper: a saved value with no
+under the one key every view with pills shares (`statusFilter`; a saved value with no
 `archive` key merges in the OFF default, never ON) and composes with search by the
 same **intersection** rule the map uses — search spans live + archived cards alike,
 though only archived ones that also survive the Archive pill (and any status pills)

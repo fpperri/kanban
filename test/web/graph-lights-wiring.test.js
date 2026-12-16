@@ -138,7 +138,7 @@ test('a status pill still hides the cards it hides, so a done match is not lit w
   const s = await open();
   s.type('renew');
   assert.deepStrictEqual(s.ids(), [6]);
-  s.page.run("graphToggleFilter('done')");
+  s.page.run("toggleStatusFilter('done')");
   assert.deepStrictEqual(s.ids(), []);
   assert.deepStrictEqual(s.drawn(), [1, 2, 3, 4, 5]);
   assert.strictEqual(s.lit(), null);
@@ -226,7 +226,7 @@ test('a slice: term under | hides nothing in the Graph: it lights its cards with
 });
 
 test('the cut keeps cutting with the Archive pill on, and a card outside it is not selectable', async () => {
-  const s = await open({ board: tiered(), stored: { 'kanban.kanban.graph.statusFilter': JSON.stringify({ archive: true }) } });
+  const s = await open({ board: tiered(), stored: { 'kanban.kanban.statusFilter': JSON.stringify({ archive: true }) } });
   s.type('slice:goal..strategy');
   assert.deepStrictEqual(s.drawn(), [1, 3]);
   s.type('slice:0 tags:ui');

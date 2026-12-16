@@ -312,7 +312,7 @@ test('the archive pill brings archived cards into the Flow, in the done column, 
   const ids = () => json(s, 'graphCur.plan.nodes.map((n) => n.id).sort()');
   assert.deepStrictEqual(ids(), ['1', '2', '3', '4', '5', '6', '8'], 'archived cards are out until the pill brings them in');
   assert.deepStrictEqual(heads(s), ['done · 1', 'ready now · 2', '1 step · 1', '2 steps · 1', 'no dependency either way · 2 cards'], 'and 8, whose dependency is out, has none drawn');
-  s.run(`graphToggleFilter('archive')`);
+  s.run(`toggleStatusFilter('archive')`);
   assert.deepStrictEqual(ids(), ['1', '2', '3', '4', '5', '6', '7', '8']);
   assert.deepStrictEqual(heads(s), ['done · 2', 'ready now · 3', '1 step · 1', '2 steps · 1', 'no dependency either way · 1 card']);
   assert.deepStrictEqual(json(s, 'graphCur.layout.flow.columns[0].ids'), ['1', '7'], 'the archived card stands in the done column');

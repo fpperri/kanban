@@ -68,7 +68,7 @@ test('the button lights up when the box holds a query and goes out when the quer
 
 test('the button is lit by a status switched off in the view, with an empty box', async () => {
   const off = JSON.stringify({ backlog: true, todo: true, doing: true, done: false, archive: false });
-  const s = await open({ view: 'gantt', stored: { 'kanban.kanban.gantt.statusFilter': off } });
+  const s = await open({ view: 'gantt', stored: { 'kanban.kanban.statusFilter': off } });
   assert.strictEqual(s.page.input.value, '');
   assert.strictEqual(lit(s), true, 'done is off in the Gantt, and the search chip counts it');
 });

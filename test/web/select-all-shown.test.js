@@ -182,16 +182,18 @@ test('the phone Board reads the count the desk Board reads: the archive, a locat
 test('the phone leaves the archive out of the Board only: the Map there keeps its Archive pill', async () => {
   const s = await open({ view: 'map', phone: true });
   s.type('status:done');
-  assert.strictEqual(s.label(), 'Select all shown (3)', 'cards 6, 7 and 8; the Map shows the archive to start');
+  assert.strictEqual(s.label(), 'Select all shown (2)', 'cards 6 and 7; the Map leaves the archive out to start, as every view does');
 });
 
 test('a status the view has switched off takes its matches out of the count and the press', async () => {
   const s = await open({ view: 'map' });
   s.type('status:done');
-  assert.strictEqual(s.label(), 'Select all shown (3)', 'the Map shows the archive to start: cards 6, 7 and 8');
-  s.page.run(`toggleMapStatusFilter('done')`);
-  assert.strictEqual(s.label(), 'Select all shown (1)', 'Done is off: card 8 is in the Archive, which is still on');
-  s.page.run(`toggleMapStatusFilter('archive')`);
+  assert.strictEqual(s.label(), 'Select all shown (2)', 'the Map leaves the archive out to start: cards 6 and 7');
+  s.page.run(`toggleStatusFilter('archive')`);
+  assert.strictEqual(s.label(), 'Select all shown (3)', 'Archive on: card 8 too');
+  s.page.run(`toggleStatusFilter('done')`);
+  assert.strictEqual(s.label(), 'Select all shown (1)', 'Done is off: card 8 is in the Archive, which is on');
+  s.page.run(`toggleStatusFilter('archive')`);
   assert.strictEqual(s.label(), 'Select all shown (0)');
   assert.strictEqual(s.button.disabled, true, 'nothing to press');
   s.press();
@@ -201,40 +203,40 @@ test('a status the view has switched off takes its matches out of the count and 
 test('with an empty box a status switched off on the Map brings the button, counting the cards the Map shows', async () => {
   const s = await open({ view: 'map' });
   assert.strictEqual(s.shownButton(), false, 'every status on and an empty box: nothing to select');
-  s.page.run(`toggleMapStatusFilter('todo')`);
-  s.page.run(`toggleMapStatusFilter('backlog')`);
+  s.page.run(`toggleStatusFilter('todo')`);
+  s.page.run(`toggleStatusFilter('backlog')`);
   assert.strictEqual(s.shownButton(), true);
-  assert.strictEqual(s.label(), 'Select all shown (5)', 'cards 1 and 5 in Doing, 6 and 7 in Done, and 8 in the Archive the Map shows to start');
+  assert.strictEqual(s.label(), 'Select all shown (4)', 'cards 1 and 5 in Doing, 6 and 7 in Done; the Archive is off to start');
 });
 
 test('the Map with a status off and an empty box: a press selects the cards it shows', async () => {
   const s = await open({ view: 'map' });
-  s.page.run(`toggleMapStatusFilter('todo')`);
-  s.page.run(`toggleMapStatusFilter('backlog')`);
+  s.page.run(`toggleStatusFilter('todo')`);
+  s.page.run(`toggleStatusFilter('backlog')`);
   s.press();
-  assert.deepStrictEqual(s.picked(), [1, 5, 6, 7, 8]);
+  assert.deepStrictEqual(s.picked(), [1, 5, 6, 7]);
 });
 
 test('switching the status back on takes the button away again', async () => {
   const s = await open({ view: 'map' });
-  s.page.run(`toggleMapStatusFilter('todo')`);
+  s.page.run(`toggleStatusFilter('todo')`);
   assert.strictEqual(s.shownButton(), true);
-  s.page.run(`toggleMapStatusFilter('todo')`);
+  s.page.run(`toggleStatusFilter('todo')`);
   assert.strictEqual(s.shownButton(), false);
 });
 
 test('a query with a status off counts as before: the matches among the shown', async () => {
   const s = await open({ view: 'map' });
-  s.page.run(`toggleMapStatusFilter('todo')`);
+  s.page.run(`toggleStatusFilter('todo')`);
   s.type('tags:ui');
   assert.strictEqual(s.label(), 'Select all shown (1)', 'card 5; card 2 is in the hidden Todo');
 });
 
-test('the Archive off alone on the Map, an empty box: the button shows and leaves the archive out', async () => {
+test('the Archive pill alone does not bring the button on the Map: it is off to start and on shows every card', async () => {
   const s = await open({ view: 'map' });
-  s.page.run(`toggleMapStatusFilter('archive')`);
-  assert.strictEqual(s.shownButton(), true);
-  assert.strictEqual(s.label(), 'Select all shown (7)');
+  assert.strictEqual(s.shownButton(), false);
+  s.page.run(`toggleStatusFilter('archive')`);
+  assert.strictEqual(s.shownButton(), false);
 });
 
 test('the Board has no Statuses section, so an empty box stays without the button', async () => {

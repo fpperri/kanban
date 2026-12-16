@@ -274,7 +274,7 @@ test('a match a status pill hides does not count as on screen, in the Calendar a
   const calendar = await pageIn('calendar');
   calendar.input.typed('orbit');
   assert.strictEqual(calendarAnchor(calendar), '2026-07-15', 'card 1 is on screen');
-  calendar.run(`toggleCalendarStatusFilter('doing')`);
+  calendar.run(`toggleStatusFilter('doing')`);
   calendar.clear.fire('click');
   calendar.input.typed('orbit');
   assert.strictEqual(calendarAnchor(calendar), '2031-06-02', 'the Doing pill hides card 1, so the nearest drawn match is card 2');
@@ -283,7 +283,7 @@ test('a match a status pill hides does not count as on screen, in the Calendar a
   gantt.run(`setGanttSubview('month')`);
   gantt.input.typed('orbit');
   assert.strictEqual(ganttAnchor(gantt), '2026-07-15');
-  gantt.run(`toggleGanttStatusFilter('doing')`);
+  gantt.run(`toggleStatusFilter('doing')`);
   gantt.clear.fire('click');
   gantt.input.typed('orbit');
   assert.strictEqual(ganttAnchor(gantt), '2031-06-02');
@@ -294,7 +294,7 @@ test('a match the Archive pill hides does not count as on screen; with the pill 
   off.input.typed('beacon');
   assert.strictEqual(calendarAnchor(off), '2031-06-02', 'archived card 9 sits in July but is not drawn');
   const on = await pageIn('calendar');
-  on.run('loadCalendarStatusFilter().archive = true');
+  on.run('loadStatusFilter().archive = true');
   on.input.typed('beacon');
   assert.strictEqual(calendarAnchor(on), '2026-07-15', 'drawn, so on screen');
 });

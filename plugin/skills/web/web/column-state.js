@@ -82,29 +82,40 @@ function boardPrefSave(storage, projectName, feature, value) {
   } catch (e) { /* storage unavailable/full: it just won't persist this session */ }
 }
 
-// --- map view status-filter ----------------------------------------
-// One show/hide toggle per column (the configured statuses in column order +
-// archive, the location pseudo-column — the map always includes archived
-// cards, see renderMapView). Same shape and merge discipline as the collapse
-// state above, persisted under its own feature key ('map.statusFilter' via
-// storageKey), default all ON: filtering is opt-in, a fresh board hides
-// nothing.
+// --- the status pills: one set for every view with pills ---------------------------------------
+// Every status on, Archive off, in every view. One set per board, persisted under 'statusFilter'.
 
-function defaultMapStatusFilter(columnIds) {
+function defaultStatusFilter(ids) {
   const out = {};
-  for (const id of columnIds || COLUMN_IDS) out[id] = true;
+  for (const id of ids || COLUMN_IDS) out[id] = id !== 'archive';
   return out;
 }
 
-function mergeMapStatusFilter(saved, ids) {
+function mergeStatusFilter(saved, ids) {
   const columnIds = ids || COLUMN_IDS;
-  const result = defaultMapStatusFilter(columnIds);
+  const result = defaultStatusFilter(columnIds);
   if (saved && typeof saved === 'object') {
     for (const id of columnIds) {
       if (typeof saved[id] === 'boolean') result[id] = saved[id];
     }
   }
   return result;
+}
+
+// The views that had a set of their own before the pills were shared, in the order a browser with
+// old sets looks through them when the view open last has none.
+const STATUS_FILTER_OLD_VIEWS = ['map', 'gantt', 'calendar', 'graph'];
+
+// The set a board starts from: the shared one when saved; else the old per-view set of the view open
+// last (lastView), else the first old set found in STATUS_FILTER_OLD_VIEWS order; else the defaults.
+// `saved` is the shared value or null, `old` the old values by view. fromOld tells the caller to
+// write the choice down, so from then on only the shared set is read.
+function startStatusFilter(saved, old, lastView, ids) {
+  if (saved && typeof saved === 'object') return { filter: mergeStatusFilter(saved, ids), fromOld: false };
+  const oldSet = (view) => (old && old[view] && typeof old[view] === 'object' ? old[view] : null);
+  const view = oldSet(lastView) ? lastView : STATUS_FILTER_OLD_VIEWS.find(oldSet);
+  if (!view) return { filter: mergeStatusFilter(null, ids), fromOld: false };
+  return { filter: mergeStatusFilter(old[view], ids), fromOld: true };
 }
 
 // Which toggle governs a card: archive for archived cards (a LOCATION beats
@@ -125,33 +136,6 @@ function mapFilterVisibleIds(cards, filter, statuses) {
   const f = filter && typeof filter === 'object' ? filter : {};
   if (!columnIdsFor(statuses).some((id) => f[id] === false)) return null;
   return new Set((cards || []).filter((c) => f[mapFilterColumn(c, statuses)] !== false).map((c) => c.id));
-}
-
-// --- the gantt's own default-filter shape ----------------------------------------------------------
-// Same merge discipline as defaultMapStatusFilter/mergeMapStatusFilter above,
-// but the Archive id defaults OFF instead of ON: every live status pill
-// defaults ON, while the Archive pill starts OFF so an unconfigured/fresh
-// board's gantt shows live work only until a human opts in. This is the one
-// thing that differs from the map's Archive pill (always ON by default — the
-// map has always included archived cards); reusing mergeMapStatusFilter
-// directly would default the archive key to true and flip the gantt's
-// default view.
-
-function defaultGanttStatusFilter(ids) {
-  const out = {};
-  for (const id of ids || COLUMN_IDS) out[id] = id !== 'archive';
-  return out;
-}
-
-function mergeGanttStatusFilter(saved, ids) {
-  const columnIds = ids || COLUMN_IDS;
-  const result = defaultGanttStatusFilter(columnIds);
-  if (saved && typeof saved === 'object') {
-    for (const id of columnIds) {
-      if (typeof saved[id] === 'boolean') result[id] = saved[id];
-    }
-  }
-  return result;
 }
 
 // --- the gantt's own visibility rule -----------------
@@ -178,12 +162,9 @@ function ganttFilterVisibleIds(cards, filter, statuses) {
 // --- pill interaction grammar — left toggle (flips one
 // pill), right SOLO. Right-click a pill: that status on, every
 // other off. Right-click again on an already-soloed pill (the only one ON):
-// restore ALL on ("viceversa"). One pure rule shared by all three
-// status-filter rows (map, gantt, calendar) — app.js's
-// solo*StatusFilter wrappers each feed it their own loaded filter + id list,
-// same as the existing toggle*StatusFilter wrappers do for the left-click
-// rule. A missing filter key counts as ON, same defensive convention as
-// mapFilterVisibleIds above.
+// restore ALL on ("viceversa"). One pure rule for the shared status pills — app.js's
+// soloStatusPill feeds it the loaded filter + id list. A missing filter key counts as ON, same
+// defensive convention as mapFilterVisibleIds above.
 function soloStatusFilter(filter, ids, col) {
   const columnIds = ids || COLUMN_IDS;
   if (!columnIds.includes(col)) return filter; // stale data-col from a column set that changed under the row — no-op, same guard as the toggle functions
@@ -316,8 +297,7 @@ if (typeof module !== 'undefined' && module.exports) {
     COLUMN_IDS, COLUMN_LABELS, DEFAULT_COLLAPSED, DEFAULT_STATUSES,
     liveStatuses, columnIdsFor, columnForStatus, columnLabel, defaultCollapsed,
     showsColumnAdd, storageKey, boardPrefLoad, boardPrefSave, mergeCollapsedState,
-    defaultMapStatusFilter, mergeMapStatusFilter, mapFilterColumn, mapFilterVisibleIds, ganttFilterVisibleIds, intersectVisibleIds,
-    defaultGanttStatusFilter, mergeGanttStatusFilter,
+    defaultStatusFilter, mergeStatusFilter, startStatusFilter, mapFilterColumn, mapFilterVisibleIds, ganttFilterVisibleIds, intersectVisibleIds,
     soloStatusFilter,
     MAP_SECTIONS, DEFAULT_MAP_SECTIONS_COLLAPSED, mergeMapSectionsCollapsed,
     ROLLUP_BAR_OPEN, ROLLUP_BAR_COLLAPSED, ROLLUP_BAR_MODES, mergeRollupBar, nextRollupBar,
@@ -337,14 +317,13 @@ if (typeof module !== 'undefined' && module.exports) {
   window.boardPrefLoad = boardPrefLoad;
   window.boardPrefSave = boardPrefSave;
   window.mergeCollapsedState = mergeCollapsedState;
-  window.defaultMapStatusFilter = defaultMapStatusFilter;
-  window.mergeMapStatusFilter = mergeMapStatusFilter;
+  window.defaultStatusFilter = defaultStatusFilter;
+  window.mergeStatusFilter = mergeStatusFilter;
+  window.startStatusFilter = startStatusFilter;
   window.mapFilterColumn = mapFilterColumn;
   window.mapFilterVisibleIds = mapFilterVisibleIds;
   window.ganttFilterVisibleIds = ganttFilterVisibleIds;
   window.intersectVisibleIds = intersectVisibleIds;
-  window.defaultGanttStatusFilter = defaultGanttStatusFilter;
-  window.mergeGanttStatusFilter = mergeGanttStatusFilter;
   window.soloStatusFilter = soloStatusFilter;
   window.MAP_SECTIONS = MAP_SECTIONS;
   window.DEFAULT_MAP_SECTIONS_COLLAPSED = DEFAULT_MAP_SECTIONS_COLLAPSED;

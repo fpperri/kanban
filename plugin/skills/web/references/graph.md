@@ -128,9 +128,9 @@ another ring, a sector or out of the Graph. The choices are kept per board in `l
 never clears the selection and never pauses the 5-second poll. Pressing Lines, Dependencies or Order never pans, zooms or
 re-fits the view, so a fan framed once keeps its place and **Fit** frames every card again.
 Pressing Unnested, which changes what the fan draws and what Fit frames, frames an untouched view again; a view the person has panned or zoomed stays where it is.
-The Graph draws no status pill row: its status pills sit in the search panel's Statuses section, as the Gantt's do. Left-click toggles a
+The Graph draws no status pill row: its status pills sit in the search panel's Statuses section, as the Gantt's do, and they are the same set: a pill changed in the Map, the Gantt or the Calendar shows here. Left-click toggles a
 status, right-click solos it (right-click the soloed pill to restore all), and the
-Archive pill is **off by default** (unlike the Map). A card whose parent is hidden
+Archive pill is **off by default**, as in every view. A card whose parent is hidden
 (archived, or filtered out by a pill) is drawn as a root, the top of its own sector, in the band of its slice. The search box hides nothing
 here but a `slice:` cut (see **Lighting**), and it spans live and archived cards alike. A count of cards
 and relations sits in the header; a board with nothing to draw says "No cards to show".
@@ -178,9 +178,7 @@ adds, a release over no dot changes nothing, and **Esc** while the button is dow
 capture listener, so the Esc never reaches the selection step). Below 4px it is a Shift+click; the **wheel** zooms at the pointer and the `−`, `+` and **Fit** buttons zoom
 about the centre or fit every card in the panel. Choosing a graph re-fits the view; after
 that a pan or zoom is kept, and an untouched view re-fits when the set of cards changes.
-Per board in `localStorage`: the graph choice under `graph.layout` and the status pills under
-`graph.statusFilter` (same defensive merge as the Gantt's: a saved value with no
-`archive` key merges in OFF), and in Tiers the option row's choices under `graph.options`.
+Per board in `localStorage`: the graph choice under `graph.layout`, and in Tiers the option row's choices under `graph.options`.
 The 5-second poll rebuilds the view and keeps the
 layout, pills, pan and zoom. `?view=graph` is a deep link to it. The Graph draws one of two graphs, chosen by the Hierarchy and Flow buttons in the toolbar at the top right of the drawing, whether the option panel is open or shut:
 **Hierarchy**, which is all of the above, and **Flow** (see `plugin/skills/web/references/graph-flow.md`).

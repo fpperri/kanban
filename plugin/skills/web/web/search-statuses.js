@@ -75,7 +75,7 @@ function renderSearchStatuses() {
   section.classList.toggle('hidden', !entry);
   applyStatusesFold();
   if (!entry) return;
-  const filter = entry.load();
+  const filter = loadStatusFilter();
   const doc = host.ownerDocument || document;
   syncKeyedChildren(host, 'col', boardColumnIds(), (col) => col,
     (col) => buildStatusPill(doc, view, col, filter[col] !== false),
@@ -88,23 +88,21 @@ const applyStatusesFold = statusesFold.apply;
 const toggleSearchStatusesFold = statusesFold.toggle;
 const foldSearchStatuses = statusesFold.set;
 
-// What the search chip adds for the view showing now: one name per status switched off, read through
-// the registry; none on the Board. Archive counts only when it is off against the view's default (the
-// Map shows it to start, the others hide it), so a view at its defaults adds nothing.
+// What the search chip adds for the view showing now: one name per status switched off; none on the
+// Board. Archive is off to start, so it adds nothing.
 function searchStatusesChipNames() {
-  const entry = STATUS_FILTERS[loadViewMode()];
-  if (!entry) return [];
-  const filter = entry.load();
+  if (!STATUS_FILTERS[loadViewMode()]) return [];
+  const filter = loadStatusFilter();
   return boardColumnIds()
-    .filter((col) => filter[col] === false && (col !== 'archive' || entry.archiveDefault))
+    .filter((col) => filter[col] === false && col !== 'archive')
     .map((col) => `${columnLabel(col).toLowerCase()} hidden`);
 }
 
-// What a tap ('toggle') or a right-click ('solo') on a pill does: the registry's own call for the
-// view showing now.
+// What a tap ('toggle') or a right-click ('solo') on a pill does, in a view that has pills.
 function applyStatusGesture(gesture, button) {
-  const entry = STATUS_FILTERS[loadViewMode()];
-  if (entry && !(button.dataset.col === 'archive' && archiveAbsent())) entry[gesture](button.dataset.col);
+  if (STATUS_FILTERS[loadViewMode()] && !(button.dataset.col === 'archive' && archiveAbsent())) {
+    (gesture === 'toggle' ? toggleStatusFilter : soloStatusPill)(button.dataset.col);
+  }
 }
 
 function onStatusPillClick(e) {

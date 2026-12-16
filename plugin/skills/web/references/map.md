@@ -81,7 +81,7 @@ doesn't share a channel with the archived grey. Cycles in `waiting_for` render a
 visibly distinct amber curved "back edge" rather than hanging the layout.
 **Status-filter row** — the Map draws no pill row of its own: its status pills sit in the search panel's Statuses section, which keeps the guarantee that a control is always left to turn a status back on. One toggle pill per board column (the configured statuses in
 column order + Archive, the location pseudo-column), each led by a dot in its column's
-color (hollow, with the label struck through, when the pill is off) — all ON by default, and the section is there even when everything is filtered out (so a toggle can always be turned back on). These are the glossary's **status pills**: they
+color (hollow, with the label struck through, when the pill is off) — every status ON and Archive OFF to start, one set for the Map, the Gantt, the Calendar and the Graph (a pill changed in one view shows in all of them), and the section is there even when everything is filtered out (so a toggle can always be turned back on). These are the glossary's **status pills**: they
 hide cards, and they are not the search panel's pills, which are queries (see **Search panel** in docs/web.md).
 **Pill interaction grammar, shared by
 every status-filter row in the app** (this one, the gantt's, the calendar's and the graph's):
@@ -93,8 +93,8 @@ the shared right-click bulk menu untouched. Each pill is a button with `aria-pre
 and a visible focus ring, and focus stays on the pill after a toggle, a solo or a fold. A pill OFF hides that column's cards from
 the map: an unlisted on-disk status follows the FIRST column's pill (the catch-all —
 exactly where the board files the card) and archived cards follow the Archive pill
-regardless of their parked status. The choice persists per board in `localStorage`
-(`map.statusFilter`, merged defensively like collapse/sort state) and composes with
+regardless of their parked status, so the Map leaves the archive out until the Archive pill is on. The choice persists per board in `localStorage`
+(`statusFilter`, merged defensively like collapse/sort state) and composes with
 search by **intersection** — a card stays visible only when both agree. The active
 search query filters the map exactly as it filters the board: matching cards are full
 nodes; the map draws only the cards the filters show. A card hidden by either filter is not drawn at all, whatever a
