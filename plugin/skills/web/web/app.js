@@ -810,7 +810,7 @@ function viewCardIds(withSearch) {
   } else if (mode === 'map') {
     visible = intersectVisibleIds(searchIds, mapFilterVisibleIds(pool, loadStatusFilter(), state.statuses));
   } else if (mode === 'gantt' || mode === 'calendar') {
-    const shown = viewShownCards(timelineViewInput(mode === 'gantt' ? loadStatusFilter() : loadStatusFilter(), searchIds));
+    const shown = viewShownCards(timelineViewInput(loadStatusFilter(), searchIds));
     visible = new Set(shown.live.concat(shown.archived).filter(cardIsScheduled).map((c) => c.id));
   } else {
     const collapsed = onPhoneLayout() ? {} : loadCollapsedColumns(); // the phone Board draws a status collapsed on the desktop
