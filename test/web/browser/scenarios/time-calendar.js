@@ -15,7 +15,7 @@
 // click on a day's head goes to Audit. On the phone one day shows, and a finger drags a red line.
 //
 // Page globals this scenario reads (listed in test/web/browser-globals.test.js):
-// state, localTodayStr, renderBoard, timeUi, tcUi, isDragging, autoRefreshTick, notesUi.
+// state, localTodayStr, renderBoard, timeUi, tcUi, isDragging, autoRefreshTick, notesUi, iterationSaveChoice.
 
 const { holdDown, moveHeld, liftUp } = require('../steps');
 

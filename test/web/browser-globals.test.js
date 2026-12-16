@@ -36,6 +36,7 @@ const PAGE_GLOBALS = [
   'hoveredId',
   'isDragging',
   'isolateNow',
+  'iterationSaveChoice',
   'loadBoard',
   'menuSubject',
   'loadViewMode',

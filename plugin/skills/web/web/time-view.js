@@ -171,7 +171,7 @@ const TIME_KIND_LABELS = { week: 'Week', iteration: 'Iteration', dates: 'Dates' 
 
 // What the page says when it was built without part of the board, '' for the desk's page and a whole one.
 function timeBuiltWords() {
-  return kanbanTimeModel.timeBuiltWords({ query: state.snapshotQuery, archiveHeld: state.archiveHeld });
+  return kanbanTimeModel.timeBuiltWords({ query: snapshotQueryNow, archiveHeld: state.archiveHeld });
 }
 
 function timeBarHtml(ctx, outside) {
