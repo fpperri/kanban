@@ -100,9 +100,24 @@ const timeCalendarModule = (() => {
     return out;
   }
 
-  // What a drag of a span's far edge to `min` writes: the note takes a written duration up to there.
+  // What a drag of a span's far edge to `min` writes: the note takes a written duration that holds the filled time
+  // up to there and no more. Time outside work time between two spans is no filled time, so it is not logged by
+  // the drag: the duration is what the note logged plus the filled minutes of its spans on that side, up to `min`.
+  // The edge's own rules (a quarter hour at least, inside the day) decide whether and where it lands.
   function tcSpanFields(line, span, min) {
-    return span.logs ? tcEdgeFields(line, span.edge, min) : null;
+    if (!span.logs) return null;
+    const fields = tcEdgeFields(line, span.edge, min);
+    if (!fields) return null;
+    const to = tcEdgeTarget(line, span.edge, min);
+    const own = line.note ? durations.parseDuration(line.note.duration || '') || 0 : 0;
+    const end = line.start + own;
+    if (span.side === 'after' ? to <= end : to >= line.start) return fields;
+    const taken = tcSpans(line).filter((s) => s.side === span.side)
+      .reduce((n, s) => n + (span.side === 'after' ? Math.max(0, Math.min(s.to, to) - s.from) : Math.max(0, s.to - Math.max(s.from, to))), 0)
+      + (span.side === 'after' ? Math.max(0, to - span.to) : Math.max(0, span.from - to));
+    const duration = durations.formatDuration(own + taken);
+    if (span.side === 'after') return own + taken === own ? null : { duration };
+    return { ...fields, duration };
   }
 
   // A card's colour: one slot of the page's palette (--hash-a to --hash-h), the same every time; none for a note

@@ -280,3 +280,22 @@ test('a day that is changed is one with a change on file, however alike its hour
   assert.strictEqual(cal.tcDayChanged(null, '2026-12-16'), false);
   assert.ok(work.workRanges(workTime, '2026-12-17'));
 });
+
+test('dragging the far edge of a span that goes on after lunch logs the filled time up to there, not the lunch hour', () => {
+  const [line] = linesOf([note('7', '10:30')]);
+  assert.deepStrictEqual(cal.tcSpans(line).map((s) => [s.from, s.to]), [[h(10, 30), h(12)], [h(13), h(17)]]);
+  const after = cal.tcSpans(line)[1];
+  assert.deepStrictEqual(cal.tcSpanFields(line, after, h(13, 30)), { duration: '2h' }, '1h30m before lunch and half an hour after it');
+  assert.deepStrictEqual(cal.tcSpanFields(line, after, h(14)), { duration: '2h30m' });
+  assert.deepStrictEqual(cal.tcSpanFields(line, cal.tcSpans(line)[0], h(11, 30)), { duration: '1h' }, 'before lunch nothing is skipped');
+  assert.deepStrictEqual(cal.tcSpanFields(line, after, h(12, 30)), { duration: '1h30m' }, 'a drop in the lunch hour logs up to the start of it');
+});
+
+test('a note that logged time already adds the filled time after it, and a span before it adds what lies after the drop', () => {
+  const [line] = linesOf([note('7', '11:00', '30m')], { fill: 'all' });
+  const after = cal.tcSpans(line).find((s) => s.side === 'after' && s.from >= h(13));
+  assert.deepStrictEqual(cal.tcSpanFields(line, after, h(14)), { duration: '2h' }, '30m written, 30m filled before lunch, 1h after it');
+  const lines = linesOf([note('3', '09:00'), note('7', '14:00')], { mode: 'before' });
+  const before = cal.tcSpans(lines[1]);
+  assert.deepStrictEqual(cal.tcSpanFields(lines[1], before[0], h(11)), { at: '11:00', duration: '2h' }, '11:00 to 12:00 and 13:00 to 14:00');
+});
