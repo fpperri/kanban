@@ -465,6 +465,7 @@ function notesBuild() {
   u.foot = notesEl('div', 'np-foot');
   u.fsBtn = notesButton('icon-btn np-fs-btn', '', '', () => toggleModalFullscreen('notes')); // app.js applyModalFullscreen gives it its icon, label and pressed state
   u.fsBtn.id = 'notes-fullscreen-btn';
+  notesFsHoverWire();
   u.placeBtn = notesButton('icon-btn np-place-btn', '', '', () => notesPlaceMenuToggle());
   u.placeBtn.setAttribute('aria-haspopup', 'menu');
   u.placeBtn.setAttribute('aria-expanded', 'false');
@@ -715,17 +716,39 @@ function notesPlaceMenuToggle() {
   else notesPlaceMenuOpen();
 }
 
+// The full screen button's rest shows the Place menu under it (notes-place-hover.js has the waits): a mouse or
+// a pen only, from the width the palette has a choice, and never over a menu the place button opened. A press
+// on the button is the click that toggles full screen, with no menu.
+const notesPlaceHover = notePlaceHover({
+  show: () => {
+    const u = notesUi;
+    if (u.placeMenu || u.placeBtn.hidden || notesFullscreenLocked() !== null || !notesOnTop()) return;
+    notesPlaceMenuOpen(true);
+  },
+  hide: () => { if (notesUi.placeMenu && notesUi.placeMenu.hover) notesPlaceMenuClose(false); },
+  isOpen: () => !!notesUi.placeMenu && notesUi.placeMenu.hover,
+});
+
+function notesFsHoverWire() {
+  const b = notesUi.fsBtn;
+  const mouse = (e) => e.pointerType === 'mouse' || e.pointerType === 'pen';
+  b.addEventListener('pointerenter', (e) => { if (mouse(e)) notesPlaceHover.enter(); });
+  b.addEventListener('pointerleave', (e) => { if (mouse(e)) notesPlaceHover.leave(); });
+  b.addEventListener('pointerdown', () => notesPlaceHover.press());
+}
+
 function notesPlaceMenuClose(refocus) {
   const u = notesUi;
   const m = u.placeMenu;
   if (!m) return;
   u.placeMenu = null;
+  notesPlaceHover.cancel();
   m.el.remove();
   u.placeBtn.setAttribute('aria-expanded', 'false');
   if (refocus && !u.placeBtn.hidden) u.placeBtn.focus();
 }
 
-function notesPlaceMenuOpen() {
+function notesPlaceMenuOpen(hover) {
   const u = notesUi;
   notesMenuClose();
   hideContextMenu(); // app.js: the card menu closes on a click, which a right-click never makes
@@ -757,18 +780,22 @@ function notesPlaceMenuOpen() {
   el.append(notesEl('div', 'np-place-title', 'Place'), ...places, sep, full);
   document.body.append(el);
   const items = [...places, full];
-  u.placeMenu = { el, items };
+  u.placeMenu = { el, items, hover: !!hover };
   u.placeBtn.setAttribute('aria-expanded', 'true');
-  const at = u.placeBtn.getBoundingClientRect();
+  if (hover) {
+    el.addEventListener('pointerenter', () => notesPlaceHover.enter());
+    el.addEventListener('pointerleave', () => notesPlaceHover.leave());
+  }
+  const at = (hover ? u.fsBtn : u.placeBtn).getBoundingClientRect();
   const rect = el.getBoundingClientRect();
   el.style.left = `${Math.max(4, Math.min(at.left, window.innerWidth - rect.width - 8))}px`;
   el.style.top = `${Math.max(4, Math.min(at.bottom + 4, window.innerHeight - rect.height - 8))}px`;
-  items[NOTES_PLACES.findIndex(([name]) => name === place)].focus();
+  if (!hover) items[NOTES_PLACES.findIndex(([name]) => name === place)].focus(); // a menu the pointer opened leaves the typing where it is
 }
 
 function onNotesPlaceMenuKey(e) {
   const m = notesUi.placeMenu;
-  if (!m) return;
+  if (!m || (m.hover && !m.el.contains(document.activeElement))) return;
   if (e.key === 'Enter' && e.altKey) return; // Alt+Enter is the page's full screen key, whatever has the focus
   if (e.key === 'Enter' || e.key === ' ') { e.stopPropagation(); return; } // the focused item's own press
   e.preventDefault();
