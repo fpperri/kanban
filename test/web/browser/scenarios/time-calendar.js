@@ -35,7 +35,7 @@ const toastText = `document.getElementById('toast').textContent`;
 module.exports = {
   name: 'time-calendar',
   board: 'time',
-  timeoutMs: 150000,
+  timeoutMs: 120000,
   async run(page) {
     const { ev, send, open, waitFor, centre, click, check, mouse, key, sleep, shot } = page;
     const clickOn = async (sel) => {
