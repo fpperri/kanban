@@ -94,6 +94,35 @@ const workTimePct = (min) => {
   return `${((Math.min(to, Math.max(from, min)) - from) / (to - from)) * 100}%`;
 };
 
+// Where a piece of a row sits along its track. The page's CSP allows no style attribute, so the markup says
+// the minutes (data-pl="bar:from:to", "grab:at", "tag:middle", "mark:at") and these set the styles once it
+// is drawn, the way a drag moves them.
+function workTimeSetBar(bar, from, to) {
+  bar.style.left = workTimePct(from);
+  bar.style.width = `calc(${workTimePct(to)} - ${workTimePct(from)})`;
+}
+
+function workTimeSetGrab(grab, at) {
+  grab.style.left = `calc(${workTimePct(at)} - var(--wt-grab-half))`;
+  grab.setAttribute('aria-valuenow', String(at));
+  grab.setAttribute('aria-valuetext', workTimeHhmm(at));
+}
+
+function workTimeSetTag(tag, from, to) {
+  tag.style.left = `clamp(66px, ${workTimePct((from + to) / 2)}, calc(100% - 66px))`;
+  tag.firstChild.textContent = `${workTimeHhmm(from)} to ${workTimeHhmm(to)}`;
+}
+
+function workTimePlace(root) {
+  for (const el of root.querySelectorAll('[data-pl]')) {
+    const [kind, a, b] = el.dataset.pl.split(':');
+    if (kind === 'bar') workTimeSetBar(el, Number(a), Number(b));
+    else if (kind === 'grab') workTimeSetGrab(el, Number(a));
+    else if (kind === 'tag') workTimeSetTag(el, Number(a), Number(b));
+    else if (kind === 'mark') el.style.left = workTimePct(Number(a));
+  }
+}
+
 // One bar of a row: the bar itself, then the two red ends a drag takes hold of, then, on the picked one, its
 // times with a × over it.
 function workTimeBarHtml(edit, key, ranges, i, dead) {
@@ -103,9 +132,9 @@ function workTimeBarHtml(edit, key, ranges, i, dead) {
   const id = `${key}:${i}`;
   const on = workTimeUi.picked === id;
   const last = ranges.length === 1;
-  const grabs = [0, 1].map((end) => `<div class="wt-grab" role="slider" tabindex="0" aria-label="${name} range ${i + 1} ${end ? 'end' : 'start'}" aria-valuemin="0" aria-valuemax="1440" aria-valuenow="${ranges[i][end]}" aria-valuetext="${workTimeHhmm(ranges[i][end])}" data-wk="g:${id}:${end}" data-key="${key}" data-i="${i}" data-end="${end}" style="left:calc(${workTimePct(ranges[i][end])} - var(--wt-grab-half))" ${dead ? 'aria-disabled="true"' : ''} ${workTimeAttrs()}></div>`).join('');
-  const tag = on ? `<span class="wt-tag" style="left:clamp(66px, ${workTimePct((r0 + r1) / 2)}, calc(100% - 66px))">${said}${key === 'usual' && last ? '' : workTimeButtonHtml('drop', `x:${id}`, '&times;', { data: { key, i }, label: `Remove ${name} ${said}`, dead, cls: 'wt-x-tag' })}</span>` : '';
-  return `<div class="wt-bar${on ? ' on' : ''}" role="button" tabindex="0" aria-pressed="${on}" aria-label="${name} ${said}" data-wt="pick" data-wk="bar:${id}" data-key="${key}" data-i="${i}" style="left:${workTimePct(r0)};width:calc(${workTimePct(r1)} - ${workTimePct(r0)})" ${workTimeAttrs()}></div>${grabs}${tag}`;
+  const grabs = [0, 1].map((end) => `<div class="wt-grab" role="slider" tabindex="0" aria-label="${name} range ${i + 1} ${end ? 'end' : 'start'}" aria-valuemin="0" aria-valuemax="1440" aria-valuenow="${ranges[i][end]}" aria-valuetext="${workTimeHhmm(ranges[i][end])}" data-wk="g:${id}:${end}" data-key="${key}" data-i="${i}" data-end="${end}" data-pl="grab:${ranges[i][end]}" ${dead ? 'aria-disabled="true"' : ''} ${workTimeAttrs()}></div>`).join('');
+  const tag = on ? `<span class="wt-tag" data-pl="tag:${r0}:${r1}">${said}${key === 'usual' && last ? '' : workTimeButtonHtml('drop', `x:${id}`, '&times;', { data: { key, i }, label: `Remove ${name} ${said}`, dead, cls: 'wt-x-tag' })}</span>` : '';
+  return `<div class="wt-bar${on ? ' on' : ''}" role="button" tabindex="0" aria-pressed="${on}" aria-label="${name} ${said}" data-wt="pick" data-wk="bar:${id}" data-key="${key}" data-i="${i}" data-pl="bar:${r0}:${r1}" ${workTimeAttrs()}></div>${grabs}${tag}`;
 }
 
 function workTimeRowHtml(edit, held, key, dead) {
@@ -125,7 +154,7 @@ function workTimeStripHtml(edit, held, dead) {
   const [from, to] = edit.HOURS_SCALE;
   const hours = [];
   for (let h = Math.ceil(from / 180) * 3; h * 60 < to; h += 3) hours.push(h);
-  return `<div class="wt-strip"><div class="wt-srow wt-sscale"><span></span><div class="wt-scale" aria-hidden="true">${hours.map((h) => `<span style="left:${workTimePct(h * 60)}">${h}</span>`).join('')}</div><span></span></div>`
+  return `<div class="wt-strip"><div class="wt-srow wt-sscale"><span></span><div class="wt-scale" aria-hidden="true">${hours.map((h) => `<span data-pl="mark:${h * 60}">${h}</span>`).join('')}</div><span></span></div>`
     + [workTimeRowHtml(edit, held, 'usual', dead), ...edit.HOURS_WEEK.map((d) => workTimeRowHtml(edit, held, d, dead))].join('')
     + '</div><p class="prefs-hint" id="wt-strip-help">Drag a red end to move it. + adds a range. Click a range to see its times and remove it with &times; or Delete. A weekday you change stops following Usual.</p>';
 }
@@ -143,12 +172,18 @@ function workTimeHtml() {
     + `${workTimeUi.error ? `<p class="prefs-error" role="alert" data-wt-error>${escapeHtml(workTimeUi.error)}</p>` : ''}</div>`;
 }
 
-// Draws the editor again from what the board holds, the focused control found again by its key.
-function workTimeDraw(editor) {
+// Draws the editor again from what the board holds, the focused control found again by its key. A draw that
+// would change nothing leaves the controls as they are (a press that began on one still ends on it), unless
+// `force`: a field a person typed into is drawn again from the board even when the board holds what it held.
+function workTimeDraw(editor, force) {
   if (workTimeUi.drag) return;
+  const html = workTimeHtml();
+  if (!force && editor.wtHtml === html) return;
+  editor.wtHtml = html;
   const active = document.activeElement;
   const keep = active && active.dataset && editor.contains(active) ? active.dataset.wk || null : null;
-  editor.innerHTML = workTimeHtml();
+  editor.innerHTML = html;
+  workTimePlace(editor);
   if (!keep) return;
   const again = [...editor.querySelectorAll('[data-wk]')].find((el) => el.dataset.wk === keep);
   if (again && !again.disabled) again.focus({ preventScroll: true });
@@ -172,13 +207,13 @@ async function workTimeRun(op) {
   const stays = out.entry && ['move', 'time'].includes(op.do) && edit.hoursRanges(out.entry, op.key).length === edit.hoursRanges(held, op.key).length;
   if (!stays) workTimeUi.picked = null;
   if (out.problem) workTimeUi.error = out.problem;
-  else if (!out.same) await timeSaves().workHours(edit.hoursBody(monday, out.entry), edit.hoursSay(out.said, edit.hoursFirst(state.workTime, monday)));
-  workTimeEditorRedraw();
+  else if (!out.same) { await timeSaves().workHours(edit.hoursBody(monday, out.entry), edit.hoursSay(out.said, edit.hoursFirst(state.workTime, monday))); return; }
+  workTimeEditorRedraw(true);
 }
 
-function workTimeEditorRedraw() {
+function workTimeEditorRedraw(force) {
   const editor = workTimeEditorEl();
-  if (editor && editor.dataset.wired === 'yes' && state.workTime) workTimeDraw(editor);
+  if (editor && editor.dataset.wired === 'yes' && state.workTime) workTimeDraw(editor, force);
 }
 
 // What the Time view's saves tell the editor: a save went in (the hours are the board's now), a refusal
@@ -195,7 +230,7 @@ const workTimeNumber = (v) => (v === 'usual' ? v : Number(v));
 
 function workTimeBad(editor, text) {
   workTimeUi.error = `"${text}" is not a time. Type it like 09:00.`;
-  workTimeDraw(editor);
+  workTimeDraw(editor, true);
 }
 
 function workTimeOnChange(editor, e) {
@@ -274,27 +309,17 @@ function workTimeOnKey(editor, e) {
 // Where the ranges of a row are drawn while an end is dragged: only the styles move, so the pointer stays
 // with the element that holds it. The save is made when the end is let go.
 function workTimePaintRow(track, ranges) {
-  const [from, to] = kanbanWorkTimeEdit.HOURS_SCALE;
   ranges.forEach((r, i) => {
     const bar = track.querySelector(`.wt-bar[data-i="${i}"]`);
-    if (bar) { bar.style.left = workTimePct(r[0]); bar.style.width = `calc(${workTimePct(r[1])} - ${workTimePct(r[0])})`; }
+    if (bar) workTimeSetBar(bar, r[0], r[1]);
     [0, 1].forEach((end) => {
       const grab = track.querySelector(`.wt-grab[data-i="${i}"][data-end="${end}"]`);
-      if (!grab) return;
-      grab.style.left = `calc(${workTimePct(r[end])} - var(--wt-grab-half))`;
-      grab.setAttribute('aria-valuenow', String(r[end]));
-      grab.setAttribute('aria-valuetext', workTimeHhmm(r[end]));
+      if (grab) workTimeSetGrab(grab, r[end]);
     });
   });
   const tag = track.querySelector('.wt-tag');
-  if (tag && workTimeUi.picked) {
-    const r = ranges[Number(workTimeUi.picked.split(':')[1])];
-    if (r) {
-      tag.style.left = `clamp(66px, ${workTimePct((r[0] + r[1]) / 2)}, calc(100% - 66px))`;
-      tag.firstChild.textContent = `${workTimeHhmm(r[0])} to ${workTimeHhmm(r[1])}`;
-    }
-  }
-  return [from, to];
+  const r = tag && workTimeUi.picked ? ranges[Number(workTimeUi.picked.split(':')[1])] : null;
+  if (r) workTimeSetTag(tag, r[0], r[1]);
 }
 
 function workTimeDragStart(editor, e) {
@@ -330,7 +355,7 @@ function workTimeDragEnd(editor, cancel) {
   if (!d) return;
   workTimeUi.drag = null;
   try { d.track.releasePointerCapture(d.pointerId); } catch (_) { /* already let go */ }
-  if (cancel || !d.moved) { workTimeDraw(editor); return; }
+  if (cancel || !d.moved) { workTimeDraw(editor, true); return; }
   workTimeChange({ do: 'move', key: d.key, i: d.i, end: d.end, to: d.to });
 }
 
@@ -353,5 +378,7 @@ function workTimeEditorFill(editor) {
   if (!state.workTime) return;
   workTimeEnsure();
   if (editor.dataset.wired !== 'yes') workTimeWire(editor);
-  editor.innerHTML = workTimeHtml();
+  editor.wtHtml = workTimeHtml();
+  editor.innerHTML = editor.wtHtml;
+  workTimePlace(editor);
 }

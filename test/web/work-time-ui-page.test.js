@@ -111,6 +111,19 @@ test('a picked bar shows its two times with a ×, and the last range of the usua
   assert.match(html(one), /09:00 to 17:00<button[^>]*aria-label="Remove Every Monday 09:00 to 17:00"/, 'a weekday\'s last range can go: it is a day off then');
 });
 
+test('the markup has no style attribute, which the page\'s CSP blocks: the places are data the script sets once drawn', async () => {
+  const page = await pageOn({ stored: { 'kanban.plan.work-time.look': 'strip' } });
+  page.run("workTimeUi.picked = 'usual:0'");
+  const strip = html(page);
+  assert.ok(!/\sstyle=/.test(strip));
+  assert.match(strip, /data-pl="bar:540:720"/);
+  assert.match(strip, /data-pl="grab:720"/);
+  assert.match(strip, /data-pl="tag:540:720"/);
+  assert.match(strip, /data-pl="mark:360"[^>]*>6</);
+  page.run("workTimeUi.look = 'steps'");
+  assert.ok(!/\sstyle=/.test(html(page)));
+});
+
 test('a day that is off draws its row without a bar, and a day with its own hours has Back to usual hours under its row', async () => {
   const page = await pageOn({ workTime: { hours: [{ from: MONDAY, usual: USUAL, days: [1, 2, 3, 4, 5], own: { 5: [[540, 720]] } }], changed: {}, version: 'v1' }, stored: { 'kanban.plan.work-time.look': 'strip' } });
   const out = html(page);
