@@ -283,3 +283,13 @@ test('a logbook folder written by hand outside the board is read and written', (
   assert.deepStrictEqual(fs.readdirSync(out), ['2026.10.16.0007.logbook.md']);
   assert.strictEqual(lb.listNotes(dir)[0].note, 'outside');
 });
+
+test('a note written again with the same fields lands in the same day file, right after the original when no other note shares its time', () => {
+  const dir = tmpBoard();
+  const first = lb.addNote(dir, { day: '2026-10-16', target: '7', at: '10:30', duration: '45m', by: '@afk', note: 'review' });
+  lb.addNote(dir, { day: '2026-10-16', target: '7', at: '11:00', note: 'later' });
+  const copy = lb.addNote(dir, { day: '2026-10-16', target: '7', at: '10:30', duration: '45m', by: '@afk', note: 'review' });
+  assert.strictEqual(copy.file, first.file);
+  assert.strictEqual(copy.index, first.index + 1);
+  assert.deepStrictEqual(lb.listNotes(dir).map((n) => n.note), ['review', 'review', 'later']);
+});
