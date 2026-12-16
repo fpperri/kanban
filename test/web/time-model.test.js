@@ -1,0 +1,196 @@
+const { test } = require('node:test');
+const assert = require('node:assert');
+const count = require('../../plugin/skills/web/web/time-count');
+const m = require('../../plugin/skills/web/web/time-model');
+
+const kindOf = (t) => (t === 'I2' ? 'group' : 'card');
+const note = (target, at, duration, extra = {}) => ({ target, at, duration: duration || null, by: '@human', audit: null, ...extra });
+const DAYS = ['2026-12-14', '2026-12-15'];
+const DAY = [[8 * 60, 12 * 60], [13 * 60, 17 * 60]];
+const lines = (notes, opts = {}) => count.timeCountDay(notes, { ranges: DAY, fill: 'never', ...opts });
+
+function board() {
+  const linesByDay = {
+    '2026-12-14': lines([note('3', '09:00', '1h'), note('7', '10:00', '30m'), note('I2', '11:00', '15m'), note('', '11:30', '45m')]),
+    '2026-12-15': lines([note('3', '09:00', '2h'), note('7', '14:00', '1h')]),
+  };
+  const rows = count.timeRows(DAYS.map((day) => ({ day, lines: linesByDay[day] })), kindOf);
+  return { linesByDay, rows };
+}
+
+test('hours are written the way a duration is, and 0m for none', () => {
+  assert.strictEqual(m.timeHours(0), '0m');
+  assert.strictEqual(m.timeHours(45), '45m');
+  assert.strictEqual(m.timeHours(90), '1h30m');
+  assert.strictEqual(m.timeHours(-5), '0m');
+});
+
+test('no filter leaves no set at all', () => {
+  const { rows } = board();
+  assert.strictEqual(m.timeShownTargets(rows, {}), null);
+  assert.strictEqual(m.timeShownTargets(rows, { cardIds: null, searchIds: null }), null);
+});
+
+test('cards stay when the pills, the iteration and the box leave them, and go otherwise', () => {
+  const { rows } = board();
+  const shown = m.timeShownTargets(rows, { cardIds: new Set([3]) });
+  assert.deepStrictEqual([...shown].sort(), ['', '3', 'I2']);
+});
+
+test('group rows and the loose row stay under the pills and the iteration cut', () => {
+  const { rows } = board();
+  const shown = m.timeShownTargets(rows, { cardIds: new Set(), searchIds: null });
+  assert.deepStrictEqual([...shown].sort(), ['', 'I2'], 'every card is cut and the other two rows stay');
+});
+
+test('an isolating search takes the loose row out and keeps a group that has a card it matches', () => {
+  const { rows } = board();
+  const cardsOf = (g) => (g === 'I2' ? [7, 9] : []);
+  const matches = m.timeShownTargets(rows, { cardIds: new Set([7]), searchIds: new Set([7]), cardsOf });
+  assert.deepStrictEqual([...matches].sort(), ['7', 'I2']);
+  const none = m.timeShownTargets(rows, { cardIds: new Set([3]), searchIds: new Set([3]), cardsOf });
+  assert.deepStrictEqual([...none].sort(), ['3'], 'the group lists no card the box matches');
+});
+
+test('ids are read as the board reads them, numbers or text', () => {
+  const { rows } = board();
+  assert.deepStrictEqual([...m.timeShownTargets(rows, { cardIds: ['3', 7] })].sort(), ['', '3', '7', 'I2']);
+});
+
+test('the split puts the hours of the rows a filter hides outside, and the shown rows keep their own', () => {
+  const { rows } = board();
+  const shown = m.timeShownTargets(rows, { cardIds: new Set([3]) });
+  const summary = m.timeSummary(DAYS, count.timeSplit(rows, shown));
+  assert.deepStrictEqual(summary.rows.map((r) => r.target), ['3', 'I2', '']);
+  assert.deepStrictEqual(summary.outside, { logged: 90, filled: 0 }, 'card 7: 30m and 1h');
+  assert.strictEqual(summary.filtered, true);
+  assert.deepStrictEqual(summary.total, { logged: 60 + 120 + 15 + 45, filled: 0 });
+});
+
+test('the day totals add up what the shown rows say, a day with none is zero', () => {
+  const { rows } = board();
+  const summary = m.timeSummary([...DAYS, '2026-12-16'], count.timeSplit(rows, null));
+  assert.deepStrictEqual(summary.dayTotals['2026-12-14'], { logged: 60 + 30 + 15 + 45, filled: 0 });
+  assert.deepStrictEqual(summary.dayTotals['2026-12-15'], { logged: 180, filled: 0 });
+  assert.deepStrictEqual(summary.dayTotals['2026-12-16'], { logged: 0, filled: 0 });
+  assert.deepStrictEqual(summary.total, { logged: 330, filled: 0 });
+  assert.strictEqual(summary.filtered, false);
+});
+
+test('the count comes first: the totals of the shown and the hours outside make the whole', () => {
+  const { rows } = board();
+  const all = m.timeSummary(DAYS, count.timeSplit(rows, null)).total;
+  const part = m.timeSummary(DAYS, count.timeSplit(rows, m.timeShownTargets(rows, { cardIds: new Set([7]) })));
+  assert.strictEqual(part.total.logged + part.outside.logged, all.logged);
+});
+
+test('filled time is its own number beside the logged time', () => {
+  const l = lines([note('3', '09:00'), note('7', '10:00', '30m')], { fill: 'open' });
+  const rows = count.timeRows([{ day: DAYS[0], lines: l }], kindOf);
+  const summary = m.timeSummary(DAYS, count.timeSplit(rows, null));
+  const three = summary.rows.find((r) => r.target === '3');
+  assert.deepStrictEqual([three.logged, three.filled], [0, 60]);
+});
+
+test('a cell reads logged time, filled time or both, and nothing for none', () => {
+  assert.strictEqual(m.timeCellText(null), '');
+  assert.strictEqual(m.timeCellText({ logged: 0, filled: 0 }), '');
+  assert.strictEqual(m.timeCellText({ logged: 90, filled: 0 }), '1h30m');
+  assert.strictEqual(m.timeCellText({ logged: 0, filled: 45 }), '45m filled');
+  assert.strictEqual(m.timeCellText({ logged: 90, filled: 45 }), '1h30m + 45m filled');
+});
+
+test('the notes that need a look: one about no card and one outside work time, each once, in day order', () => {
+  const l = {
+    '2026-12-14': lines([note('3', '09:00', '1h'), note('', '10:00', '30m'), note('7', '03:45', '15m')]),
+    '2026-12-15': lines([note('9', '18:00', '1h'), note('', '18:30', '15m')]),
+  };
+  const looks = m.timeLooks(DAYS, l, null);
+  assert.deepStrictEqual(looks.map((k) => [k.day, k.line.note.at, k.why]), [
+    ['2026-12-14', '03:45', ['outside work time']],
+    ['2026-12-14', '10:00', ['no card']],
+    ['2026-12-15', '18:00', ['outside work time']],
+    ['2026-12-15', '18:30', ['no card', 'outside work time']],
+  ]);
+});
+
+test('a note marked fine has its warnings dismissed, and an ignored one is no line at all', () => {
+  const l = { '2026-12-14': lines([note('', '10:00', '30m', { audit: 'fine' }), note('', '11:00', '30m', { audit: 'ignored' }), note('7', '03:45', '15m', { audit: 'fine' })]) };
+  assert.deepStrictEqual(m.timeLooks(DAYS, l, null), []);
+});
+
+test('with work time off nothing is outside, so only the loose notes need a look', () => {
+  const l = { '2026-12-14': count.timeCountDay([note('7', '03:45', '15m'), note('', '10:00', '30m')], { ranges: null }) };
+  assert.deepStrictEqual(m.timeLooks(DAYS, l, null).map((k) => k.why), [['no card']]);
+});
+
+test('the looks follow the rows a filter leaves', () => {
+  const l = { '2026-12-14': lines([note('', '10:00', '30m'), note('7', '03:45', '15m')]) };
+  assert.strictEqual(m.timeLooks(DAYS, l, new Set(['7'])).length, 1);
+  assert.strictEqual(m.timeLooks(DAYS, l, new Set(['3'])).length, 0);
+  assert.strictEqual(m.timeLooks(DAYS, l, new Set([''])).length, 1);
+});
+
+function markdownOf(summary, extra = {}) {
+  return m.timeMarkdown(summary, {
+    title: 'Time, Mon 14 Dec to Sun 20 Dec 2026',
+    dayLabel: (d) => d.slice(5),
+    labelOf: (row) => (row.kind === 'loose' ? 'No card' : row.kind === 'group' ? `Group ${row.target}` : `#${row.target}`),
+    ...extra,
+  });
+}
+
+test('the Markdown holds the table with a column per day, the totals and the legend of filled time', () => {
+  const { rows } = board();
+  const text = markdownOf(m.timeSummary(DAYS, count.timeSplit(rows, null)));
+  assert.strictEqual(text, [
+    '## Time, Mon 14 Dec to Sun 20 Dec 2026',
+    '',
+    '| Card | 12-14 | 12-15 | Total |',
+    '| --- | ---: | ---: | ---: |',
+    '| #3 | 1h | 2h | 3h |',
+    '| #7 | 30m | 1h | 1h30m |',
+    '| Group I2 | 15m |  | 15m |',
+    '| No card | 45m |  | 45m |',
+    '| **Total** | 2h30m | 3h | 5h30m |',
+    '',
+    'Filled time is counted from the gaps between notes; logged time is a duration written on a note.',
+    '',
+  ].join('\n'));
+});
+
+test('the Markdown writes filled time apart from logged time', () => {
+  const l = lines([note('3', '09:00'), note('7', '10:00', '30m')], { fill: 'open' });
+  const rows = count.timeRows([{ day: DAYS[0], lines: l }], kindOf);
+  const text = markdownOf(m.timeSummary(DAYS, count.timeSplit(rows, null)));
+  assert.match(text, /\| #3 \| 1h filled \|  \| 1h filled \|/);
+  assert.match(text, /\| #7 \| 30m \|  \| 30m \|/);
+});
+
+test('a filter that took hours away says how many in the Markdown, under the table', () => {
+  const { rows } = board();
+  const shown = m.timeShownTargets(rows, { cardIds: new Set([3]) });
+  const text = markdownOf(m.timeSummary(DAYS, count.timeSplit(rows, shown)));
+  assert.match(text, /\*\*A filter is on:\*\* 1h30m outside the selection, so this total is a part of the whole\./);
+  const whole = markdownOf(m.timeSummary(DAYS, count.timeSplit(rows, null)));
+  assert.doesNotMatch(whole, /outside the selection/);
+});
+
+test('the notes that need a look are listed after the table, and a pipe in a name does not break a cell', () => {
+  const { rows } = board();
+  const looks = [{ day: DAYS[0], line: { note: note('', '10:00', '30m') }, why: ['no card'] }];
+  const text = markdownOf(m.timeSummary(DAYS, count.timeSplit(rows, null)), {
+    looks,
+    lookLabel: (k) => `${k.day} 10:00: ${k.why.join(', ')}`,
+    labelOf: (row) => `a|b ${row.target}`,
+  });
+  assert.match(text, /Needs a look \(1\):\n- 2026-12-14 10:00: no card\n$/);
+  assert.match(text, /\| a\\\|b 3 \|/);
+});
+
+test('the same filter has the same signature, another has another', () => {
+  const a = m.timeFilterSignature({ pills: { todo: true, archive: false }, search: '', pick: '' });
+  assert.strictEqual(a, m.timeFilterSignature({ pills: { todo: true, archive: false }, search: '', pick: '' }));
+  assert.notStrictEqual(a, m.timeFilterSignature({ pills: { todo: true, archive: true }, search: '', pick: '' }));
+  assert.strictEqual(m.timeFilterSignature(undefined), 'null');
+});
