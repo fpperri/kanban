@@ -32,6 +32,10 @@ function markdownInto(el, text, opts) {
   }
   el.innerHTML = opts && opts.inline ? mdInlineToHtml(text || '', board) : mdToHtml(text || '', board);
   if (opts && opts.inline) return; // one line holds no typed block
+  // A list, a quote and a table take their direction from their own words, so an Arabic or Hebrew
+  // one puts its markers, its rail and its first column on the right; a Latin one resolves to left to
+  // right, as before (card-rendering.md, Text direction).
+  for (const block of el.querySelectorAll('ul, ol, blockquote, .md-table')) block.dir = 'auto';
   // Colour and diagrams for typed blocks: only ever an addition to the text just drawn, so
   // whatever goes wrong there leaves the plain body.
   try { codeBlocks.enhance(el); } catch (e) { console.error(e); }

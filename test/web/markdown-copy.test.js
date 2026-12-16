@@ -9,6 +9,8 @@ const vm = require('node:vm');
 // from markdown-ui.js against a stand-in button, clipboard and document.
 const src = fs.readFileSync(path.join(__dirname, '..', '..', 'plugin', 'skills', 'web', 'web', 'markdown-ui.js'), 'utf8').replace(/\r\n/g, '\n');
 const { mdToHtml } = require('../../plugin/skills/web/web/markdown.js');
+// A stand-in element for markdownInto: the text lands in innerHTML, and the direction pass finds no block in it.
+const drawnInto = () => ({ innerHTML: '', querySelectorAll: () => [] });
 
 function buttonFor(codeText) {
   const classes = new Set();
@@ -79,7 +81,7 @@ test('one document listener serves every Copy button, and ignores a click anywhe
 
 test('markdownInto writes the rendered text into the element, with this board as the one whose mentions open', () => {
   const { sandbox } = run(undefined);
-  const el = { innerHTML: '' };
+  const el = drawnInto();
   sandbox.markdownInto(el, 'see `webapp#4 t` and `other#4 t`');
   assert.ok(el.innerHTML.includes('class="mention same" data-card-id="4"'));
   assert.ok(el.innerHTML.includes('<code class="mention">other#4 t</code>'));
@@ -89,7 +91,7 @@ test('markdownInto writes the rendered text into the element, with this board as
 
 test('markdownInto then hands the element to the colour and diagram pass, and a pass that throws leaves the body drawn', () => {
   const { sandbox } = run(undefined);
-  const el = { innerHTML: '' };
+  const el = drawnInto();
   sandbox.markdownInto(el, '```ts\nlet a;\n```');
   assert.deepStrictEqual(sandbox.enhanced, [el]);
   assert.ok(el.innerHTML.includes('data-lang="ts"'));
@@ -99,6 +101,20 @@ test('markdownInto then hands the element to the colour and diagram pass, and a 
   assert.doesNotThrow(() => sandbox.markdownInto(el, 'still **drawn**'));
   assert.ok(el.innerHTML.includes('<strong>drawn</strong>'));
   assert.strictEqual(quiet.length, 1);
+});
+
+test('markdownInto lets each list, quote and table take its direction from its own words', () => {
+  const { sandbox } = run(undefined);
+  const asked = [];
+  const blocks = [{}, {}];
+  const el = { innerHTML: '', querySelectorAll: (sel) => { asked.push(sel); return blocks; } };
+  sandbox.markdownInto(el, '- مرحبا بالعالم (PR #12)\n\n> Hello world (PR #12)');
+  assert.deepStrictEqual(asked, ['ul, ol, blockquote, .md-table']);
+  assert.deepStrictEqual(blocks.map((b) => b.dir), ['auto', 'auto'], 'dir="auto": an Arabic list resolves right to left, a Latin one left to right');
+  asked.length = 0;
+  sandbox.mdInlineToHtml = () => 'one line';
+  sandbox.markdownInto(el, 'one line', { inline: true });
+  assert.deepStrictEqual(asked, [], 'one inline line holds no block');
 });
 
 test('the page hands the loader its vendored files, each asked for by version, and a frame the server serves', () => {
