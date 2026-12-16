@@ -5,7 +5,7 @@
 // an arrowhead of its own) runs from each last child to it, and a card with a parent link and no dependency leaves
 // the strip, which then reads "no link either way". What is ready does not change. With Lanes on, a card that
 // heads a lane stands as a dot at the right end of its own lane, and its header counts the cards of the lane without
-// that dot. The switch is kept for the board, carried in the address as parents=0|1 and works on the phone's sheet.
+// that dot; its ready count is what it is with the switch off. The switch is kept for the board, carried in the address as parents=0|1 and works on the phone's sheet.
 //
 // The plan board's parent links, child to parent: 2>1 3>1 4>1 5>1 6>1, 7>2, 8>2, 22>7, 23>22, 25>22, 24>23. The
 // dependencies are 4 for 3; 6 for 2, 3 and 5; 8 for 7; 27 for 5. Only the last children have an arrow: 4 and 6 for
@@ -30,10 +30,10 @@ const CASES = {
     },
     strip: 13,
     arrows: ['22>7', '23>22', '24>23', '25>22', '4>1', '6>1', '8>2'],
-    // The lanes in all, in outline order, each with the cards and ready cards of its header, its head dot left out.
+    // The lanes in all, in outline order, each with the cards of its header (its head dot left out) and its ready cards (as with the switch off, a head dot counted in the lane it belongs to without the switch).
     lanes: {
       ids: [[1, 3, 4, 5, 6], [2, 8], [7], [22, 23, 24, 25], [27]],
-      counts: ['4 cards · 1 ready', '1 card · 0 ready', '0 cards · 0 ready', '3 cards · 0 ready', '1 card · 1 ready'],
+      counts: ['4 cards · 2 ready', '1 card · 1 ready', '0 cards · 0 ready', '3 cards · 0 ready', '1 card · 1 ready'],
       kids: { 1: [3, 4, 5, 6], 2: [8], 7: [], 22: [23, 25] },
     },
     lone: { card: 1, lit: [1, 2, 3, 4, 5, 6], parentLit: ['4>1', '6>1'] },
@@ -152,7 +152,7 @@ module.exports = {
     await pressOn(SWITCH('deps', 'all'));
     await flowDrawn('all');
     await pressOn(SWITCH('lanes', 'on'));
-    check('plan: with Lanes on each header counts the cards of its lane and its ready cards without the dot of its own card',
+    check('plan: with Lanes on each header counts the cards of its lane without the dot of its own card, and the ready cards as with the switch off',
       await waitFor(`${pressed(SWITCH('lanes', 'on'))}&&document.querySelectorAll('#graph-view .graph-flow-lane-head').length===${plan.lanes.counts.length}`, 10000)
         && sameList((await ev(LANE_TEXTS)).map((t) => t.replace(/^.* · (\d+ cards? · \d+ ready)$/, '$1')), plan.lanes.counts), await ev(LANE_TEXTS));
     const frames2 = await ev(LANE_FRAMES);

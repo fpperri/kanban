@@ -258,11 +258,9 @@ test('the lanes\' ready counts and their order read the dependencies alone, with
   for (const deps of ['frontier', 'all']) {
     const off = place(cards, deps, false, true);
     const on = place(cards, deps, true, true);
-    // Card 7 is ready by its dependencies and heads its lane; with the switch on its dot is left out of the count.
-    const lead = new Map([['7', 1]]);
     for (const lane of off.lanes) {
       const there = on.lanes.find((l) => l.key === lane.key);
-      assert.strictEqual(there.header.ready, lane.header.ready - (lead.get(lane.key) || 0), `${deps}: lane ${lane.key}`);
+      assert.strictEqual(there.header.ready, lane.header.ready, `${deps}: lane ${lane.key}`);
     }
     const offKeys = off.lanes.map((l) => l.key);
     assert.deepStrictEqual(on.lanes.map((l) => l.key).slice().sort(), offKeys.slice().sort());
@@ -318,9 +316,9 @@ test('a lane\'s header counts the cards and the ready cards without its head dot
   const lane7 = on.lanes.find((l) => l.key === '7');
   assert.deepStrictEqual(lane7.ids.slice().sort(), ['10', '12', '7', '8']);
   assert.strictEqual(lane7.header.count, 3);
-  assert.strictEqual(lane7.header.ready, 2, 'cards 10 and 12 are ready; card 7 is ready too but is the head dot, and card 8 waits for it');
+  assert.strictEqual(lane7.header.ready, 3, 'cards 7, 10 and 12 are ready: card 7 is the head dot, and still counts ready in its lane');
   const off = place(cards, 'all', false, true);
-  assert.deepStrictEqual([off.lanes.find((l) => l.key === '7').header.count, off.lanes.find((l) => l.key === '7').header.ready], [4, 3], 'with the switch off the head is one of its lane\'s cards');
+  assert.deepStrictEqual([off.lanes.find((l) => l.key === '7').header.count, off.lanes.find((l) => l.key === '7').header.ready], [4, 3], 'with the switch off the head is one of its lane\'s cards, and the ready count is the same');
   const text = graphFlowMarks(on, { titleOf: (id) => `t${id}` }).heads.find((h) => h.id === '4').text;
   assert.strictEqual(text, 'strategy · #4 t4 · 3 cards · 0 ready');
 });
@@ -455,4 +453,102 @@ test('a lone card lights with its parent links too when the Graph asks for both 
   const plan = graphPlan(m, graphLayout(m, 'flow', { deps: 'all', parents: true }), { kind: 'flow' });
   const lit = graphLit(m, ['1', '3'], plan.links);
   assert.deepStrictEqual([...lit.links].map((i) => `${plan.links[i].from}>${plan.links[i].to}`), ['3>1']);
+});
+
+// --- the switch never changes what reads as ready ------------------------------------
+
+const readyOf = (flow) => new Map(flow.lanes.map((l) => [l.key, l.header.ready]));
+const keysOf = (flow) => flow.lanes.map((l) => l.key);
+
+test('a lane\'s own card is a dot at the end of its lane and still counts ready: the goal that waits for nothing', () => {
+  const cards = [card(1, { type: 'goal' }), kid(2, 1), waits(3, 2, { parent: '1' }), waits(4, 1)];
+  for (const deps of ['frontier', 'all']) {
+    const off = place(cards, deps, false, true);
+    const on = place(cards, deps, true, true);
+    assert.strictEqual(off.lanes[0].header.ready, 2);
+    assert.strictEqual(on.lanes[0].header.ready, 2, deps);
+    assert.deepStrictEqual([on.lanes[0].head, on.lanes[0].header.count], ['1', 2], 'the dot is kept and not counted among the cards');
+  }
+});
+
+test('a strategy that waits only on a done card keeps its lane ready and unfolded, with its lane\'s root a done dot', () => {
+  const cards = [card(1, { status: 'done' }), waits(2, 1, { type: 'strategy', parent: '1' }), kid(3, 2), waits(4, 3, { parent: '2' })];
+  for (const deps of ['frontier', 'all']) {
+    const off = place(cards, deps, false, true);
+    const on = place(cards, deps, true, true);
+    assert.deepStrictEqual(keysOf(on), keysOf(off), deps);
+    assert.deepStrictEqual([...readyOf(on)], [...readyOf(off)], deps);
+    assert.strictEqual(readyOf(on).get('1'), 1, `${deps}: lane 1 stays 1 ready`);
+  }
+  assert.ok(!place(cards, 'frontier', true, true).strip, 'lane 1 does not fold into the strip');
+});
+
+test('with frontier the lane order does not change when the switch is turned on', () => {
+  const cards = [card(1, { type: 'goal' }), kid(2, 1), waits(3, 2, { parent: '1' }), card(5, { type: 'goal' }), kid(6, 5), waits(7, 6, { parent: '5' }), waits(8, 5)];
+  const off = place(cards, 'frontier', false, true);
+  const on = place(cards, 'frontier', true, true);
+  assert.deepStrictEqual(keysOf(off), ['5', '1', '8']);
+  assert.deepStrictEqual(keysOf(on), keysOf(off));
+  assert.deepStrictEqual([...readyOf(on)], [...readyOf(off)]);
+});
+
+test('a lane only the switch adds has no ready card by the dependencies and comes after the others with frontier', () => {
+  const cards = [card(1, { type: 'goal' }), kid(2, 1), waits(3, 2, { parent: '1' }), card(5, { type: 'goal' }), kid(6, 5), kid(7, 5)];
+  const off = place(cards, 'frontier', false, true);
+  const on = place(cards, 'frontier', true, true);
+  assert.deepStrictEqual(keysOf(off), ['1']);
+  assert.deepStrictEqual(keysOf(on), ['1', '5']);
+  assert.strictEqual(readyOf(on).get('5'), 0);
+  assert.deepStrictEqual(keysOf(place(cards, 'all', true, true)), ['1', '5'], 'with all, outline order');
+});
+
+// A small linear congruential generator: the same boards every run.
+const lcg = (seed) => () => { seed = (Math.imul(seed, 1103515245) + 12345) & 0x7fffffff; return seed / 0x80000000; };
+
+const randomBoard = (rnd) => {
+  const ri = (n) => Math.floor(rnd() * n);
+  const n = 2 + ri(13);
+  const cards = [];
+  for (let i = 1; i <= n; i++) {
+    const c = card(i, { status: ['todo', 'doing', 'done', 'backlog'][ri(4)] });
+    if (rnd() < 0.12) { c.archived = true; c.status = 'done'; }
+    if (rnd() < 0.3) c.type = ['goal', 'strategy'][ri(2)];
+    if (i > 1 && rnd() < 0.6) c.parent = String(1 + ri(i - 1));
+    for (let j = ri(3); j > 0; j--) {
+      const t = String(rnd() < 0.85 && i > 1 ? 1 + ri(i - 1) : 1 + ri(n));
+      if (!c.waiting_for.includes(t)) c.waiting_for.push(t);
+    }
+    cards.push(c);
+  }
+  return { cards, visibleIds: rnd() < 0.3 ? cards.filter(() => rnd() < 0.75).map((c) => c.id) : null };
+};
+
+test('on any board and in both Dependencies modes the switch keeps every lane\'s ready count, order and fold', () => {
+  const rnd = lcg(20261216);
+  for (let it = 0; it < 400; it++) {
+    const { cards, visibleIds } = randomBoard(rnd);
+    for (const deps of ['frontier', 'all']) {
+      const where = `board ${it} ${deps} ${JSON.stringify(cards.map((c) => [c.id, c.status, c.type, c.parent, c.waiting_for]))} ${visibleIds}`;
+      const off = place(cards, deps, false, true, visibleIds);
+      const on = place(cards, deps, true, true, visibleIds);
+      const onKeys = keysOf(on);
+      for (const lane of off.lanes) {
+        const there = on.lanes.find((l) => l.key === lane.key);
+        assert.ok(there, `${where}: lane ${lane.key} is still there`);
+        assert.strictEqual(there.header.ready, lane.header.ready, `${where}: lane ${lane.key} ready`);
+      }
+      const shared = onKeys.filter((k) => off.lanes.some((l) => l.key === k));
+      assert.deepStrictEqual(shared, keysOf(off), `${where}: same order`);
+      const added = on.lanes.filter((l) => !off.lanes.some((o) => o.key === l.key));
+      if (deps === 'frontier') assert.deepStrictEqual(onKeys.slice(0, off.lanes.length), keysOf(off), `${where}: added lanes after`);
+      else {
+        const outline = build(cards, visibleIds).nodes.map((x) => x.id);
+        assert.deepStrictEqual(onKeys, onKeys.slice().sort((a, b) => outline.indexOf(a) - outline.indexOf(b)), `${where}: outline order`);
+      }
+      for (const lane of added) assert.strictEqual(lane.header.ready, 0, `${where}: added lane ${lane.key} has no ready card`);
+      if (deps === 'frontier') {
+        for (const lane of off.lanes) assert.ok(on.lanes.some((l) => l.key === lane.key), `${where}: unfolded lane ${lane.key} stays`);
+      }
+    }
+  }
 });

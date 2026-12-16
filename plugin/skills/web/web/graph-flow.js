@@ -40,7 +40,8 @@
 // done cards stays: they are ready now); with all no lane folds. A card with no dependency is in no
 // lane but in the strip, so the strip is the bottom lane and a lane's count is the cards drawn in it.
 // With Parents on too, a lane's card that has a parent link kept (graphFlowHeads) stands as a dot at the right end of its own lane,
-// whatever lane it is in otherwise, and its header counts the lane's cards and ready cards without that dot.
+// whatever lane it is in otherwise, and its header counts the lane's cards without that dot. The switch changes no lane's ready
+// count, order or fold: each is read as with the switch off, and the lanes the switch adds come after with frontier.
 // The columns come from the cards in the lanes alone and stand across all of them. A lane is { key, header, ids, x,
 // y, w, h }, with the header { id, tier, count, ready } and its facts; each lane has its own rows.
 
@@ -393,7 +394,7 @@ function graphFlowLaneKey(model, n) {
 
 // The cards that stand as a dot at the right end of their own lane, with the Parents switch and lanes on: a
 // lane's card (the nearest parent with a tier, else the root, of some other card with a link) that has a
-// parent link kept. The lane's header counts its cards and ready cards without that dot.
+// parent link kept. The lane's header counts its cards without that dot.
 function graphFlowHeads(model, linked, kept) {
   const keys = new Set();
   for (const n of model.nodes) {
@@ -404,31 +405,48 @@ function graphFlowHeads(model, linked, kept) {
   return new Set(kept.map((l) => l.to).filter((id) => keys.has(id)));
 }
 
-// The lanes of the cards with a dependency, and the cards of the lanes that fold. With frontier a lane
-// is kept when one of its cards is not done; with all every lane is kept. The ready lanes come first
-// with frontier. A card in `heads` is in the lane of its own key, as a dot.
+// The lanes of the cards with a dependency, and the cards of the lanes that fold. A lane's ready count
+// and its place in the order, and whether it folds with frontier, are read as they are with the Parents
+// switch off: from the cards that wait or are waited for (g.linked) and the lane each is in then. So the
+// switch moves no lane's ready count, order or fold; a head dot is counted ready in the lane it belongs
+// to without the switch. With frontier a lane is kept when one of those cards is not done (or, for a
+// lane only the switch adds, one of its own); a lane that folds without the switch but not with it counts as added; with all every lane is kept. The ready lanes come first
+// with frontier, the lanes the switch adds after the others. A card in `heads` is in the lane of its own
+// key, as a dot.
 function graphFlowLanes(g, model, deps, fr, linked, heads) {
   const outline = new Map(model.nodes.map((n, i) => [n.id, i]));
   const order = [];
   const byKey = new Map();
-  for (const n of model.nodes) {
-    if (!linked.has(n.id)) continue;
-    const key = heads.has(n.id) ? n.id : graphFlowLaneKey(model, n);
+  const offOf = new Map();
+  const add = (key, id) => {
     if (!byKey.has(key)) { byKey.set(key, []); order.push(key); }
-    byKey.get(key).push(n.id);
+    if (id !== null) byKey.get(key).push(id);
+  };
+  for (const n of model.nodes) {
+    if (g.linked.has(n.id)) {
+      const k = graphFlowLaneKey(model, n);
+      if (!offOf.has(k)) offOf.set(k, []);
+      offOf.get(k).push(n.id);
+    }
+    if (!linked.has(n.id)) continue;
+    add(heads.has(n.id) ? n.id : graphFlowLaneKey(model, n), n.id);
   }
+  for (const k of offOf.keys()) add(k, null);
+  const readyOf = (id) => !graphFlowDone(model, id) && !fr.loop.has(id) && fr.step.get(id) === 0;
   const lanes = [];
   const folded = [];
   for (const key of order) {
     const ids = byKey.get(key);
-    if (deps === 'frontier' && ids.every((id) => graphFlowDone(model, id))) { folded.push(...ids); continue; }
+    const off = offOf.get(key) || [];
+    if (deps === 'frontier' && ids.every((id) => graphFlowDone(model, id)) && off.every((id) => graphFlowDone(model, id))) { folded.push(...ids); continue; }
     const dot = heads.has(key) ? key : null;
-    const ready = ids.filter((id) => id !== dot && !graphFlowDone(model, id) && !fr.loop.has(id) && fr.step.get(id) === 0).length;
+    const ready = off.filter(readyOf).length;
     const head = model.byId.get(key);
     const slice = model.axis[head.sliceIndex];
-    lanes.push({ key, head: dot, header: { id: key, tier: slice && slice.kind === 'tier' ? slice.name : '', count: ids.length - (dot ? 1 : 0), ready }, ids });
+    lanes.push({ key, head: dot, header: { id: key, tier: slice && slice.kind === 'tier' ? slice.name : '', count: ids.length - (dot ? 1 : 0), ready }, ids, added: !(offOf.has(key) && (deps !== 'frontier' || off.some((id) => !graphFlowDone(model, id)))) });
   }
-  lanes.sort((a, b) => (deps === 'frontier' ? b.header.ready - a.header.ready : 0) || outline.get(a.key) - outline.get(b.key));
+  lanes.sort((a, b) => (deps === 'frontier' ? (a.added - b.added) || (b.header.ready - a.header.ready) : 0) || outline.get(a.key) - outline.get(b.key));
+  for (const lane of lanes) delete lane.added;
   return { lanes, folded };
 }
 

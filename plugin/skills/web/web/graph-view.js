@@ -100,7 +100,7 @@ const GRAPH_SIDE_LABELS = {
     hint: 'Which side of the hovered card the d sets light: before&after both, before the card and what it waits for, after the card and what waits on it, with the cards that are neither always lit. A click steps to the next side; Space writes the side into the terms.',
   },
 };
-const GRAPH_KEY = 'solid line: parent, dashed arrow: points at the card that waits, red ring: blocked, amber ring: waiting, gold ring: review';
+const GRAPH_KEY = 'solid line: parent, dashed arrow: points at the card that waits, grey dashed arrow (Flow with Parents on only): from the last children to their parent, red ring: blocked, amber ring: waiting, gold ring: review';
 
 let graphLayoutKind = null;
 // The Flow's Dependencies, Lanes and Parents switches as the Graph holds them: 'frontier' or 'all', and two
