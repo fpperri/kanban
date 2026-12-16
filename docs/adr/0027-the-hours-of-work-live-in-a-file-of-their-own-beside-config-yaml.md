@@ -7,7 +7,7 @@ Date: 2026-12-16 · Status: accepted
 The Time view stops filling at the hours a person works: a usual week, the
 weekdays that differ, and single days a person changed. The view's switches
 (whether it is on, whose notes count, how time is filled) are one-line settings
-and fit [ADR 0017](0017-the-web-writes-config-yaml-one-line-at-a-time.md): one
+and fit [ADR 0017](0017-the-web-writes-config-one-line-at-a-time.md): one
 top-level line of `config.yaml` replaced, inserted or removed, every other byte
 kept.
 
