@@ -26,8 +26,7 @@ compat range shifts start + due and never invents an end date. One-date ranges m
 their one field. Dragging the **due chip** moves the due date alone (time preserved) —
 on a compat card that also moves the rendered range's end, since due IS that range's
 end field. Same-day drops don't write. Composes with search exactly like the board;
-the displayed month + query survive the poll. Board/map/calendar/gantt/graph is a five-way
-switch persisted per board in `localStorage` (unknown saved values fall back to
+the displayed month + query survive the poll. Board/map/calendar/gantt/graph (and the Time view, while time tracking is on) is a switch persisted per board in `localStorage` (unknown saved values fall back to
 board).
 **Jump to the nearest match** — when a change to the search box leaves no shown match
 inside the visible range, the Calendar jumps to the match nearest it, before or after

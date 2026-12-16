@@ -3,14 +3,14 @@ The addresses the page opens and writes: `?card=`, `?q=`, `?view=` and isolate l
 **Deep links** — loading the app with `?card=<id>` (an id is a plain number or a prefix
 and a number, `?card=G3`; `?card=0` opens card 0, which the page used to read as no card),
 `?q=<search>` and/or
-`?view=<board|map|gantt|calendar|graph>` in the URL switches to the named view, puts the
+`?view=<board|map|gantt|calendar|graph|time>` in the URL switches to the named view, puts the
 query in the box (which isolates it where the view's Typing isolates is ticked, and with `isolate=1` beside a
 query always shows it as an isolate, see Isolate), opens that card's detail popup, and scrolls its representation
 into view (found by `data-id` in whichever view container is now active, same lookup
 the shared card-el grammar's click handler uses) — a bookmarkable or shared link
 straight to one card, or to a set of them. **The three keys are independent**: `card`
 points at ONE card, `q` points at a SET, `view` points at neither, so a link may carry
-any combination and each is applied on its own. A querystring carrying none of them is
+any combination and each is applied on its own. `view=time` opens the Time view only while time tracking is on; with it off the link opens the Board and the stored choice is left as it was. A querystring carrying none of them is
 not a deep link at all and is ignored outright.
 - **`q` is the board's own search grammar, verbatim** — whatever the Search section
   above parses is exactly what a link can carry (`?q=status%3Adoing&view=board`,

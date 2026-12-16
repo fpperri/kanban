@@ -183,6 +183,10 @@ A range's block also has a top and a bottom edge, and a drag of an edge changes 
 The Calendar and the Gantt open on today, and until you move their window with the arrows or a jump
 they follow the clock across midnight.
 
+## Time
+
+With time tracking on (the gear's Time tracking page) the header gets a **Time** button and the phone's view bar a sixth tab. The **Time view** counts the logbook's notes into hours: a row for each card, group and loose note, a column for each day, the **logged time** (a note's duration) and the **filled time** (the gap a note with no duration fills until the next note, stopped by the **work time** and by now) shown apart in each cell, and totals for the rows, the days and the range. The range is a week, an iteration with dates, or two typed days, and steps back and forth from there. A day's header goes to the Audit part, a card's name opens its details, and **Copy as Markdown** copies the table. The status pills, the search box while it isolates and the header's iteration cut the card rows; the hours they leave out are named in the header and in a warning with **Got it**. With the switch off nothing of the view shows and a saved or linked Time view is the Board. How it works is `plugin/skills/web/references/time.md`.
+
 ## Graph
 
 The **Graph** view (the header's "Graph" button) draws every card at once as

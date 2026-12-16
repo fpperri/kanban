@@ -255,6 +255,22 @@ _Avoid_: journal, log, diary.
 One entry in the logbook: a line of text written at a moment of a day (or untimed), about a card, a group or nothing, signed by its author, human or AI. Kept out of the card, unlike a narrative entry. A note may carry a duration, the length of the work it logs, with a time (a range from that time) or without one.
 _Avoid_: log entry, logbook entry, comment, narrative entry (that lives in the card), notification (that is addressed to the human).
 
+**Time view** (web only, via **timeTracking:**):
+The view that counts the logbook's notes into hours, a row for each card and a column for each day, with its Summary first. It exists only while time tracking is on; with the switch off a saved or linked Time view is the Board.
+_Avoid_: timesheet, time report, time log.
+
+**Logged time**:
+The hours a note says it took: its duration. Counted as written, and shown apart from filled time.
+_Avoid_: tracked time, booked time, actual time.
+
+**Filled time**:
+The hours the Time view works out for a note that has a time and no duration: from its time to the next counted note of the day, stopped by the work time and, on today, by now. An estimate, always shown apart from logged time, in italic with a plus.
+_Avoid_: estimated time, inferred time, guessed time.
+
+**Work time** (via **workTime:** and `work-time.yaml`):
+The hours a person works, by weekday and by changed day. The Time view stops filling at them, and a note outside them is one that needs a look.
+_Avoid_: working hours, office hours, schedule, shift.
+
 **Todo list** (via **todos:**):
 A card's or group's ad hoc checklist, kept apart from its body: a Markdown task list that a person or an agent ticks as they go. The board attaches no meaning to it.
 _Avoid_: checklist, tasks, acceptance criteria.

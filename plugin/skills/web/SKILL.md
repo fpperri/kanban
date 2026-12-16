@@ -136,6 +136,7 @@ Content-Security-Policy, and draws card text escaped, never as raw HTML.
 
 - Read `references/launching.md` when the double-click wrapper misbehaves, or you need its naming, migration, git excludes and lock, or the tunnel's environment variable, startup errors and CSP.
 - Read `references/map.md`, `references/calendar.md`, `references/gantt.md`, `references/graph.md` (Hierarchy) or `references/graph-flow.md` (Flow) when the task touches that view.
+- Read `references/time.md` when the task touches the Time view: its range, the Summary, what a filter leaves out, or the parts registry and the saves with Undo.
 - Read `references/card-rendering.md` when the task touches how a tile or the card details are drawn, the header icons, or the hover and focus highlight.
 - Read `references/deep-links.md` when you hand the human a link to a card, a search or a view, or touch the popup's history, the tab icon or Copy board path.
 - Read `references/api.md` when the task calls or changes the server's HTTP routes or the `/api/board` payload.

@@ -4,7 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const { parseDeepLink, DEEP_LINK_VIEWS } = require('../../plugin/skills/web/web/deep-link');
 
-// ?card=<id>&q=<search>&view=<board|map|gantt|calendar|graph> deep links. Pure
+// ?card=<id>&q=<search>&view=<board|map|gantt|calendar|graph|time> deep links. Pure
 // querystring parse only — app.js's DOMContentLoaded handler does the DOM part
 // (search box, view switch, openDetailModal, scrollIntoView), consumed exactly
 // once right after the first loadBoard() resolves.
