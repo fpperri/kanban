@@ -66,6 +66,7 @@ const PAGE_GLOBALS = [
   'timeUi',
   'todosUi',
   'toast',
+  'workTimeUi',
   'writeSearch',
 ];
 
