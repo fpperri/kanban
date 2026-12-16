@@ -2,7 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 
 const { graphBuild, graphLayout, graphLayoutCacheClear, graphSignature } = require('../../plugin/skills/web/web/graph-model');
-const { graphFlowPlace } = require('../../plugin/skills/web/web/graph-flow');
+const { graphFlowPlace, graphFlowMarks } = require('../../plugin/skills/web/web/graph-flow');
 
 // The Flow's Parents switch at its own seam: with it on a parent link joins a child to its parent
 // and reads child to parent, "the parent finishes after the child". The links kept, the columns they
@@ -251,16 +251,22 @@ const forest = () => [
   waits(10, 11, { parent: '7' }), card(11, { status: 'done' }), kid(12, 7), waits(13, 12, { parent: '4' }),
 ];
 
-test('the lanes\' ready counts and their order are the same with the switch on and off, in both Dependencies modes', () => {
+const laneOf = (flow, id) => flow.lanes.find((l) => l.ids.includes(String(id)));
+
+test('the lanes\' ready counts and their order read the dependencies alone, with the switch on and off, in both Dependencies modes', () => {
   const cards = forest();
   for (const deps of ['frontier', 'all']) {
     const off = place(cards, deps, false, true);
     const on = place(cards, deps, true, true);
-    const readyOf = (flow) => new Map(flow.lanes.map((l) => [l.key, l.header.ready]));
-    const onReady = readyOf(on);
-    for (const [key, ready] of readyOf(off)) assert.strictEqual(onReady.get(key), ready, `${deps}: lane ${key}`);
+    // Card 7 is ready by its dependencies and heads its lane; with the switch on its dot is left out of the count.
+    const lead = new Map([['7', 1]]);
+    for (const lane of off.lanes) {
+      const there = on.lanes.find((l) => l.key === lane.key);
+      assert.strictEqual(there.header.ready, lane.header.ready - (lead.get(lane.key) || 0), `${deps}: lane ${lane.key}`);
+    }
     const offKeys = off.lanes.map((l) => l.key);
-    assert.deepStrictEqual(on.lanes.map((l) => l.key).filter((k) => offKeys.includes(k)), offKeys, `${deps}: the same order`);
+    assert.deepStrictEqual(on.lanes.map((l) => l.key).slice().sort(), offKeys.slice().sort());
+    if (deps === 'frontier') assert.deepStrictEqual(on.lanes.map((l) => l.header.ready), on.lanes.map((l) => l.header.ready).slice().sort((a, b) => b - a), 'the most ready lane first');
   }
 });
 
@@ -276,15 +282,23 @@ test('a parent that is ready by its dependencies is still counted ready though i
   assert.strictEqual(flow.lanes[0].header.ready, 1, 'card 3 waits only on a done card, and the parent link adds nothing');
 });
 
-test('with lanes a parent\'s dot stays in the lane it is in today, and the columns stand across the lanes', () => {
+// Variant A: with Parents and Lanes on, a card that heads a lane stands as a dot at the right end of its
+// own lane, after its last children; its header stays, and the header's counts leave that dot out.
+
+test('with lanes a card that heads a lane stands in its own lane, right of the other cards of it', () => {
   const cards = forest();
   for (const deps of ['frontier', 'all']) {
     const on = place(cards, deps, true, true);
-    const laneOf = (id) => on.lanes.find((l) => l.ids.includes(String(id))).key;
-    assert.strictEqual(laneOf(4), '1', 'a strategy is in the lane of its goal');
-    assert.strictEqual(laneOf(1), '1');
-    assert.strictEqual(laneOf(7), '7');
-    assert.strictEqual(laneOf(13), '4');
+    assert.strictEqual(laneOf(on, 1).key, '1', 'the goal is in its own lane');
+    assert.strictEqual(laneOf(on, 4).key, '4', 'a strategy leaves the lane of its goal for its own');
+    assert.strictEqual(laneOf(on, 7).key, '7');
+    assert.deepStrictEqual(on.lanes.map((l) => l.head).filter(Boolean).sort(), ['1', '4', '7']);
+    for (const lane of on.lanes.filter((l) => l.head)) {
+      assert.strictEqual(lane.head, lane.key, 'the head is the lane\'s card');
+      for (const link of on.parentLinks.filter((l) => l.to === lane.head)) {
+        assert.ok(on.pos.get(lane.head).x > on.pos.get(link.from).x, `${deps}: ${lane.head} is right of its child ${link.from}`);
+      }
+    }
     for (const lane of on.lanes) for (const id of lane.ids) {
       const col = on.columns.find((c) => c.ids.includes(id));
       const p = on.pos.get(id);
@@ -293,6 +307,61 @@ test('with lanes a parent\'s dot stays in the lane it is in today, and the colum
     const placed = on.lanes.flatMap((l) => l.ids).concat(on.strip ? on.strip.ids : []);
     assert.deepStrictEqual(placed.slice().sort(), cards.map((c) => c.id).sort(), `${deps}: every card is placed once`);
   }
+});
+
+test('a lane\'s header counts the cards and the ready cards without its head dot', () => {
+  const cards = forest();
+  const on = place(cards, 'all', true, true);
+  const lane4 = on.lanes.find((l) => l.key === '4');
+  assert.deepStrictEqual(lane4.ids.slice().sort(), ['13', '4', '5', '6']);
+  assert.deepStrictEqual([lane4.header.count, lane4.header.ready], [3, 0]);
+  const lane7 = on.lanes.find((l) => l.key === '7');
+  assert.deepStrictEqual(lane7.ids.slice().sort(), ['10', '12', '7', '8']);
+  assert.strictEqual(lane7.header.count, 3);
+  assert.strictEqual(lane7.header.ready, 2, 'cards 10 and 12 are ready; card 7 is ready too but is the head dot, and card 8 waits for it');
+  const off = place(cards, 'all', false, true);
+  assert.deepStrictEqual([off.lanes.find((l) => l.key === '7').header.count, off.lanes.find((l) => l.key === '7').header.ready], [4, 3], 'with the switch off the head is one of its lane\'s cards');
+  const text = graphFlowMarks(on, { titleOf: (id) => `t${id}` }).heads.find((h) => h.id === '4').text;
+  assert.strictEqual(text, 'strategy · #4 t4 · 3 cards · 0 ready');
+});
+
+test('a lane whose cards all head lanes of their own keeps its head alone', () => {
+  const cards = [card(1, { type: 'goal' }), kid(2, 1, { type: 'strategy' }), kid(3, 1, { type: 'strategy' }), kid(4, 2), waits(5, 4, { parent: '2' }), kid(6, 3), waits(7, 6, { parent: '3' })];
+  const on = place(cards, 'all', true, true);
+  const lane1 = on.lanes.find((l) => l.key === '1');
+  assert.deepStrictEqual([lane1.ids, lane1.head, lane1.header.count, lane1.header.ready], [['1'], '1', 0, 0]);
+  assert.strictEqual(colIndex(on, 1), on.columns.length - 1, 'the goal stands after the last strategies');
+  assert.ok(on.pos.get('1').x > on.pos.get('2').x && on.pos.get('1').x > on.pos.get('3').x);
+});
+
+test('a parent that heads no lane stays a card of its lane, and a head has a link kept to it', () => {
+  const plainParent = [card(1), kid(2, 1), waits(3, 2, { parent: '1' }), kid(4, 2), waits(5, 4, { parent: '2' })];
+  const on = place(plainParent, 'all', true, true);
+  assert.deepStrictEqual(on.lanes.map((l) => [l.key, l.head, l.ids.slice().sort()]), [['1', '1', ['1', '2', '3', '4', '5']]]);
+  assert.strictEqual(on.lanes[0].header.count, 4, 'card 2 is a parent, not a lane head, and stays a card of the lane');
+  const looped = place([card(1, { type: 'goal' }), waits(2, 1, { parent: '1' }), kid(3, 1), waits(4, 3, { parent: '1' })], 'all', true, true);
+  assert.deepStrictEqual(pairs(looped.parentLinks), ['3>1', '4>1']);
+  assert.strictEqual(looped.lanes[0].head, '1', 'the link of the card that waits for it is left out, the others keep it a head');
+  const cut = place([card(1, { type: 'goal' }), waits(2, 1, { parent: '1' })], 'all', true, true);
+  assert.deepStrictEqual([cut.parentLinks, cut.lanes[0].head, cut.lanes[0].header.count], [[], null, 2], 'no link kept to it: it is no head and stays a card of its lane');
+});
+
+test('with the switch off there is no head, and a lane is what it was; without lanes there is no lane to lead', () => {
+  const cards = forest();
+  for (const deps of ['frontier', 'all']) {
+    assert.ok(place(cards, deps, false, true).lanes.every((l) => l.head === null && l.header.count === l.ids.length));
+    assert.ok(place(cards, deps, true, false).lanes.every((l) => !l.head));
+  }
+});
+
+test('with frontier a lane folds when every card of it, its head included, is done', () => {
+  const done = (c) => ({ ...c, status: 'done' });
+  const cards = [done(card(1, { type: 'goal' })), done(kid(2, 1)), done(waits(3, 2, { parent: '1' })), card(10, { type: 'goal' }), kid(11, 10), waits(12, 11, { parent: '10' })];
+  const on = place(cards, 'frontier', true, true);
+  assert.deepStrictEqual(on.lanes.map((l) => l.key), ['10']);
+  assert.deepStrictEqual(on.strip.ids.slice().sort(), ['1', '2', '3']);
+  const open = place([card(1, { type: 'goal' }), done(kid(2, 1)), done(waits(3, 2, { parent: '1' }))], 'frontier', true, true);
+  assert.deepStrictEqual(open.lanes.map((l) => [l.key, l.header.count, l.header.ready]), [['1', 2, 0]], 'an open head keeps a lane of done cards');
 });
 
 test('the places are the same every time, and the model is left alone', () => {

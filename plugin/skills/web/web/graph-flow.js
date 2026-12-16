@@ -374,16 +374,29 @@ function graphFlowLaneKey(model, n) {
   return n.rootId;
 }
 
+// The cards that stand as a dot at the right end of their own lane, with the Parents switch and lanes on: a
+// lane's card (the nearest parent with a tier, else the root, of some other card with a link) that has a
+// parent link kept. The lane's header counts its cards and ready cards without that dot.
+function graphFlowHeads(model, linked, kept) {
+  const keys = new Set();
+  for (const n of model.nodes) {
+    if (!linked.has(n.id)) continue;
+    const key = graphFlowLaneKey(model, n);
+    if (key !== n.id) keys.add(key);
+  }
+  return new Set(kept.map((l) => l.to).filter((id) => keys.has(id)));
+}
+
 // The lanes of the cards with a dependency, and the cards of the lanes that fold. With frontier a lane
 // is kept when one of its cards is not done; with all every lane is kept. The ready lanes come first
-// with frontier.
-function graphFlowLanes(g, model, deps, fr, linked) {
+// with frontier. A card in `heads` is in the lane of its own key, as a dot.
+function graphFlowLanes(g, model, deps, fr, linked, heads) {
   const outline = new Map(model.nodes.map((n, i) => [n.id, i]));
   const order = [];
   const byKey = new Map();
   for (const n of model.nodes) {
     if (!linked.has(n.id)) continue;
-    const key = graphFlowLaneKey(model, n);
+    const key = heads.has(n.id) ? n.id : graphFlowLaneKey(model, n);
     if (!byKey.has(key)) { byKey.set(key, []); order.push(key); }
     byKey.get(key).push(n.id);
   }
@@ -392,10 +405,11 @@ function graphFlowLanes(g, model, deps, fr, linked) {
   for (const key of order) {
     const ids = byKey.get(key);
     if (deps === 'frontier' && ids.every((id) => graphFlowDone(model, id))) { folded.push(...ids); continue; }
-    const ready = ids.filter((id) => !graphFlowDone(model, id) && !fr.loop.has(id) && fr.step.get(id) === 0).length;
+    const dot = heads.has(key) ? key : null;
+    const ready = ids.filter((id) => id !== dot && !graphFlowDone(model, id) && !fr.loop.has(id) && fr.step.get(id) === 0).length;
     const head = model.byId.get(key);
     const slice = model.axis[head.sliceIndex];
-    lanes.push({ key, header: { id: key, tier: slice && slice.kind === 'tier' ? slice.name : '', count: ids.length, ready }, ids });
+    lanes.push({ key, head: dot, header: { id: key, tier: slice && slice.kind === 'tier' ? slice.name : '', count: ids.length - (dot ? 1 : 0), ready }, ids });
   }
   lanes.sort((a, b) => (deps === 'frontier' ? b.header.ready - a.header.ready : 0) || outline.get(a.key) - outline.get(b.key));
   return { lanes, folded };
@@ -410,7 +424,8 @@ function graphFlowCellShape(n) {
 // The Flow layout of the Graph model: what graph-model.js draws.
 //   columns  { index, key, label, faded, count, ids, x, w, y, h } left to right; x and w frame the
 //            column, which every lane shares
-//   lanes    { key, header, ids, x, y, w, h }, top to bottom; header is null without lanes
+//   lanes    { key, head, ids, header, x, y, w, h }, top to bottom; header is null without lanes; head is the
+//            card that stands as a dot at the right end of its own lane (Parents and lanes on), else null
 //   strip    null, or { ids, count, label, x, y, w, h }: the cards with no dependency either way and,
 //            with lanes, the cards of the lanes that fold
 //   pos      each card's centre; radius each card's dot, which counts the waits it is in
@@ -428,8 +443,8 @@ function graphFlowPlace(model, opts) {
   const fr = deps === 'frontier' || laned ? graphFlowFrontier(g, doneOf) : null;
   const frCols = parents && deps === 'frontier' ? graphFlowFrontier(gp, doneOf) : fr;
   let lanes;
-  if (laned) lanes = graphFlowLanes(g, model, deps, fr, gp.linked).lanes;
-  else lanes = g.ids.some((id) => gp.linked.has(id)) ? [{ key: null, header: null, ids: g.ids.filter((id) => gp.linked.has(id)) }] : [];
+  if (laned) lanes = graphFlowLanes(g, model, deps, fr, gp.linked, parents ? graphFlowHeads(model, gp.linked, kept) : new Set()).lanes;
+  else lanes = g.ids.some((id) => gp.linked.has(id)) ? [{ key: null, head: null, header: null, ids: g.ids.filter((id) => gp.linked.has(id)) }] : [];
   const mainIds = lanes.flatMap((lane) => lane.ids);
   const inMain = new Set(mainIds);
   const stripIds = g.ids.filter((id) => !inMain.has(id));
