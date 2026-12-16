@@ -112,14 +112,15 @@ function tcFilledLabel(line, span, height) {
 }
 
 function tcSpanEl(line, index, span, spanIndex, color) {
-  const el = tcEl('div', `tc-span ${span.side}`);
+  const under = span.side === 'after' && span.from === line.start;
+  const el = tcEl('div', `tc-span ${span.side}${under ? ' tc-under' : ''}`);
   const height = TC_SCALE.span(span.from, span.to);
   el.style.setProperty('--c', color);
   el.style.top = `${TC_SCALE.yOf(span.from)}px`;
   el.style.height = `${height}px`;
   el.dataset.tie = String(index);
   el.title = `${tcNoteName(line.note)}, filled ${tcHhmm(span.from)} to ${tcHhmm(span.to)}${span.logs ? ': drag its far edge to log it' : ''}`;
-  const label = tcFilledLabel(line, span, height);
+  const label = tcFilledLabel(line, span, height - (under ? 20 : 0));
   if (label) el.append(tcEl('span', 'tc-span-label', label));
   if (span.logs) {
     const handle = tcEl('span', `tc-span-handle ${span.side === 'before' ? 'top' : 'bottom'}`);
@@ -248,13 +249,16 @@ function tcColEl(ctx, day, workOn) {
   return col;
 }
 
-// Where the grid is scrolled to when it first opens: an hour before the first work time or note of the days showing.
+// Where the grid is scrolled to when it first opens: an hour before the first work time of the days showing, or, with
+// no work time, before their first note.
 function tcFirstScroll(ctx, days) {
   let first = Infinity;
   for (const day of days) {
     const ranges = ctx.rangesOf(day);
     if (ranges && ranges.length) first = Math.min(first, ranges[0][0]);
-    for (const l of ctx.linesByDay[day] || []) if (l.start !== null) first = Math.min(first, l.start);
+  }
+  if (!Number.isFinite(first)) {
+    for (const day of days) for (const l of ctx.linesByDay[day] || []) if (l.start !== null) first = Math.min(first, l.start);
   }
   return TC_SCALE.yOf(Number.isFinite(first) ? Math.max(0, first - 60) : 7 * 60);
 }

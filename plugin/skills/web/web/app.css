@@ -2260,13 +2260,14 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
 .tc-col.tc-today { background-color: var(--today-wash); }
 .tc-off { position: absolute; left: 0; right: 0; background: var(--raised); pointer-events: none; }
 .tc-nowline { position: absolute; left: 0; right: 0; height: 2px; background: var(--accent); z-index: 4; pointer-events: none; }
-.tc-span { position: absolute; left: 2px; right: 2px; z-index: 1; box-sizing: border-box; overflow: visible; border: 1px dashed var(--c); border-left: 3px dashed var(--c); border-radius: .15rem; background: repeating-linear-gradient(135deg, var(--c) 0 1px, transparent 1px 8px); font-size: 0.7rem; line-height: 1.3; }
+.tc-span { position: absolute; left: 2px; right: 2px; z-index: 1; box-sizing: border-box; overflow: visible; border: 1px dashed var(--c); border-left: 3px dashed var(--c); border-radius: .15rem; background: repeating-linear-gradient(135deg, var(--c) 0 1px, transparent 1px 10px); font-size: 0.7rem; line-height: 1.3; }
 .tc-span-label { display: block; overflow: hidden; padding: 1px 4px; color: var(--mut); white-space: nowrap; text-overflow: ellipsis; }
 .tc-span-handle { position: absolute; left: 0; right: 0; height: 8px; cursor: ns-resize; touch-action: none; z-index: 2; }
-.tc-span-handle.top { top: -4px; }
-.tc-span-handle.bottom { bottom: -4px; }
+.tc-span-handle.top { top: 0; }
+.tc-span-handle.bottom { bottom: 0; }
 .tc-span-handle:hover { background: var(--handle-wash); }
-.tc-span.tc-tied { background: repeating-linear-gradient(135deg, var(--c) 0 1px, transparent 1px 4px); }
+.tc-span.tc-tied { background: repeating-linear-gradient(135deg, var(--c) 0 1px, transparent 1px 5px); }
+.tc-span.tc-under .tc-span-label { padding-top: 21px; }
 .tc-note { position: absolute; z-index: 3; box-sizing: border-box; overflow: hidden; padding: 1px 5px; background: var(--surface); border: 1px solid var(--line-strong); border-left: 3px solid var(--c); border-radius: .15rem; box-shadow: var(--shadow); color: var(--ink); font-size: 0.75rem; line-height: 1.3; cursor: pointer; touch-action: none; user-select: none; }
 .tc-note:hover, .tc-note:focus-visible { background: var(--hover-wash); border-color: var(--line-strong); border-left-color: var(--c); }
 .tc-note:focus-visible { outline: 2px solid var(--accent); }
@@ -2275,7 +2276,7 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
 .tc-words { display: block; overflow: hidden; }
 .tc-time { font-variant-numeric: tabular-nums; color: var(--mut); }
 .tc-len { color: var(--mut); }
-.tc-mark { background: transparent; box-shadow: none; border-color: var(--c); border-left-width: 3px; }
+.tc-mark { box-shadow: none; border-style: dotted; border-color: var(--c); border-left-style: solid; border-left-width: 3px; }
 .tc-glyph { color: var(--c); }
 .tc-out { outline: 1px dotted var(--warn); outline-offset: 1px; }
 .tc-note.dragging, .tc-span.dragging { z-index: 6; box-shadow: 0 0 0 1px var(--accent); }
@@ -2284,22 +2285,30 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
 .tc-handle.bottom { bottom: 0; }
 .tc-note.tc-chip .tc-handle { height: 4px; }
 .tc-note:hover .tc-handle { background: var(--handle-wash); }
-.tc-line { position: absolute; left: 0; right: 0; height: 14px; margin-top: -7px; z-index: 5; cursor: ns-resize; touch-action: none; }
+/* A line's hit area lies outside the work time, above a start line and below an end line, so the far edge of filled time,
+   which ends on the line from inside, can still be taken. */
+.tc-line { position: absolute; left: 0; right: 0; height: 14px; margin-top: -13px; z-index: 5; cursor: ns-resize; touch-action: none; }
+.tc-line.up { margin-top: -1px; }
 .tc-line:focus { outline: none; }
-.tc-line::after { content: ""; position: absolute; left: 0; right: 0; top: 6px; height: 2px; background: var(--crit); }
-.tc-line:hover::after, .tc-line:focus-visible::after, .tc-line.drag::after { height: 4px; margin-top: -1px; }
-.tc-line-time { position: absolute; right: 2px; top: -8px; padding: 0 3px; border-radius: .15rem; background: var(--paper); color: var(--crit); font-size: 0.7rem; line-height: 1.3; font-variant-numeric: tabular-nums; visibility: hidden; }
-.tc-line.up .tc-line-time { top: 9px; }
+.tc-line::after { content: ""; position: absolute; left: 0; right: 0; top: 12px; height: 2px; background: var(--crit); }
+.tc-line.up::after { top: 0; }
+.tc-line:hover::after, .tc-line:focus-visible::after, .tc-line.drag::after { height: 4px; }
+.tc-line:not(.up):hover::after, .tc-line:not(.up):focus-visible::after, .tc-line:not(.up).drag::after { top: 10px; }
+.tc-line-time { position: absolute; right: 2px; top: -1px; padding: 0 3px; border-radius: .15rem; background: var(--paper); color: var(--crit); font-size: 0.7rem; line-height: 1.3; font-variant-numeric: tabular-nums; visibility: hidden; }
+.tc-line.up .tc-line-time { top: 14px; }
 .tc-line:hover .tc-line-time, .tc-line:focus-visible .tc-line-time, .tc-line.drag .tc-line-time, .tc-line.moved .tc-line-time { visibility: visible; }
 .tc-ghost { position: absolute; left: 0; right: 0; z-index: 4; height: 2px; background: repeating-linear-gradient(to right, var(--mut) 0 6px, transparent 6px 10px); pointer-events: none; }
 .tc-ghost-time { position: absolute; left: 3px; top: 1px; color: var(--mut); font-size: 0.7rem; line-height: 1.3; }
 .tc-drag-label { position: absolute; right: 2px; z-index: 9; transform: translateY(-100%); padding: 0 5px; background: var(--surface); border: 1px solid var(--accent); border-radius: .15rem; color: var(--ink); font-size: 0.75rem; font-variant-numeric: tabular-nums; pointer-events: none; }
 @media (max-width: 759.98px) {
   .tc-scroll { --tc-gutter: 38px; max-height: max(320px, calc(100dvh - 330px)); }
-  .tc-line { height: 30px; margin-top: -15px; }
-  .tc-line::after { top: 14px; }
+  .tc-line { height: 30px; margin-top: -29px; }
+  .tc-line.up { margin-top: -1px; }
+  .tc-line::after { top: 28px; }
+  .tc-line.up::after { top: 0; }
+  .tc-line:not(.up):hover::after, .tc-line:not(.up):focus-visible::after, .tc-line:not(.up).drag::after { top: 26px; }
   .tc-line-time { top: 0; visibility: visible; }
-  .tc-line.up .tc-line-time { top: 16px; }
+  .tc-line.up .tc-line-time { top: 30px; }
   .tc-handle { height: 8px; }
   .tc-span-handle { height: 16px; }
 }

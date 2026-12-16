@@ -63,6 +63,7 @@ const PAGE_GLOBALS = [
   'shownCardIds',
   'state',
   'storageKey',
+  'tcUi',
   'timeUi',
   'todosUi',
   'toast',
