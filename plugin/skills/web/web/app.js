@@ -734,6 +734,8 @@ function cardEl(card) {
     pill.title = reviewLabel(card.review);
     el.querySelector('.card-head').appendChild(pill);
   }
+  const promptIcon = promptTileIcon(card);
+  if (promptIcon) el.querySelector('.card-head').appendChild(promptIcon);
   for (const icon of cardKitIcons(card.id)) el.querySelector('.card-head').appendChild(icon); // notes, todos, scratchpad, each only when the card has it
   const badges = groupBadges(card.id); // up to two group badges, only when the board keeps groups and the card is in one
   if (badges) el.querySelector('.card-main').appendChild(badges);
@@ -782,6 +784,8 @@ function archiveCardEl(card) {
   paintAssigneeColors(el); // reserved custom colors need a CSSOM pass, see helper
   paintTypeColors(el);
   paintRollupBars(el);
+  const promptIcon = promptTileIcon(card);
+  if (promptIcon) el.querySelector('.card-head').appendChild(promptIcon);
   for (const icon of cardKitIcons(card.id)) el.querySelector('.card-head').appendChild(icon);
   const badges = groupBadges(card.id);
   if (badges) el.querySelector('.card-main').appendChild(badges);
@@ -3076,11 +3080,18 @@ window.addEventListener('DOMContentLoaded', () => {
   // Turning it ON goes through enableAiPrompt() (also sets
   // assignee to @afk for a new card); turning it back OFF is still a plain
   // hide — the assignee nudge is one-way, never undone by re-hiding the row.
+  // A prompt with text keeps the row shown: the button toggles only while the field is empty.
   $('#modal-ai-btn').addEventListener('click', () => {
     const show = $('#row-prompt').classList.contains('hidden');
     if (show) enableAiPrompt();
-    else setPromptRowVisible(false);
+    else if (!$('#f-prompt').value.trim()) setPromptRowVisible(false);
   });
+  $('#detail-ai-btn').addEventListener('click', () => {
+    if ($('#detail-prompt-row').classList.contains('hidden')) { setDetailPromptVisible(true); $('#detail-prompt').focus(); }
+    else if (!$('#detail-prompt').value.trim()) setDetailPromptVisible(false);
+  });
+  $('#detail-prompt').addEventListener('input', () => syncDetailPromptButton());
+  $('#detail-prompt').addEventListener('change', saveDetailPrompt);
   $('#f-assignee').addEventListener('input', syncAssigneeColor); // live color-text feedback
   $('#modal-fullscreen-btn').addEventListener('click', () => toggleModalFullscreen('edit'));
   // Single delegated listener on #board covers all five columns (renderBoard()
@@ -3386,6 +3397,29 @@ function copyChanges() {
   } else done(fallbackCopy(text));
 }
 
+function setDetailPromptVisible(show) {
+  $('#detail-prompt-row').classList.toggle('hidden', !show);
+  syncDetailPromptButton();
+}
+function syncDetailPromptButton() {
+  const shown = !$('#detail-prompt-row').classList.contains('hidden');
+  $('#detail-ai-btn').setAttribute('aria-pressed', String(shown));
+  $('#detail-prompt').classList.toggle('has-text', $('#detail-prompt').value.trim() !== '');
+}
+
+// The popup's AI prompt field saves through the edit form's route and contract: the same PATCH, the
+// raw trimmed text, so the store quotes it and a blank removes the line.
+async function saveDetailPrompt() {
+  const id = currentDetailId;
+  if (id == null) return;
+  try {
+    await api('PATCH', `/api/cards/${id}`, { prompt: $('#detail-prompt').value.trim() });
+    await loadBoard();
+  } catch (e) {
+    toast('Save failed: ' + e.message);
+  }
+}
+
 let detailRequestId = 0;
 let currentDetailId = null;
 let currentDetailArchived = false;
@@ -3434,6 +3468,7 @@ async function openDetailModal(id, { quiet, onFail } = {}) {
   }
   if (reqId !== detailRequestId) return false; // a newer openDetailModal call superseded this one
   data.id = pageId(data.id);
+  const keepPromptDraft = currentDetailId === data.id && document.activeElement === $('#detail-prompt');
   currentDetailId = data.id;
   currentDetailArchived = !!data.archived;
   // Same empty-title-shows-the-prompt fallback every other
@@ -3454,6 +3489,8 @@ async function openDetailModal(id, { quiet, onFail } = {}) {
   resetCopyState();
   $('#detail-modified').innerHTML = formatDetailModified(data);
   const queuedNew = kanbanIds.isTempId(data.id) && !!boardSource.recordMaking && boardSource.recordMaking(data.id) !== null;
+  if (!keepPromptDraft) $('#detail-prompt').value = data.prompt || '';
+  setDetailPromptVisible(keepPromptDraft || Boolean(data.prompt));
   $('#detail-queued').classList.toggle('hidden', !queuedNew);
   $('#detail-queued-id').textContent = data.id;
   $('#detail-frontmatter').innerHTML = renderFrontmatterTable(parseFrontmatter(data.frontmatter));
@@ -3501,7 +3538,17 @@ function renderDetailRollup(id) {
   box.classList.remove('hidden');
 }
 
+// A prompt typed in the popup but not yet saved (its change event waits for a blur): the text, or null.
+function unsavedDetailPrompt() {
+  if (currentDetailId == null || $('#detail-modal').classList.contains('hidden')) return null;
+  const card = state.active.find((c) => c.id === currentDetailId);
+  if (!card) return null;
+  const typed = $('#detail-prompt').value.trim();
+  return typed === (card.prompt || '') ? null : typed;
+}
+
 function closeDetailModal() {
+  if (unsavedDetailPrompt() !== null) saveDetailPrompt(); // Esc and the backdrop close before the field blurs
   detailRequestId++; // invalidate any in-flight fetch so it can't reopen the modal after close
   currentDetailId = null;
   currentDetailArchived = false;
@@ -3541,6 +3588,18 @@ function pushCardHistoryStep(targetId) {
 // todos, its scratchpad page. Each is absent when the board keeps none of that or the card has none.
 function renderDetailKit() {
   $('#detail-kit').replaceChildren(...(currentDetailId == null ? [] : cardKitIcons(currentDetailId)));
+}
+
+// The sparkle on a tile's head while its card has a prompt, its tooltip the prompt text (a title property,
+// never markup). A title-less card already shows the sparkle in its title's place, so it gets no second one.
+function promptTileIcon(card) {
+  const text = String(card.prompt || '').trim();
+  if (!text || cardTitleDisplay(card).isPromptFallback) return null;
+  const el = document.createElement('span');
+  el.className = 'card-prompt';
+  el.title = text;
+  el.innerHTML = AI_PROMPT_ICON;
+  return el;
 }
 
 function cardKitIcons(id) {
@@ -3841,8 +3900,9 @@ function editFromDetail() {
   if (currentDetailId == null || currentDetailArchived) return;
   const card = state.active.find((c) => c.id === currentDetailId);
   if (!card) { closeDetailModal(); toast('Card not found — Refresh.'); return; }
+  const draft = unsavedDetailPrompt(); // the form opens from the cached card, which the typed prompt has not reached yet
   closeDetailModal();
-  openModal(card);
+  openModal(draft === null ? card : Object.assign({}, card, { prompt: draft }));
   editFromCardId = card.id;
 }
 
@@ -5744,6 +5804,19 @@ window.addEventListener('DOMContentLoaded', () => {
   calView.addEventListener('pointercancel', onCalNoteCancel);
   calView.addEventListener('keydown', onCalNotesDividerKey);
   calView.addEventListener('dblclick', onCalNotesDividerDblClick);
+  // The quarter an empty click would land on lights under the pointer: one .cal-quarter-hover
+  // per column, placed through the scale, so it follows hours that grew for their notes.
+  const calQuarterHide = () => { for (const q of calView.querySelectorAll('.cal-quarter-hover')) q.remove(); };
+  calView.addEventListener('mousemove', (e) => {
+    const col = e.target.closest(CALENDAR_CREATE_COLUMNS);
+    if (!col || e.target.closest('.card-el, .cal-note, .cal-note-divider') || isDragging || ganttDrag || calTimeDrag || !calendarNotesOn()) { calQuarterHide(); return; }
+    const q = noteQuarterMin(calScaleCur.minOf(e.clientY - col.getBoundingClientRect().top));
+    let el = col.querySelector('.cal-quarter-hover');
+    if (!el) { calQuarterHide(); el = document.createElement('div'); el.className = 'cal-quarter-hover'; col.appendChild(el); }
+    el.style.top = `${calScaleCur.yOf(q)}px`;
+    el.style.height = `${calScaleCur.span(q, q + 15)}px`;
+  });
+  calView.addEventListener('mouseleave', calQuarterHide);
   $('#calendar-view').addEventListener('click', (e) => {
     // The sub-view switcher rides the same delegated listener as
     // prev/today/next — all four button sets are rebuilt every render.

@@ -25,7 +25,7 @@ test('the back button is markup in the card detail header, with no style attribu
   assert.doesNotMatch(header, /style=/);
   const actions = header.match(/<div class="detail-actions">([\s\S]*?)<\/div>\s*<\/div>\s*<div id="detail-thread"$/)[1];
   const ids = [...actions.matchAll(/<button[^>]*id="([^"]+)"/g)].map((m) => m[1]);
-  assert.deepStrictEqual(ids, ['detail-back-btn', 'detail-edit-btn', 'detail-archive-btn', 'detail-delete-btn', 'detail-fullscreen-btn', 'detail-close']);
+  assert.deepStrictEqual(ids, ['detail-back-btn', 'detail-ai-btn', 'detail-edit-btn', 'detail-archive-btn', 'detail-delete-btn', 'detail-fullscreen-btn', 'detail-close']);
 });
 
 test('the card detail has no status selector', () => {

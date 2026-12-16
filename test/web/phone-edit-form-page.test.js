@@ -32,6 +32,8 @@ const PHONE = 'kanban.kanban.columns.phone';
 async function open({ phone = true, search = '', stored = {} } = {}) {
   const board = makeBoard();
   const els = { '#f-id': control(), '#f-status': control(), '#card-form': control(), '#modal': control(), '#detail-modal': control(), ...askElements() };
+  els['#detail-prompt'] = control();
+  els['#detail-prompt'].value = '';
   els['#modal'].classList.add('hidden');
   els['#detail-modal'].classList.add('hidden');
   const page = loadPage({ board, search, stored, elements: els });

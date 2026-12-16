@@ -773,6 +773,21 @@ test('app.js wires the prompt field through open/snapshot/submit and the AI butt
   });
 });
 
+test('the detail popup carries its own AI sparkle and prompt field; both toggles stop hiding a row that holds text; the popup saves through PATCH with the trimmed prompt', async () => {
+  const dir = tmpBoard();
+  await withServer(dir, async (base) => {
+    const html = await (await fetch(`${base}/`)).text();
+    assert.match(html, /<button type="button" id="detail-ai-btn" class="icon-btn" title="AI prompt" aria-label="AI prompt" aria-pressed="false">\s*<svg[\s\S]*?<\/svg>\s*<\/button>/);
+    assert.match(html, /<div class="row detail-prompt hidden" id="detail-prompt-row">\s*<label>AI prompt <input id="detail-prompt"[^>]*><\/label>\s*<\/div>/, 'hidden until the card has a prompt or the sparkle is pressed');
+    const js = await (await fetch(`${base}/app.js`)).text();
+    assert.match(js, /modal-ai-btn'\)\.addEventListener\('click'[\s\S]*?else if \(!\$\('#f-prompt'\)\.value\.trim\(\)\) setPromptRowVisible\(false\)/, 'the edit sparkle hides the row only while the field is empty');
+    assert.match(js, /detail-ai-btn'\)\.addEventListener\('click'[\s\S]*?else if \(!\$\('#detail-prompt'\)\.value\.trim\(\)\) setDetailPromptVisible\(false\)/, 'the popup sparkle hides the field only while it is empty');
+    const save = js.match(/async function saveDetailPrompt\([\s\S]*?\n\}/)[0];
+    assert.match(save, /api\('PATCH', `\/api\/cards\/\$\{id\}`, \{ prompt: \$\('#detail-prompt'\)\.value\.trim\(\) \}\)/, 'the same route and trimmed value the edit form sends');
+    assert.match(js, /setDetailPromptVisible\(keepPromptDraft \|\| Boolean\(data\.prompt\)\)/, 'opening the popup shows the field for a card that has a prompt');
+  });
+});
+
 test('setPromptRowVisible relocates #row-prompt to be the form\'s first field when shown, and back to its resting slot when hidden', async () => {
   const dir = tmpBoard();
   await withServer(dir, async (base) => {

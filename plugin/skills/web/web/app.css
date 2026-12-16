@@ -995,7 +995,13 @@ main#board { display: flex; gap: 12px; align-items: stretch; overflow-x: auto; h
 /* Same active-toggle treatment as #map-toggle-btn/
    #calendar-toggle-btn/#gantt-toggle-btn/#graph-toggle-btn below — a filled highlight while
    #row-prompt is revealed. */
-#modal-ai-btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+#modal-ai-btn[aria-pressed="true"], #detail-ai-btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.detail-prompt { padding: 0 0 10px; }
+/* The details' prompt field wears the pressed sparkle's look exactly while it holds text. */
+#detail-prompt.has-text { background: var(--accent-soft); border-color: var(--accent); }
+.card-prompt { display: inline-flex; align-items: center; margin-left: auto; padding: 0 5px; color: var(--accent); line-height: 1.6; }
+.card-prompt svg { width: 11px; height: 11px; }
+.card-prompt + .card-notes, .card-prompt + .card-todos, .card-prompt + .card-scratch { margin-left: 0; }
 .detail-thread { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 2px 0 10px; font-size: 0.8em; }
 .detail-children { margin: 0 0 12px; font-size: 0.9em; }
 .relatives-label { color: var(--mut); font-size: 0.85em; font-weight: 600; text-transform: uppercase; letter-spacing: 0.09em; }
@@ -1450,6 +1456,7 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
 .cal-tg-gutter .cal-tg-hour:first-child { transform: none; } /* 00:00 sits below the band edge, not clipped on it */
 .cal-tg-col { position: relative; border-left: 1px solid var(--line-soft);
   background: repeating-linear-gradient(to bottom, transparent 0 39px, var(--line-soft) 39px 40px); } /* 40px = HSCALE_HOUR_PX */
+.cal-quarter-hover { position: absolute; left: 0; right: 0; background: var(--accent-soft); pointer-events: none; z-index: 0; }
 .cal-tg-col.in-iteration { background-color: var(--iter-wash); }
 .cal-tg-col.today { background-color: var(--today-wash); }
 .cal-tg-col.drag-over, .cal-tg-allday-cell.drag-over { background-color: var(--accent-soft); box-shadow: 0 0 0 1px var(--accent) inset; }
