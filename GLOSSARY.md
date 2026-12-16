@@ -194,7 +194,7 @@ The view that draws every card at once as a dot, one of two graphs chosen with t
 _Avoid_: network, node-link diagram, the Map (that is a different view).
 
 **Flow** (web only):
-The Graph view's second graph, beside the Hierarchy: the board laid out by its dependencies in columns, left to right, one column for each step of a plan, with an arrow from each card waited for to the card that waits, and no parent line. Its Dependencies switch is **all** (the default) or frontier, and its Lanes switch, on by default, groups the cards into **lanes**. A card with no dependency either way sits in a strip below the columns, with a count. A dependency loop never hangs it: the loop has a column of its own under frontier.
+The Graph view's second graph, beside the Hierarchy: the board laid out by its dependencies in columns, left to right, one column for each step of a plan, with an arrow from each card waited for to the card that waits, and no parent line unless its Parents switch (off by default) is on: then each parent stands right of its children and an arrow runs from each last child to it, drawing and placing only, since what is ready reads dependencies alone. Its Dependencies switch is **all** (the default) or frontier, and its Lanes switch, on by default, groups the cards into **lanes**; with Parents on, a lane's card stands as a dot at the right end of its own lane. A card with no dependency either way sits in a strip below the columns, with a count. A dependency loop never hangs it: the loop has a column of its own under frontier.
 _Avoid_: workflow, pipeline, timeline (that is the Gantt).
 
 **3D Hierarchy** (web only):

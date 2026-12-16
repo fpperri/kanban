@@ -41,7 +41,7 @@ test('the palette has the details\' fullscreen button, in a header row with the 
   assert.ok(btn, 'the button is there');
   assert.strictEqual(btn.tag, 'button');
   assert.ok(btn.classes.includes('icon-btn'));
-  assert.strictEqual(btn.title, 'Expand to full screen');
+  assert.strictEqual(btn.title, 'Expand to full screen · rest or ↓ for placement');
   assert.strictEqual(btn.getAttribute('aria-label'), 'Expand to full screen');
   assert.strictEqual(btn.getAttribute('aria-pressed'), 'false');
   assert.match(btn.innerHTML, /<svg/);
@@ -57,12 +57,12 @@ test('the button turns fullscreen on and off, as the details\' does, and keeps t
   const p = await open();
   p.btn().click();
   assert.strictEqual(p.on(), true);
-  assert.strictEqual(p.btn().title, 'Exit full screen');
+  assert.strictEqual(p.btn().title, 'Exit full screen · rest or ↓ for placement');
   assert.strictEqual(p.btn().getAttribute('aria-pressed'), 'true');
   assert.strictEqual(JSON.parse(p.stored[KEY]).notes, true);
   p.btn().click();
   assert.strictEqual(p.on(), false);
-  assert.strictEqual(p.btn().title, 'Expand to full screen');
+  assert.strictEqual(p.btn().title, 'Expand to full screen · rest or ↓ for placement');
   assert.strictEqual(JSON.parse(p.stored[KEY]).notes, false);
 });
 

@@ -111,6 +111,7 @@ test('app.css defines every .graph-* class the plan, the view and the key emit',
   for (const c of src.matchAll(/'(graph-[a-z-]+)'/g)) used.add(c[1]);
   for (const c of ['graph-near', 'graph-dim', 'graph-labels-all', 'graph-panning']) used.add(c);
   used.delete('graph-arrow-head');
+  used.delete('graph-arrow-head-parent');
   used.delete('graph-world');
   const missing = [...used].filter((c) =>!new RegExp(`\\.${c}(?![\\w-])`).test(css));
   assert.deepStrictEqual(missing, []);

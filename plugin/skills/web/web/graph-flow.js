@@ -18,9 +18,16 @@
 // A card with no dependency either way (it waits for none and none waits for it, among the drawn
 // cards) is in no column: the cards that are sit in a strip below the columns, with a count. Within a
 // column the cards are ordered to cut the arrows that cross, ties by id. The arrows run from the
-// card waited for to the card that waits; there are no parent lines. A dependency loop is cut into
-// its strongly connected parts first (Tarjan, iterative, so a long chain costs no stack), so it
-// never hangs the drawing.
+// card waited for to the card that waits; there are no parent lines unless the Parents switch is on. A
+// dependency loop is cut into its strongly connected parts first (Tarjan, iterative, so a long chain
+// costs no stack), so it never hangs the drawing.
+//
+// The Parents switch (an option of graphFlowPlace, off unless `parents: true`) adds a second kind of
+// edge, the parent link, which reads child to parent: the parent finishes after the child. Placing reads
+// the dependencies plus the links kept (a link inside a strongly connected part of the two is left
+// out), so a parent stands right of its children; readiness, the lanes' ready counts and their order
+// read the dependencies alone. The links kept come out as `parentLinks` and the ones drawn as an arrow
+// (the last children) as `parentArrows`, both { from: child, to: parent }; the arrows are drawing only.
 //
 // The Lanes switch (on by default in the Graph, off when a caller asks for no lanes) puts the cards in lanes. Off, there is one lane without a header,
 // which holds every card with a dependency. On, each card with a dependency is in the lane of its
@@ -32,6 +39,9 @@
 // folds into the strip below when none of its cards is open (a lane whose open cards wait only on
 // done cards stays: they are ready now); with all no lane folds. A card with no dependency is in no
 // lane but in the strip, so the strip is the bottom lane and a lane's count is the cards drawn in it.
+// With Parents on too, a lane's card that has a parent link kept (graphFlowHeads) stands as a dot at the right end of its own lane,
+// whatever lane it is in otherwise, and its header counts the lane's cards without that dot. The switch changes no lane's ready
+// count, order or fold: each is read as with the switch off, and the lanes the switch adds come after with frontier.
 // The columns come from the cards in the lanes alone and stand across all of them. A lane is { key, header, ids, x,
 // y, w, h }, with the header { id, tier, count, ready } and its facts; each lane has its own rows.
 
@@ -41,6 +51,8 @@ const GRAPH_FLOW_DEPS = ['frontier', 'all'];
 // What the Flow opens on with nothing stored and nothing in the address: every dependency counted, and the lanes on.
 const GRAPH_FLOW_DEFAULT_DEPS = 'all';
 const GRAPH_FLOW_DEFAULT_LANES = true;
+// The Parents switch opens off: the Flow draws dependencies alone until it is turned on.
+const GRAPH_FLOW_DEFAULT_PARENTS = false;
 // The Flow's sizes, in the Graph's world units.
 //   PITCH        a row of dots: the height one dot is given
 //   SUBW         the width of one stack of dots in a column (a tall column wraps into several stacks)
@@ -74,8 +86,18 @@ function graphFlowLanesText(laned) {
   return laned === true ? '1' : '0';
 }
 
-// What a link's query string says of the Flow: `deps=frontier|all` and `lanes=0|1` (as a boolean),
-// each null when absent or not one of those.
+// The Parents switch is spelled the way the Lanes switch is: a boolean in the code, `1` or `0` in storage and the
+// address, null for any other text, which the Graph reads as the default, off (GRAPH_FLOW_DEFAULT_PARENTS).
+function graphFlowParentsFromText(text) {
+  return text === '1' ? true : text === '0' ? false : null;
+}
+
+function graphFlowParentsText(parents) {
+  return parents === true ? '1' : '0';
+}
+
+// What a link's query string says of the Flow: `deps=frontier|all`, `lanes=0|1` and `parents=0|1` (the
+// last two as booleans), each null when absent or not one of those.
 function graphFlowLink(search) {
   let params;
   try { params = new URLSearchParams(search || ''); } catch (e) { params = new URLSearchParams(''); }
@@ -83,24 +105,27 @@ function graphFlowLink(search) {
   return {
     deps: GRAPH_FLOW_DEPS.includes(deps) ? deps : null,
     lanes: graphFlowLanesFromText(params.get('lanes')),
+    parents: graphFlowParentsFromText(params.get('parents')),
   };
 }
 
 // Make `params` (a URLSearchParams) say the Flow's switches, leaving every other parameter as it
 // was. True when that changed anything.
-function graphFlowSetParams(params, deps, laned) {
+function graphFlowSetParams(params, deps, laned, parents) {
   let changed = false;
   const d = graphFlowMergeDeps(deps);
   if (params.get('deps') !== d) { params.set('deps', d); changed = true; }
   const l = graphFlowLanesText(laned);
   if (params.get('lanes') !== l) { params.set('lanes', l); changed = true; }
+  const p = graphFlowParentsText(parents);
+  if (params.get('parents') !== p) { params.set('parents', p); changed = true; }
   return changed;
 }
 
 // Take the Flow's switches out of `params`. True when that changed anything.
 function graphFlowDropParams(params) {
   let changed = false;
-  for (const key of ['deps', 'lanes']) {
+  for (const key of ['deps', 'lanes', 'parents']) {
     if (params.has(key)) { params.delete(key); changed = true; }
   }
   return changed;
@@ -119,6 +144,86 @@ function graphFlowGraph(model) {
   }
   const linked = new Set(ids.filter((id) => preds.get(id).length || succs.get(id).length));
   return { ids, preds, succs, linked };
+}
+
+// The parent links the Parents switch keeps, and the graph of dependencies plus those links. A parent
+// link reads child to parent, "the parent finishes after the child", so for placing the parent waits
+// for the child. A link whose two ends are in one strongly connected part of the graph of dependencies
+// plus every parent link (a child that waits for its parent, directly or through others) is left out,
+// for placing and for drawing, so the links never make a loop; a loop of dependencies alone is
+// untouched. The links come back as { from: child, to: parent }, in the order of the model's links.
+function graphFlowParentGraph(model, g) {
+  const links = [];
+  for (const l of model.links) {
+    if (l.kind === 'parent' && l.from !== l.to && g.preds.has(l.from) && g.preds.has(l.to)) links.push({ from: l.to, to: l.from });
+  }
+  const succs = new Map(g.ids.map((id) => [id, g.succs.get(id).slice()]));
+  for (const l of links) succs.get(l.from).push(l.to);
+  const { comp } = graphFlowComponents(g.ids, succs);
+  const kept = links.filter((l) => comp.get(l.from) !== comp.get(l.to));
+  const preds = new Map(g.ids.map((id) => [id, g.preds.get(id).slice()]));
+  const next = new Map(g.ids.map((id) => [id, g.succs.get(id).slice()]));
+  const linked = new Set(g.linked);
+  for (const l of kept) {
+    preds.get(l.to).push(l.from);
+    next.get(l.from).push(l.to);
+    linked.add(l.from);
+    linked.add(l.to);
+  }
+  return { gp: { ids: g.ids, preds, succs: next, linked }, kept };
+}
+
+// The kept parent links that are drawn as an arrow: only the last children point to their parent. A
+// child is last when no dependency path leads from it to a sibling outside its own loop (siblings in
+// a loop with each other are all last). With `doneOf` (frontier) an open child's path runs only
+// through cards that are not done, and a done child's runs through every card. The paths are read on
+// the strongly connected parts of the dependencies, once for each parent with two children or more.
+function graphFlowParentArrows(g, kept, doneOf) {
+  const byParent = new Map();
+  for (const l of kept) {
+    if (!byParent.has(l.to)) byParent.set(l.to, []);
+    byParent.get(l.to).push(l.from);
+  }
+  const viewOf = (ids, keep) => {
+    const succs = new Map(ids.map((id) => [id, g.succs.get(id).filter(keep)]));
+    return { succs, ...graphFlowComponents(ids, succs) };
+  };
+  const whole = viewOf(g.ids, () => true);
+  let open = null;
+  if (doneOf) {
+    const ids = g.ids.filter((id) => !doneOf(id));
+    const set = new Set(ids);
+    open = viewOf(ids, (id) => set.has(id));
+  }
+  // Of `kids`, those with no card of `marked` after them in `view`, other than in their own part.
+  const lastOf = (view, kids, marked) => {
+    const { succs, comp, comps } = view;
+    const mark = new Set(marked.map((id) => comp.get(id)));
+    const below = new Array(comps.length).fill(false);
+    const top = kids.reduce((m, id) => Math.max(m, comp.get(id)), 0);
+    for (let c = 0; c <= top; c++) {
+      for (const id of comps[c]) {
+        for (const w of succs.get(id)) {
+          const d = comp.get(w);
+          if (d !== c && (mark.has(d) || below[d])) below[c] = true;
+        }
+      }
+    }
+    return kids.filter((id) => !below[comp.get(id)]);
+  };
+  const last = new Set();
+  for (const [parent, kids] of byParent) {
+    let chosen;
+    if (kids.length === 1) chosen = kids;
+    else if (!open) chosen = lastOf(whole, kids, kids);
+    else {
+      const openKids = kids.filter((id) => !doneOf(id));
+      const doneKids = kids.filter((id) => doneOf(id));
+      chosen = [...(openKids.length ? lastOf(open, openKids, openKids) : []), ...(doneKids.length ? lastOf(whole, doneKids, kids) : [])];
+    }
+    for (const id of chosen) last.add(`${id}>${parent}`);
+  }
+  return kept.filter((l) => last.has(`${l.from}>${l.to}`));
 }
 
 // The strongly connected parts of the graph `succs` describes over `ids`. They come out
@@ -241,7 +346,7 @@ function graphFlowOrder(cells, g) {
 // The columns of the cards in `mainIds` (the cards with a dependency that stand in lanes). `fr` is
 // the frontier of the whole graph; the columns are read from the cards in the lanes alone, so a
 // folded lane leaves no done column of its own.
-function graphFlowColumns(g, model, deps, mainIds, fr) {
+function graphFlowColumns(g, model, deps, mainIds, fr, parents) {
   const doneOf = (id) => graphFlowDone(model, id);
   const colOf = new Map();
   const specs = [];
@@ -249,7 +354,7 @@ function graphFlowColumns(g, model, deps, mainIds, fr) {
     const chain = graphFlowChains(g);
     let max = 0;
     for (const id of mainIds) { colOf.set(id, chain.get(id)); max = Math.max(max, chain.get(id)); }
-    if (mainIds.length) for (let c = 0; c <= max; c++) specs.push({ key: c, label: c === 0 ? 'waits for nothing' : `chain ${c}`, faded: false });
+    if (mainIds.length) for (let c = 0; c <= max; c++) specs.push({ key: c, label: c === 0 ? (parents ? 'nothing before it' : 'waits for nothing') : `chain ${c}`, faded: false });
   } else {
     const { step, loop } = fr;
     const live = mainIds.filter((id) => !doneOf(id));
@@ -257,8 +362,8 @@ function graphFlowColumns(g, model, deps, mainIds, fr) {
     const keyOf = (id) => (doneOf(id) ? 'done' : loop.has(id) ? 'loop' : step.get(id));
     if (mainIds.some(doneOf)) specs.push({ key: 'done', label: 'done', faded: true });
     if (mainIds.length) {
-      specs.push({ key: 0, label: 'ready now', faded: false });
-      for (let s = 1; s <= maxStep; s++) specs.push({ key: s, label: s === 1 ? '1 step' : `${s} steps`, faded: false });
+      specs.push({ key: 0, label: parents ? 'nothing left before it' : 'ready now', faded: false });
+      for (let s = 1; s <= maxStep; s++) specs.push({ key: s, label: `${s === 1 ? '1 step' : `${s} steps`}${parents ? ' before it' : ''}`, faded: false });
     }
     if (live.some((id) => loop.has(id))) specs.push({ key: 'loop', label: 'loop', faded: false });
     const at = new Map(specs.map((s, i) => [s.key, i]));
@@ -287,30 +392,61 @@ function graphFlowLaneKey(model, n) {
   return n.rootId;
 }
 
-// The lanes of the cards with a dependency, and the cards of the lanes that fold. With frontier a lane
-// is kept when one of its cards is not done; with all every lane is kept. The ready lanes come first
-// with frontier.
-function graphFlowLanes(g, model, deps, fr) {
+// The cards that stand as a dot at the right end of their own lane, with the Parents switch and lanes on: a
+// lane's card (the nearest parent with a tier, else the root, of some other card with a link) that has a
+// parent link kept. The lane's header counts its cards without that dot.
+function graphFlowHeads(model, linked, kept) {
+  const keys = new Set();
+  for (const n of model.nodes) {
+    if (!linked.has(n.id)) continue;
+    const key = graphFlowLaneKey(model, n);
+    if (key !== n.id) keys.add(key);
+  }
+  return new Set(kept.map((l) => l.to).filter((id) => keys.has(id)));
+}
+
+// The lanes of the cards with a dependency, and the cards of the lanes that fold. A lane's ready count
+// and its place in the order, and whether it folds with frontier, are read as they are with the Parents
+// switch off: from the cards that wait or are waited for (g.linked) and the lane each is in then. So the
+// switch moves no lane's ready count, order or fold; a head dot is counted ready in the lane it belongs
+// to without the switch. With frontier a lane is kept when one of those cards is not done (or, for a
+// lane only the switch adds, one of its own); a lane that folds without the switch but not with it counts as added; with all every lane is kept. The ready lanes come first
+// with frontier, the lanes the switch adds after the others. A card in `heads` is in the lane of its own
+// key, as a dot.
+function graphFlowLanes(g, model, deps, fr, linked, heads) {
   const outline = new Map(model.nodes.map((n, i) => [n.id, i]));
   const order = [];
   const byKey = new Map();
-  for (const n of model.nodes) {
-    if (!g.linked.has(n.id)) continue;
-    const key = graphFlowLaneKey(model, n);
+  const offOf = new Map();
+  const add = (key, id) => {
     if (!byKey.has(key)) { byKey.set(key, []); order.push(key); }
-    byKey.get(key).push(n.id);
+    if (id !== null) byKey.get(key).push(id);
+  };
+  for (const n of model.nodes) {
+    if (g.linked.has(n.id)) {
+      const k = graphFlowLaneKey(model, n);
+      if (!offOf.has(k)) offOf.set(k, []);
+      offOf.get(k).push(n.id);
+    }
+    if (!linked.has(n.id)) continue;
+    add(heads.has(n.id) ? n.id : graphFlowLaneKey(model, n), n.id);
   }
+  for (const k of offOf.keys()) add(k, null);
+  const readyOf = (id) => !graphFlowDone(model, id) && !fr.loop.has(id) && fr.step.get(id) === 0;
   const lanes = [];
   const folded = [];
   for (const key of order) {
     const ids = byKey.get(key);
-    if (deps === 'frontier' && ids.every((id) => graphFlowDone(model, id))) { folded.push(...ids); continue; }
-    const ready = ids.filter((id) => !graphFlowDone(model, id) && !fr.loop.has(id) && fr.step.get(id) === 0).length;
+    const off = offOf.get(key) || [];
+    if (deps === 'frontier' && ids.every((id) => graphFlowDone(model, id)) && off.every((id) => graphFlowDone(model, id))) { folded.push(...ids); continue; }
+    const dot = heads.has(key) ? key : null;
+    const ready = off.filter(readyOf).length;
     const head = model.byId.get(key);
     const slice = model.axis[head.sliceIndex];
-    lanes.push({ key, header: { id: key, tier: slice && slice.kind === 'tier' ? slice.name : '', count: ids.length, ready }, ids });
+    lanes.push({ key, head: dot, header: { id: key, tier: slice && slice.kind === 'tier' ? slice.name : '', count: ids.length - (dot ? 1 : 0), ready }, ids, added: !(offOf.has(key) && (deps !== 'frontier' || off.some((id) => !graphFlowDone(model, id)))) });
   }
-  lanes.sort((a, b) => (deps === 'frontier' ? b.header.ready - a.header.ready : 0) || outline.get(a.key) - outline.get(b.key));
+  lanes.sort((a, b) => (deps === 'frontier' ? (a.added - b.added) || (b.header.ready - a.header.ready) : 0) || outline.get(a.key) - outline.get(b.key));
+  for (const lane of lanes) delete lane.added;
   return { lanes, folded };
 }
 
@@ -323,7 +459,8 @@ function graphFlowCellShape(n) {
 // The Flow layout of the Graph model: what graph-model.js draws.
 //   columns  { index, key, label, faded, count, ids, x, w, y, h } left to right; x and w frame the
 //            column, which every lane shares
-//   lanes    { key, header, ids, x, y, w, h }, top to bottom; header is null without lanes
+//   lanes    { key, head, ids, header, x, y, w, h }, top to bottom; header is null without lanes; head is the
+//            card that stands as a dot at the right end of its own lane (Parents and lanes on), else null
 //   strip    null, or { ids, count, label, x, y, w, h }: the cards with no dependency either way and,
 //            with lanes, the cards of the lanes that fold
 //   pos      each card's centre; radius each card's dot, which counts the waits it is in
@@ -331,16 +468,22 @@ function graphFlowCellShape(n) {
 function graphFlowPlace(model, opts) {
   const deps = graphFlowMergeDeps(opts && opts.deps);
   const laned = !!opts && opts.lanes === true;
+  const parents = !!opts && opts.parents === true;
   const F = GRAPH_FLOW_GEO;
+  const doneOf = (id) => graphFlowDone(model, id);
+  // g is the dependencies alone, which decide what is ready; gp the dependencies and the parent links
+  // kept, which decide the columns, the order in them and who is in the strip.
   const g = graphFlowGraph(model);
-  const fr = deps === 'frontier' || laned ? graphFlowFrontier(g, (id) => graphFlowDone(model, id)) : null;
+  const { gp, kept } = parents ? graphFlowParentGraph(model, g) : { gp: g, kept: [] };
+  const fr = deps === 'frontier' || laned ? graphFlowFrontier(g, doneOf) : null;
+  const frCols = parents && deps === 'frontier' ? graphFlowFrontier(gp, doneOf) : fr;
   let lanes;
-  if (laned) lanes = graphFlowLanes(g, model, deps, fr).lanes;
-  else lanes = g.ids.some((id) => g.linked.has(id)) ? [{ key: null, header: null, ids: g.ids.filter((id) => g.linked.has(id)) }] : [];
+  if (laned) lanes = graphFlowLanes(g, model, deps, fr, gp.linked, parents ? graphFlowHeads(model, gp.linked, kept) : new Set()).lanes;
+  else lanes = g.ids.some((id) => gp.linked.has(id)) ? [{ key: null, head: null, header: null, ids: g.ids.filter((id) => gp.linked.has(id)) }] : [];
   const mainIds = lanes.flatMap((lane) => lane.ids);
   const inMain = new Set(mainIds);
   const stripIds = g.ids.filter((id) => !inMain.has(id));
-  const { specs, colOf } = graphFlowColumns(g, model, deps, mainIds, fr);
+  const { specs, colOf } = graphFlowColumns(gp, model, deps, mainIds, frCols, parents);
   const ncols = specs.length;
 
   const cells = [];
@@ -355,7 +498,7 @@ function graphFlowPlace(model, opts) {
     laneCells[li] = [...byCol.entries()].map(([col, ids]) => ({ col, lane: li, ids }));
     cells.push(...laneCells[li]);
   });
-  graphFlowOrder(cells, g);
+  graphFlowOrder(cells, gp);
 
   const colSub = new Array(ncols).fill(1);
   for (const cell of cells) {
@@ -412,7 +555,7 @@ function graphFlowPlace(model, opts) {
     const rows = Math.ceil(stripIds.length / perRow);
     const w = Math.max(span, Math.min(perRow, stripIds.length) * F.STRIP_PITCH + 20);
     strip = {
-      ids: stripIds, count: stripIds.length, label: laned && deps === 'frontier' ? 'no open dependency' : 'no dependency either way',
+      ids: stripIds, count: stripIds.length, label: laned && deps === 'frontier' ? 'no open dependency' : parents ? 'no link either way' : 'no dependency either way',
       x: left, y: top, w, h: F.STRIP_HEAD + rows * F.STRIP_PITCH + 8,
     };
     stripIds.forEach((id, i) => {
@@ -425,7 +568,8 @@ function graphFlowPlace(model, opts) {
   for (const l of model.links) if (l.kind === 'wait') { waits.set(l.from, (waits.get(l.from) || 0) + 1); waits.set(l.to, (waits.get(l.to) || 0) + 1); }
   const radius = new Map(g.ids.map((id) => [id, 5 + Math.sqrt(waits.get(id) || 0) * 2.5]));
 
-  return { deps, lanes, columns, strip, pos, radius, boxes };
+  const parentArrows = parents ? graphFlowParentArrows(g, kept, deps === 'frontier' ? doneOf : null) : [];
+  return { deps, parents, lanes, columns, strip, pos, radius, boxes, parentLinks: kept, parentArrows };
 }
 
 // The arrow from the card waited for to the card that waits: it leaves to the right and arrives from the
@@ -491,7 +635,7 @@ function graphFlowMarks(flow, look) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     GRAPH_FLOW_DEPS, GRAPH_FLOW_GEO,
-    GRAPH_FLOW_DEFAULT_DEPS, GRAPH_FLOW_DEFAULT_LANES, graphFlowMergeDeps, graphFlowLanesFromText, graphFlowLanesText, graphFlowLink, graphFlowSetParams, graphFlowDropParams,
+    GRAPH_FLOW_DEFAULT_DEPS, GRAPH_FLOW_DEFAULT_LANES, GRAPH_FLOW_DEFAULT_PARENTS, graphFlowMergeDeps, graphFlowLanesFromText, graphFlowLanesText, graphFlowParentsFromText, graphFlowParentsText, graphFlowLink, graphFlowSetParams, graphFlowDropParams,
     graphFlowPlace, graphFlowPath, graphFlowMarks,
   };
 } else {
@@ -502,6 +646,9 @@ if (typeof module !== 'undefined' && module.exports) {
   window.graphFlowMergeDeps = graphFlowMergeDeps;
   window.graphFlowLanesFromText = graphFlowLanesFromText;
   window.graphFlowLanesText = graphFlowLanesText;
+  window.GRAPH_FLOW_DEFAULT_PARENTS = GRAPH_FLOW_DEFAULT_PARENTS;
+  window.graphFlowParentsFromText = graphFlowParentsFromText;
+  window.graphFlowParentsText = graphFlowParentsText;
   window.graphFlowLink = graphFlowLink;
   window.graphFlowSetParams = graphFlowSetParams;
   window.graphFlowDropParams = graphFlowDropParams;
