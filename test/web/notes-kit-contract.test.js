@@ -182,3 +182,21 @@ test('the folder keys the skill documents are read as folders, and a board witho
   }
   onBoard('name: x\n', {}, (dir) => assert.strictEqual(readConfig(dir).paths.logbook, ''));
 });
+
+// What the palette aimed at no card keeps: an iteration's list and page as `_iteration.<kind>.md` in that
+// iteration's folder, the board's as `_board.<kind>.md` with both placeholders dropped. The names an agent
+// reads in notes-kit.md are the ones the real stores write.
+test('the no-card owner files notes-kit.md names are where the stores write them', () => {
+  const config = ['name: t', 'groups: .groups', 'iterations: true', 'scratchpad: pads/<iteration>/<card>', 'todos: lists/<iteration>/<card>', 'prefixes:', '  I: .groups/iteration', ''].join('\n');
+  const group = '---\nid: I1\nname: one\nstart_date: 2026-10-01\nend_date: 2026-10-14\ncards: []\n---\n';
+  onBoard(config, { '.groups/iteration/I0001.one.md': group }, (dir) => {
+    todos.writeTodos(dir, '_iteration-I1', { text: '- [ ] a\n', version: todos.readTodos(dir, '_iteration-I1').version });
+    scratchpad.writePad(dir, '_iteration-I1', 'iteration pad');
+    todos.writeTodos(dir, '_board', { text: '- [ ] b\n', version: todos.readTodos(dir, '_board').version });
+    scratchpad.writePad(dir, '_board', 'board pad');
+    for (const rel of ['lists/I0001.one/_iteration.todo.md', 'pads/I0001.one/_iteration.scratchpad.md', 'lists/_board.todo.md', 'pads/_board.scratchpad.md']) {
+      assert.ok(fs.existsSync(path.join(dir, rel)), `written as ${rel}`);
+      assert.ok(notesKit.includes(path.basename(rel)), `notes-kit.md names ${path.basename(rel)}`);
+    }
+  });
+});

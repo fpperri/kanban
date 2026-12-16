@@ -228,6 +228,22 @@ function folderOfPad(dir, value, target, today) {
   });
 }
 
+// The folder of a page or list that belongs to one iteration and no card (the palette aimed at no card
+// with that iteration picked): the iteration's folder, `<card>` dropped. Null when the path holds no
+// `<iteration>` or the board has no such iteration.
+function folderOfIteration(dir, value, iteration) {
+  if (!hasIteration(value)) return null;
+  const found = iterations(dir).find((i) => i.id === iteration);
+  return found ? build(dir, value, { iteration: () => found, card: '' }) : null;
+}
+
+// The one folder of the board-wide page or list (no iteration picked, or none on the board): both
+// placeholders dropped.
+const folderOfBoard = (dir, value) => folderWhere(dir, value, '', () => null);
+
+// The ids of the board's iterations when the path holds `<iteration>`, else none.
+const iterationIds = (dir, value) => (hasIteration(value) ? iterations(dir).map((i) => i.id) : []);
+
 // The folder of the iteration the day falls in, else the segment dropped; no card.
 function folderOfDay(dir, value, day) {
   return folderWhere(dir, value, '', () => firstStartedHolding(iterations(dir), day));
@@ -262,4 +278,4 @@ function checkWritable(value) {
   if (odd) throw new StatusError('A folder name here holds < or >, which Windows does not allow, and only <iteration> and <card> are placeholders.', 400);
 }
 
-module.exports = { scoped, memo, PLACEHOLDER, CARD, segmentsOf, hasPlaceholder, readFolders, folderOfNote, folderOfPad, folderOfDay, folderOfIterationTarget, folderOfAssigned, filledIn, checkWritable };
+module.exports = { scoped, memo, PLACEHOLDER, CARD, segmentsOf, hasPlaceholder, readFolders, folderOfNote, folderOfPad, folderOfDay, folderOfIterationTarget, folderOfIteration, folderOfBoard, iterationIds, folderOfAssigned, filledIn, checkWritable };

@@ -34,6 +34,8 @@ function boardName(dir, config) {
   return config.name || cs.projectName(dir);
 }
 
+// A scratchpad or todo list's owner in a path: an id, `_board`, or `_iteration-<id>` (what the palette aimed at no card keeps).
+const OWNER_SOURCE = () => `${ids.ID_SOURCE}|_board|_iteration-${ids.ID_SOURCE}`;
 const ok = (body) => ({ status: 200, body });
 const created = (body) => ({ status: 201, body });
 
@@ -102,7 +104,7 @@ function makeRoute(dir, { homeUrl = null } = {}) {
 
     // the scratchpad: GET reads a page, PUT writes its body; there is no delete route (only the
     // delete flow takes a page, when asked)
-    const pm = p.match(new RegExp(`^/api/scratchpad/(${ids.ID_SOURCE})$`));
+    const pm = p.match(new RegExp(`^/api/scratchpad/(${OWNER_SOURCE()})$`));
     if (pm && (method === 'GET' || method === 'PUT')) {
       return ok({ pad: method === 'GET' ? sp.readPad(dir, pm[1]) : sp.writePad(dir, pm[1], body.body) });
     }
@@ -129,13 +131,14 @@ function makeRoute(dir, { homeUrl = null } = {}) {
     // the todo lists (ADR 0021): GET reads a list; POST adds an item, PATCH ticks or edits one, DELETE
     // removes one and POST .../move reorders one, POST .../indent and .../outdent change its level, and PUT
     // writes the whole text (the tab's Edit), each naming the version it read (a clash is a 409)
-    const tm = p.match(new RegExp(`^/api/todos/(${ids.ID_SOURCE})(/move|/indent|/outdent)?$`));
+    const tm = p.match(new RegExp(`^/api/todos/(${OWNER_SOURCE()})(/move|/indent|/outdent|/carry)?$`));
     if (tm) {
       if (!tm[2] && method === 'GET') return ok({ todos: td.readTodos(dir, tm[1]) });
       if (!tm[2] && method === 'POST') return created({ todos: td.addTodo(dir, tm[1], body) });
       if (!tm[2] && method === 'PATCH') return ok({ todos: td.setTodo(dir, tm[1], body) });
       if (!tm[2] && method === 'DELETE') return ok({ todos: td.deleteTodo(dir, tm[1], body) });
       if (!tm[2] && method === 'PUT') return ok({ todos: td.writeTodos(dir, tm[1], body) });
+      if (tm[2] === '/carry' && method === 'POST') return ok({ todos: td.carryOpen(dir, tm[1], body) });
       if (tm[2] === '/move' && method === 'POST') return ok({ todos: td.moveTodo(dir, tm[1], body) });
       if (tm[2] === '/indent' && method === 'POST') return ok({ todos: td.indentTodo(dir, tm[1], body) });
       if (tm[2] === '/outdent' && method === 'POST') return ok({ todos: td.outdentTodo(dir, tm[1], body) });

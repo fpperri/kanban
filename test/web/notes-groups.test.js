@@ -37,7 +37,8 @@ test('the tabs a subject has: Notes with a logbook, Group for a group, Scratchpa
   assert.deepStrictEqual(n.noteTabs(group, { notesOn: false, scratchpadOn: false }), ['group']);
   assert.deepStrictEqual(n.noteTabs(group, { notesOn: false, scratchpadOn: true }), ['group', 'scratch']);
   assert.deepStrictEqual(n.noteTabs(card, { notesOn: false, scratchpadOn: true }), ['scratch'], 'a card with the logbook off still has its scratchpad');
-  for (const kind of ['none', 'each', 'slot', 'untimed']) assert.deepStrictEqual(n.noteTabs({ kind }, on), ['notes'], `${kind} has no scratchpad`);
+  for (const kind of ['each', 'slot', 'untimed']) assert.deepStrictEqual(n.noteTabs({ kind }, on), ['notes'], `${kind} has no scratchpad`);
+  assert.deepStrictEqual(n.noteTabs({ kind: 'none' }, on), ['notes', 'scratch'], 'no card aimed: the iteration\'s or the board\'s page');
 });
 
 test('Todos is the last tab of a card or group on a board that keeps todo lists, and a card with nothing else opens on it alone (docs/adr/0021)', () => {
@@ -51,7 +52,10 @@ test('Todos is the last tab of a card or group on a board that keeps todo lists,
   assert.deepStrictEqual(n.noteTabs(card, { notesOn: false, scratchpadOn: true, todosOn: true }), ['scratch', 'todos']);
   assert.deepStrictEqual(n.noteTabs(group, { notesOn: false, scratchpadOn: false, todosOn: true }), ['group', 'todos']);
   assert.deepStrictEqual(n.noteTabs(card, { notesOn: true, scratchpadOn: true }), ['notes', 'scratch'], 'todosOn absent = off');
-  for (const kind of ['none', 'each', 'slot', 'untimed']) assert.deepStrictEqual(n.noteTabs({ kind }, all), ['notes'], `${kind} has no todos`);
+  for (const kind of ['each', 'slot', 'untimed']) assert.deepStrictEqual(n.noteTabs({ kind }, all), ['notes'], `${kind} has no todos`);
+  assert.deepStrictEqual(n.noteTabs({ kind: 'none' }, all), ['notes', 'scratch', 'todos'], 'no card aimed: the iteration\'s or the board\'s list');
+  assert.deepStrictEqual(n.noteTabs({ kind: 'none' }, { notesOn: false, scratchpadOn: false, todosOn: true }), ['todos'], 'with the logbook off it opens on them alone');
+  assert.deepStrictEqual(n.noteTabs({ kind: 'none' }, { notesOn: true }), ['notes'], 'with both off, Notes alone');
 });
 
 test('a request to open the todos of a card or group aims the palette at it', () => {
@@ -112,4 +116,12 @@ test('a long run of cards is cut short in the preview', () => {
 
 test('clearing the chip of "each" goes back to nothing', () => {
   assert.deepStrictEqual(n.noteSubjectCleared({ kind: 'each', ids: ['3', '7'], day: CTX.today }, CTX.today), { kind: 'none', day: CTX.today, clockDay: true });
+});
+
+test('what no card aimed keeps belongs to the picked iteration when the path names <iteration>, else to the board', () => {
+  assert.strictEqual(n.noteOwnerOf('I2', 'lists/<iteration>/<card>'), '_iteration-I2');
+  assert.strictEqual(n.noteOwnerOf('I2', '.todo\\<iteration>'), '_iteration-I2');
+  assert.strictEqual(n.noteOwnerOf('', 'lists/<iteration>'), '_board', 'no iteration picked');
+  assert.strictEqual(n.noteOwnerOf('I2', '.todo'), '_board', 'a path with no <iteration>');
+  assert.strictEqual(n.noteOwnerOf('I2', 'x<iteration>y'), '_board', 'only a whole segment is the placeholder');
 });

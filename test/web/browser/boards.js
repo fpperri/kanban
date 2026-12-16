@@ -21,6 +21,7 @@
 //   calnotes   the notes board with two more notes, so one half hour holds two and one day holds two untimed
 //   iterations the groups board with iterations: true, so the header has the iteration dropdown
 //   iterlog    the groups board whose logbook: and scratchpad: paths name the <iteration> folder (docs/adr/0019)
+//   sprintpad  the groups board with logbook, scratchpad, todos and iterations: true, the scratchpad and todos paths naming <iteration> and <card>, and zephyr-1's own todo list with two open items and a done one
 //   feature    the groups board with all of the feature together: the logbook, the groups (typed, untyped, an
 //              iteration that auto-joins), the scratchpad, the iteration dropdown, and a goal with a prefixed
 //              id (G11, beside the plain card 11) in the running iteration
@@ -47,6 +48,7 @@ const BOARDS = {
   images: { name: 'images', layers: ['fixture', 'fixture-images'] },
   padfolder: { name: 'padfolder', layers: ['fixture', 'fixture-padfolder'] },
   iterlog: { name: 'iterlog', layers: ['fixture', 'fixture-plan', 'fixture-groups', 'fixture-iterlog'] },
+  sprintpad: { name: 'sprintpad', layers: ['fixture', 'fixture-plan', 'fixture-groups', 'fixture-sprintpad'] },
   calnotes: { name: 'notes', layers: ['fixture', 'fixture-plan', 'fixture-notes', 'fixture-notes-calendar'] },
 };
 

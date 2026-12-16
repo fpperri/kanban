@@ -201,6 +201,20 @@ test('three edits to one todo list leave one queued change, the whole list carry
   assert.strictEqual((await src.request('GET', '/api/board')).json.source.queued, 1);
 });
 
+test('a carry queues both lists, the receiving list and the one the items left', async () => {
+  const files = { ...FILES, '/p/.kanban/.todos/0003.todo.md': '- [ ] z\n' };
+  const src = open(memoryStorage(), { files });
+  const v7 = (await todos(src, 7)).version;
+  const v3 = (await todos(src, 3)).version;
+  const r = await src.request('POST', '/api/todos/3/carry', { from: '7', version: v3 });
+  assert.strictEqual(r.status, 200);
+  const changes = src.records().map((x) => x.change);
+  assert.deepStrictEqual(changes, [
+    { method: 'PUT', path: '/api/todos/3', body: { text: '- [ ] z\n- [ ] a\n', version: v3 } },
+    { method: 'PUT', path: '/api/todos/7', body: { text: '- [x] b\n', version: v7 } },
+  ]);
+});
+
 test('the list\'s queued change keeps its place and its id as the list changes again', async () => {
   const src = open(memoryStorage());
   await src.request('PATCH', '/api/cards/3', { status: 'doing' });

@@ -74,11 +74,28 @@ function notesGroup(id) {
 // A card or a group as the chip and the list read it; '' is a note about nothing.
 function notesLabel(id) {
   if (id === '') return NOTE_NO_CARD;
+  if (id === '_board') return 'Board';
+  if (id.startsWith('_iteration-')) {
+    const group = notesGroup(id.slice(11));
+    return `Iteration ${group && group.name ? group.name : `#${id.slice(11)}`}`;
+  }
   const card = notesCard(id);
   if (card) return `#${id} ${card.title}`;
   const group = notesGroup(id);
   return group ? groupLabel(group) : `#${id}`;
 }
+
+// Who keeps the Scratchpad and Todos tabs of the subject: its own id for a card or group; for no card, the
+// picked iteration or the board (notes.js noteOwnerOf), by the folder each tab's path names.
+function notesPanelTarget(tab) {
+  const sub = notesUi.sub;
+  if (sub.kind !== 'none') return sub.id;
+  const folder = tab === 'todos' ? (state.todos && state.todos.folder) : (state.scratchpad && state.scratchpad.folder);
+  return noteOwnerOf(iterationPickNow(), folder || '');
+}
+
+// The palette may stay open on no card where the board keeps Scratchpad or Todos, whatever the logbook.
+const notesOwnsPads = (sub) => sub.kind === 'none' && (scratchpadOn() || todosOn());
 
 const notesKnown = () => ({ board: state.projectName, isTarget: (id) => notesCard(id) !== null || notesGroup(id) !== null });
 
@@ -795,7 +812,7 @@ function openNotes(req) {
   const sub = noteSubjectKept(u.sub, noteSubjectFrom(req || {}, { today: ctx.today, isGroup: (id) => notesGroup(id) !== null }), req);
   if (sub.kind === 'card' && !notesCard(sub.id)) return;
   if (sub.kind === 'group' && !notesGroup(sub.id)) return;
-  if (!notesOn() && sub.kind !== 'group' && !(sub.kind === 'card' && (scratchpadOn() || todosOn()))) return;
+  if (!notesOn() && sub.kind !== 'group' && !(sub.kind === 'card' && (scratchpadOn() || todosOn())) && !notesOwnsPads(sub)) return;
   const same = u.sub && JSON.stringify(u.sub) === JSON.stringify(sub);
   if (!u.sub && document.activeElement && !u.el.contains(document.activeElement)) u.opener = document.activeElement;
   u.sub = sub;
@@ -1086,9 +1103,11 @@ function notesPaintBody() {
     u.groupSig = groupSignature(notesGroup(u.sub.id));
     u.body.replaceChildren(groupPanel(u.sub.id));
   } else if (u.tab === 'scratch') {
-    u.body.replaceChildren(scratchPanel(u.sub.id));
+    u.owner = notesPanelTarget('scratch');
+    u.body.replaceChildren(scratchPanel(u.owner));
   } else if (u.tab === 'todos') {
-    u.body.replaceChildren(todosPanel(u.sub.id));
+    u.owner = notesPanelTarget('todos');
+    u.body.replaceChildren(todosPanel(u.owner));
   } else {
     u.body.replaceChildren(notesList());
   }
@@ -1998,8 +2017,9 @@ function notesOnBoard() {
   if (!u.sub) return;
   const sub = u.sub;
   const missing = (sub.kind === 'card' && !notesCard(sub.id)) || (sub.kind === 'group' && !notesGroup(sub.id));
-  if (missing || (!notesOn() && sub.kind !== 'group' && !(sub.kind === 'card' && (scratchpadOn() || todosOn())))) { notesClose(); return; }
+  if (missing || (!notesOn() && sub.kind !== 'group' && !(sub.kind === 'card' && (scratchpadOn() || todosOn())) && !notesOwnsPads(sub))) { notesClose(); return; }
   if (!notesTabs().includes(u.tab)) u.tab = notesTabs()[0];
+  if ((u.tab === 'scratch' || u.tab === 'todos') && sub.kind === 'none' && u.owner !== notesPanelTarget(u.tab)) { notesPaint(); return; } // another iteration was picked
   if (u.tab === 'scratch') return; // the page being written is not redrawn under the person's hands
   if (u.tab === 'todos') { todosOnBoard(); return; } // the list is read again, and redrawn only when it changed
   if (u.tab === 'group') {

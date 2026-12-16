@@ -1,0 +1,3 @@
+- [ ] freeze the schema
+- [x] book the review
+- [ ] write the runbook

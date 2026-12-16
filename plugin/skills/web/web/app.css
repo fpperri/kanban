@@ -2507,6 +2507,11 @@ button.np-note-card:hover { color: var(--accent); }
 .td-title { margin: 0; color: var(--ink-strong); font-weight: 600; overflow-wrap: anywhere; }
 .td-path { margin: 0; color: var(--mut); font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-size: 0.85em; overflow-wrap: anywhere; }
 .td-bar { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.td-carry { display: flex; align-items: center; gap: 6px; margin: 0 0 6px; color: var(--muted, var(--ink)); }
+.td-carry-text { min-width: 0; }
+.td-carry[hidden] { display: none; }
+.td-carry-go { padding: 2px 8px; background: var(--raised); border: 1px solid var(--line-strong); border-radius: .15rem; color: var(--ink); font: inherit; cursor: pointer; }
+.td-carry-go:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
 .td-add { flex: 1 1 auto; min-width: 0; padding: 5px 8px; background: var(--paper); border: 1px solid var(--line); border-radius: .15rem; color: var(--ink); font: inherit; }
 .td-add:focus { outline: 2px solid var(--accent); outline-offset: 1px; border-color: var(--accent); }
 .td-under { display: inline-flex; align-items: center; gap: 2px; max-width: 45%; padding: 0 2px 0 7px; border: 1px solid var(--line-strong); border-radius: .15rem; background: var(--raised); color: var(--ink); white-space: nowrap; }
