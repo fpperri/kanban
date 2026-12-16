@@ -127,3 +127,42 @@ test('sizing moves the bottom-right corner, keeps the top-left, and stops at the
   assert.deepStrictEqual(p.notePlaceBoxResize(box, -900, -900, WIN), { x: 100, y: 100, w: 300, h: 260 });
   assert.deepStrictEqual(p.notePlaceBoxResize(box, 9000, 9000, WIN), { x: 100, y: 100, w: 1700, h: 800 });
 });
+
+// --- the dock's width ------------------------------------------------------------------------------------
+
+test('the dock width is kept per board in this browser and read back, and null puts the default back', () => {
+  const s = memory();
+  assert.strictEqual(p.notePlaceWidthLoad(s, 'plan'), null);
+  p.notePlaceWidthSave(s, 'plan', 412.4);
+  assert.strictEqual(s.store.get('kanban.plan.notes.dockw'), '412');
+  assert.strictEqual(p.notePlaceWidthLoad(s, 'plan'), 412);
+  assert.strictEqual(p.notePlaceWidthLoad(s, 'other'), null, 'another board keeps its own');
+  p.notePlaceWidthSave(s, 'plan', null);
+  assert.strictEqual(p.notePlaceWidthLoad(s, 'plan'), null);
+});
+
+test('a saved dock width that does not read is none, and a bad one is not saved', () => {
+  for (const bad of ['', 'wide', '0', '-5', 'NaN', 'Infinity']) {
+    assert.strictEqual(p.notePlaceWidthLoad(memory({ 'kanban.plan.notes.dockw': bad }), 'plan'), null, JSON.stringify(bad));
+  }
+  const s = memory();
+  p.notePlaceWidthSave(s, 'plan', 'x');
+  p.notePlaceWidthSave(s, 'plan', 0);
+  assert.strictEqual(s.store.size, 0);
+});
+
+test('the dock width is held between 300 px and 70% of the window', () => {
+  assert.strictEqual(p.notePlaceDockClamp(100, WIN), 300);
+  assert.strictEqual(p.notePlaceDockClamp(500, WIN), 500);
+  assert.strictEqual(p.notePlaceDockClamp(5000, WIN), 1260);
+  assert.strictEqual(p.notePlaceDockClamp(900, { w: 1000, h: 800 }), 700, 'a smaller window pulls a kept width back inside');
+  assert.strictEqual(p.notePlaceDockClamp(300.4, { w: 760, h: 800 }), 300);
+});
+
+test('the right dock widens as its left edge moves left, the left dock as its right edge moves right', () => {
+  assert.strictEqual(p.notePlaceDockResize(400, -100, 'right', WIN), 500);
+  assert.strictEqual(p.notePlaceDockResize(400, 100, 'right', WIN), 300);
+  assert.strictEqual(p.notePlaceDockResize(400, 100, 'left', WIN), 500);
+  assert.strictEqual(p.notePlaceDockResize(400, -250, 'left', WIN), 300);
+  assert.strictEqual(p.notePlaceDockResize(400, -5000, 'right', WIN), 1260);
+});
