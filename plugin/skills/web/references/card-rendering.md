@@ -28,6 +28,8 @@ height follows its content (Dependency map). The gantt
 bar and the board tile's grey-border cues are untouched — one more glyph on top,
 not a replacement.
 
+**AI prompt sparkle** — `promptTileIcon(card)` (app.js) draws the sparkle (`.card-prompt`, tooltip the prompt text as a `title` property) in the head of a board tile and an Archive-column tile, ahead of the kit icons, exactly while the card has a prompt. A card with no title and a prompt gets none: its title already shows the sparkle. The search box finds these cards with `prompt:` (`prompt:text` for the text), the `review:`/`blocked:` family.
+
 **Board tile date stack** — `scheduleRows()` (column-sort.js) reads
 the card's three LITERAL frontmatter fields directly (`start_date`/`end_date`/
 `due_date`), not the `scheduleKey` triad the Due date sort collapses to, so a card

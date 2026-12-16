@@ -997,6 +997,11 @@ main#board { display: flex; gap: 12px; align-items: stretch; overflow-x: auto; h
    #row-prompt is revealed. */
 #modal-ai-btn[aria-pressed="true"], #detail-ai-btn[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
 .detail-prompt { padding: 0 0 10px; }
+/* The details' prompt field wears the pressed sparkle's look exactly while it holds text. */
+#detail-prompt.has-text { background: var(--accent-soft); border-color: var(--accent); }
+.card-prompt { display: inline-flex; align-items: center; margin-left: auto; padding: 0 5px; color: var(--accent); line-height: 1.6; }
+.card-prompt svg { width: 11px; height: 11px; }
+.card-prompt + .card-notes, .card-prompt + .card-todos, .card-prompt + .card-scratch { margin-left: 0; }
 .detail-thread { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 10px; padding: 2px 0 10px; font-size: 0.8em; }
 .detail-children { margin: 0 0 12px; font-size: 0.9em; }
 .relatives-label { color: var(--mut); font-size: 0.85em; font-weight: 600; text-transform: uppercase; letter-spacing: 0.09em; }

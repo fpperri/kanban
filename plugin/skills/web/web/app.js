@@ -734,6 +734,8 @@ function cardEl(card) {
     pill.title = reviewLabel(card.review);
     el.querySelector('.card-head').appendChild(pill);
   }
+  const promptIcon = promptTileIcon(card);
+  if (promptIcon) el.querySelector('.card-head').appendChild(promptIcon);
   for (const icon of cardKitIcons(card.id)) el.querySelector('.card-head').appendChild(icon); // notes, todos, scratchpad, each only when the card has it
   const badges = groupBadges(card.id); // up to two group badges, only when the board keeps groups and the card is in one
   if (badges) el.querySelector('.card-main').appendChild(badges);
@@ -782,6 +784,8 @@ function archiveCardEl(card) {
   paintAssigneeColors(el); // reserved custom colors need a CSSOM pass, see helper
   paintTypeColors(el);
   paintRollupBars(el);
+  const promptIcon = promptTileIcon(card);
+  if (promptIcon) el.querySelector('.card-head').appendChild(promptIcon);
   for (const icon of cardKitIcons(card.id)) el.querySelector('.card-head').appendChild(icon);
   const badges = groupBadges(card.id);
   if (badges) el.querySelector('.card-main').appendChild(badges);
@@ -3400,6 +3404,7 @@ function setDetailPromptVisible(show) {
 function syncDetailPromptButton() {
   const shown = !$('#detail-prompt-row').classList.contains('hidden');
   $('#detail-ai-btn').setAttribute('aria-pressed', String(shown));
+  $('#detail-prompt').classList.toggle('has-text', $('#detail-prompt').value.trim() !== '');
 }
 
 // The popup's AI prompt field saves through the edit form's route and contract: the same PATCH, the
@@ -3583,6 +3588,18 @@ function pushCardHistoryStep(targetId) {
 // todos, its scratchpad page. Each is absent when the board keeps none of that or the card has none.
 function renderDetailKit() {
   $('#detail-kit').replaceChildren(...(currentDetailId == null ? [] : cardKitIcons(currentDetailId)));
+}
+
+// The sparkle on a tile's head while its card has a prompt, its tooltip the prompt text (a title property,
+// never markup). A title-less card already shows the sparkle in its title's place, so it gets no second one.
+function promptTileIcon(card) {
+  const text = String(card.prompt || '').trim();
+  if (!text || cardTitleDisplay(card).isPromptFallback) return null;
+  const el = document.createElement('span');
+  el.className = 'card-prompt';
+  el.title = text;
+  el.innerHTML = AI_PROMPT_ICON;
+  return el;
 }
 
 function cardKitIcons(id) {

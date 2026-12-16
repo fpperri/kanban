@@ -15,6 +15,8 @@ const E_IN = `document.getElementById('f-prompt')`;
 const rowUp = (row) => `!${row}.classList.contains('hidden')`;
 const rowGone = (row) => `${row}.classList.contains('hidden')`;
 const pressed = (btn) => `(${btn}.getAttribute('aria-pressed')==='true')`;
+const TILES = `[...new Set([...document.querySelectorAll('#board .card-el')].filter((e)=>e.querySelector('.card-head .card-prompt')).map((e)=>Number(e.dataset.id)))].sort((a,b)=>a-b)`;
+const lit = (el) => `(getComputedStyle(${el}).borderColor===getComputedStyle(${D_BTN}).borderColor&&getComputedStyle(${el}).backgroundColor===getComputedStyle(${D_BTN}).backgroundColor)`;
 const saved = (id) => `fetch('/api/cards/${id}/detail').then((r)=>r.json()).then((d)=>d.prompt||'')`;
 
 module.exports = {
@@ -37,12 +39,21 @@ module.exports = {
     await click(D_BTN);
     check('prompt-sparkle: empty, the sparkle hides the field again', await waitFor(`${rowGone(D_ROW)}&&!${pressed(D_BTN)}`, 3000));
     await click(D_BTN);
+    check('prompt-sparkle: an empty field is not highlighted', await ev(`!${D_IN}.classList.contains('has-text')&&!${lit(D_IN)}`));
     await type(D_IN, 'Say: "go" # now');
+    check('prompt-sparkle: the field is highlighted as the pressed sparkle while it holds text, live as typed', await ev(`${D_IN}.classList.contains('has-text')&&${lit(D_IN)}`));
     await click(D_BTN);
     check('prompt-sparkle: with text typed, the sparkle does not hide the field', await ev(`${rowUp(D_ROW)}&&${pressed(D_BTN)}`));
     await leave(D_IN);
     check('prompt-sparkle: leaving the field saves the prompt, quoted, through the edit form route', await waitFor(`/^Say: "go" # now$/.test(${D_IN}.value)`, 3000) && await ev(`fetch('/api/cards/3/detail').then((r)=>r.json()).then((d)=>/^prompt: ".*"$/m.test(d.frontmatter)&&d.prompt==='Say: "go" # now')`), await ev(saved(3)));
     check('prompt-sparkle: the frontmatter table in the details shows the saved line', await waitFor(`/Say:/.test(document.getElementById('detail-frontmatter').textContent)`, 4000));
+    check('prompt-sparkle: after the save the field stays highlighted', await ev(`${lit(D_IN)}`));
+    check('prompt-sparkle: card 3 alone wears the sparkle on its tile, its tooltip the prompt', await waitFor(`JSON.stringify(${TILES})==='[3]'`, 4000) && await ev(`document.querySelector('#board .card-el[data-id="3"] .card-prompt').title==='Say: "go" # now'`), await ev(TILES));
+    await ev(`(()=>{const i=document.getElementById('search-input');i.focus();i.value='prompt:';i.dispatchEvent(new Event('input',{bubbles:true}));return true})()`);
+    check('prompt-sparkle: prompt: shows only the card with a prompt', await waitFor(`JSON.stringify([...new Set([...document.querySelectorAll('#board .card-el')].filter((e)=>!e.classList.contains('hidden')&&e.offsetParent!==null).map((e)=>Number(e.dataset.id)))])==='[3]'`, 5000));
+    await ev(`(()=>{const i=document.getElementById('search-input');i.value='prompt:go';i.dispatchEvent(new Event('input',{bubbles:true}));return true})()`);
+    check('prompt-sparkle: prompt:go finds card 3 by its prompt text', await waitFor(`JSON.stringify([...new Set([...document.querySelectorAll('#board .card-el')].filter((e)=>e.offsetParent!==null).map((e)=>Number(e.dataset.id)))])==='[3]'`, 5000));
+    await ev(`(()=>{const i=document.getElementById('search-input');i.value='';i.dispatchEvent(new Event('input',{bubbles:true}));return true})()`);
     check('prompt-sparkle: the field stays shown with its text and the sparkle does not hide it', await ev(`${rowUp(D_ROW)}&&${D_IN}.value==='Say: "go" # now'`) && (await click(D_BTN), await ev(`${rowUp(D_ROW)}&&${pressed(D_BTN)}`)));
 
     await ev(`document.getElementById('detail-close').click()`);
@@ -69,7 +80,7 @@ module.exports = {
     await type(D_IN, 'only a draft');
     await type(D_IN, '');
     await leave(D_IN);
-    check('prompt-sparkle: a blank leaves no prompt line', await ev(`fetch('/api/cards/3/detail').then((r)=>r.json()).then((d)=>!/^prompt:/m.test(d.frontmatter))`));
+    check('prompt-sparkle: a blank leaves no prompt line and no tile sparkle', await ev(`fetch('/api/cards/3/detail').then((r)=>r.json()).then((d)=>!/^prompt:/m.test(d.frontmatter))`) && await waitFor(`${TILES}.length===0`, 4000));
 
     await waitFor(`!document.getElementById('detail-modal').classList.contains('hidden')`, 10000);
     await click(D_BTN);
