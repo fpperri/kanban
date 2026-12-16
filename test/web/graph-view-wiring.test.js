@@ -29,21 +29,18 @@ test('nodes are stamped from the plan with card-el and data-id and carry no clic
   assert.ok(!/nodeEls?\.[a-z]*\.?addEventListener|g\.addEventListener|\.graph-node'\)\.addEventListener/.test(src));
 });
 
-test('layout and status filter persist per board through storageKey with try/catch', () => {
-  for (const key of ['graph.layout', 'graph.statusFilter']) {
+test('layout persists per board through storageKey with try/catch', () => {
+  for (const key of ['graph.layout']) {
     assert.ok(src.includes(`storageKey(state.projectName, '${key}')`), key);
   }
   assert.match(fn('graphLoadLayout'), /try \{[\s\S]*catch/);
-  assert.match(fn('graphLoadFilter'), /try \{[\s\S]*catch/);
   assert.match(fn('graphSaveLayout'), /try \{[\s\S]*catch/);
-  assert.match(fn('graphSaveFilter'), /try \{[\s\S]*catch/);
   assert.match(fn('graphLoadLayout'), /mergeGraphLayout/);
-  assert.match(fn('graphLoadFilter'), /mergeGanttStatusFilter\(saved, boardColumnIds\(\)\)/);
 });
 
 test('resetGraphViewState drops the memos', () => {
   const body = fn('resetGraphViewState');
-  for (const name of ['graphLayoutKind = null', 'graphStatusFilter = null', 'graphViews.clear()', 'graphCur = null', 'graphPan = null']) {
+  for (const name of ['graphLayoutKind = null', 'graphViews.clear()', 'graphCur = null', 'graphPan = null']) {
     assert.ok(body.includes(name), name);
   }
 });
@@ -64,7 +61,7 @@ test('a pan sets isDragging past the threshold, clears it on release and swallow
 test('controls and the layout switch run through one delegated listener on #graph-view, and it has no status pill branch', () => {
   assert.match(src, /wireGraphView\(\$\('#graph-view'\)\)/);
   assert.match(fn('wireGraphView'), /host\.addEventListener\('click'/);
-  assert.doesNotMatch(fn('wireGraphView'), /contextmenu|graph-filter-toggle|graphToggleFilter|graphSoloFilter/);
+  assert.doesNotMatch(fn('wireGraphView'), /contextmenu|graph-filter-toggle|toggleStatusFilter|soloStatusPill/);
   assert.ok(!/\b(?:b|btn|pill|el)\.addEventListener/.test(src), 'no per-control listeners');
 });
 
@@ -163,9 +160,7 @@ test('render computes before touching the DOM and survives a throw', () => {
   assert.match(body, /catch \(err\)[\s\S]*console\.error/);
 });
 
-test('filter handlers guard with hasOwnProperty; a re-click of the graph choice and the zoom buttons are handled', () => {
-  assert.match(fn('graphToggleFilter'), /Object\.prototype\.hasOwnProperty\.call\(filter, col\)/);
-  assert.match(fn('graphSoloFilter'), /Object\.prototype\.hasOwnProperty\.call\(filter, col\)/);
+test('a re-click of the graph choice and the zoom buttons are handled', () => {
   assert.match(fn('graphSetLayoutKind'), /next === was\) return;/);
   assert.match(fn('wireGraphView'), /graphSetLayoutKind\(kindBtn\.dataset\.graphKind\)/);
   assert.match(fn('wireGraphView'), /zoomBtn\.blur\(\)/);

@@ -74,7 +74,6 @@ function expected(view, match, archive, cuts = true) {
   const sorted = (list) => list.slice().sort((a, b) => a - b);
   if (view === 'graph' && !cuts) return sorted(archive ? ACTIVE.concat(ARCHIVED) : ACTIVE);
   if (view === 'board') return sorted(match);
-  if (view === 'map') return sorted(match);
   return sorted(match.filter((id) => archive || ACTIVE.includes(id)));
 }
 
@@ -83,9 +82,7 @@ async function openView(name, { archive = false } = {}) {
   const stored = { 'kanban.kanban.view.mode': v.mode, 'kanban.kanban.columns.collapsed': JSON.stringify({ archive: false }) };
   if (v.subview) stored['kanban.kanban.calendar.subview'] = v.subview;
   if (archive) {
-    stored['kanban.kanban.gantt.statusFilter'] = JSON.stringify({ archive: true });
-    stored['kanban.kanban.calendar.statusFilter'] = JSON.stringify({ archive: true });
-    stored['kanban.kanban.graph.statusFilter'] = JSON.stringify({ archive: true });
+    stored['kanban.kanban.statusFilter'] = JSON.stringify({ archive: true });
   }
   const page = await loadPage({ board: BOARD, stored }).start();
   assert.deepStrictEqual(page.failures.map((e) => e.message), [], 'the page starts without an error');
@@ -121,7 +118,7 @@ function shown(name, seen, archive) {
 }
 
 for (const name of Object.keys(VIEWS)) {
-  for (const archive of name === 'board' || name === 'map' ? [false] : [false, true]) {
+  for (const archive of name === 'board' ? [false] : [false, true]) {
     test(`${name}${archive ? ' with Archive on' : ''} shows, for each slice: query, the cards in the cut`, async () => {
       const { page, seen } = await openView(name, { archive });
       for (const [query, match, cuts] of MATCHES) {

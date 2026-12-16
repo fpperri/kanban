@@ -3,8 +3,7 @@ const assert = require('node:assert');
 const {
   COLUMN_IDS, DEFAULT_COLLAPSED, storageKey, mergeCollapsedState,
   DEFAULT_STATUSES, columnIdsFor, columnLabel, columnForStatus, liveStatuses,
-  showsColumnAdd, defaultMapStatusFilter, mergeMapStatusFilter,
-  defaultGanttStatusFilter, mergeGanttStatusFilter,
+  showsColumnAdd, defaultStatusFilter, mergeStatusFilter, startStatusFilter,
   mapFilterColumn, mapFilterVisibleIds, ganttFilterVisibleIds, intersectVisibleIds,
   soloStatusFilter,
   MAP_SECTIONS, DEFAULT_MAP_SECTIONS_COLLAPSED, mergeMapSectionsCollapsed,
@@ -145,28 +144,34 @@ test('showsColumnAdd: collapsed strips never get the +', () => {
 
 const ALL_ON = { backlog: true, todo: true, doing: true, done: true, archive: true };
 
-test('defaultMapStatusFilter shows every column — statuses AND the archive pseudo-column — by default', () => {
-  assert.deepStrictEqual(defaultMapStatusFilter(COLUMN_IDS), ALL_ON);
-  assert.deepStrictEqual(defaultMapStatusFilter(['triage', 'review', 'archive']), { triage: true, review: true, archive: true });
+test('startStatusFilter: nothing saved starts every status on and Archive off', () => {
+  const expected = { backlog: true, todo: true, doing: true, done: true, archive: false };
+  assert.deepStrictEqual(startStatusFilter(null, null, 'map', COLUMN_IDS), { filter: expected, fromOld: false });
+  assert.deepStrictEqual(startStatusFilter('junk', {}, 'board', COLUMN_IDS), { filter: expected, fromOld: false });
 });
 
-test('mergeMapStatusFilter returns all-ON defaults for missing/corrupt saved values', () => {
-  assert.deepStrictEqual(mergeMapStatusFilter(undefined), ALL_ON);
-  assert.deepStrictEqual(mergeMapStatusFilter(null), ALL_ON);
-  assert.deepStrictEqual(mergeMapStatusFilter('corrupt'), ALL_ON);
-  assert.deepStrictEqual(mergeMapStatusFilter(42), ALL_ON);
+test('startStatusFilter: the shared set wins over every old per-view set', () => {
+  const shared = { todo: false, archive: true };
+  const old = { map: { done: false }, gantt: { doing: false } };
+  const r = startStatusFilter(shared, old, 'map', COLUMN_IDS);
+  assert.deepStrictEqual(r.filter, { backlog: true, todo: false, doing: true, done: true, archive: true });
+  assert.strictEqual(r.fromOld, false);
 });
 
-test('mergeMapStatusFilter honors saved booleans, ignores junk values, drops stale keys', () => {
-  const merged = mergeMapStatusFilter({ done: false, archive: false, todo: 'yes', review: false });
-  assert.deepStrictEqual(merged, Object.assign({}, ALL_ON, { done: false, archive: false }));
-  assert.strictEqual('review' in merged, false);
+test('startStatusFilter: with no shared set, the set of the view open last, else the first found in Map, Gantt, Calendar, Graph order', () => {
+  const old = { gantt: { doing: false }, calendar: { done: false }, graph: { todo: false } };
+  const pick = (last) => startStatusFilter(null, old, last, COLUMN_IDS);
+  assert.strictEqual(pick('calendar').filter.done, false);
+  assert.strictEqual(pick('calendar').filter.doing, true);
+  assert.strictEqual(pick('calendar').fromOld, true);
+  assert.strictEqual(pick('map').filter.doing, false, 'the Map has none: the first found is the Gantt\'s');
+  assert.strictEqual(pick('board').filter.doing, false);
+  assert.strictEqual(startStatusFilter(null, { graph: { todo: false } }, 'gantt', COLUMN_IDS).filter.todo, false);
 });
 
-test('mergeMapStatusFilter merges against a custom column set', () => {
-  const ids = ['triage', 'review', 'archive'];
-  assert.deepStrictEqual(mergeMapStatusFilter({ review: false, todo: false }, ids),
-    { triage: true, review: false, archive: true });
+test('startStatusFilter: an old Map set that predates the shared default keeps its saved Archive value, a missing one reads off', () => {
+  assert.strictEqual(startStatusFilter(null, { map: { archive: true } }, 'map', COLUMN_IDS).filter.archive, true);
+  assert.strictEqual(startStatusFilter(null, { map: { todo: false } }, 'map', COLUMN_IDS).filter.archive, false);
 });
 
 test('mapFilterColumn: archive is a LOCATION — an archived card filters under archive regardless of its parked status', () => {
@@ -182,8 +187,8 @@ test('mapFilterColumn: live cards follow the board column rules — listed statu
 
 test('mapFilterVisibleIds returns null when every toggle is ON — mirrors search\'s "no query = everything visible"', () => {
   const cards = [{ id: 1, status: 'todo', archived: false }];
-  assert.strictEqual(mapFilterVisibleIds(cards, defaultMapStatusFilter(COLUMN_IDS), null), null);
-  assert.strictEqual(mapFilterVisibleIds(cards, mergeMapStatusFilter(null), []), null);
+  assert.strictEqual(mapFilterVisibleIds(cards, ALL_ON, null), null);
+  assert.strictEqual(mapFilterVisibleIds(cards, ALL_ON, []), null);
 });
 
 test('mapFilterVisibleIds hides exactly the cards whose column is toggled OFF — catch-all statuses follow the first column', () => {
@@ -193,7 +198,7 @@ test('mapFilterVisibleIds hides exactly the cards whose column is toggled OFF �
     { id: 3, status: 'weird', archived: false }, // unlisted -> backlog catch-all
     { id: 4, status: 'done', archived: true },   // location -> archive
   ];
-  const visible = mapFilterVisibleIds(cards, mergeMapStatusFilter({ backlog: false }), null);
+  const visible = mapFilterVisibleIds(cards, { ...ALL_ON, backlog: false }, null);
   assert.deepStrictEqual([...visible].sort((a, b) => a - b), [2, 4]);
 });
 
@@ -202,7 +207,7 @@ test('mapFilterVisibleIds: archive OFF hides archived cards even when their park
     { id: 1, status: 'done', archived: false },
     { id: 2, status: 'done', archived: true },
   ];
-  const visible = mapFilterVisibleIds(cards, mergeMapStatusFilter({ archive: false }), null);
+  const visible = mapFilterVisibleIds(cards, { ...ALL_ON, archive: false }, null);
   assert.deepStrictEqual([...visible], [1]);
 });
 
@@ -213,7 +218,7 @@ test('mapFilterVisibleIds with custom columns: toggling the FIRST column also hi
     { id: 2, status: 'todo', archived: false }, // unlisted -> triage catch-all
     { id: 3, status: 'review', archived: false },
   ];
-  const filter = mergeMapStatusFilter({ triage: false }, columnIdsFor(statuses));
+  const filter = mergeStatusFilter({ triage: false, archive: true }, columnIdsFor(statuses));
   const visible = mapFilterVisibleIds(cards, filter, statuses);
   assert.deepStrictEqual([...visible], [3]);
 });
@@ -282,44 +287,44 @@ test('the options row has no section any more: a value saved for it from before 
 // map's Archive pill (always ON by default — the map has always
 // included archived cards), the gantt's default must stay live-only.
 
-test('defaultGanttStatusFilter: every live status defaults ON, Archive defaults OFF', () => {
-  assert.deepStrictEqual(defaultGanttStatusFilter(COLUMN_IDS),
+test('defaultStatusFilter: every live status defaults ON, Archive defaults OFF', () => {
+  assert.deepStrictEqual(defaultStatusFilter(COLUMN_IDS),
     { backlog: true, todo: true, doing: true, done: true, archive: false });
-  assert.deepStrictEqual(defaultGanttStatusFilter(['triage', 'review', 'archive']),
+  assert.deepStrictEqual(defaultStatusFilter(['triage', 'review', 'archive']),
     { triage: true, review: true, archive: false });
 });
 
-test('mergeGanttStatusFilter returns the archive-off defaults for missing/corrupt saved values', () => {
+test('mergeStatusFilter returns the archive-off defaults for missing/corrupt saved values', () => {
   const expected = { backlog: true, todo: true, doing: true, done: true, archive: false };
-  assert.deepStrictEqual(mergeGanttStatusFilter(undefined), expected);
-  assert.deepStrictEqual(mergeGanttStatusFilter(null), expected);
-  assert.deepStrictEqual(mergeGanttStatusFilter('corrupt'), expected);
-  assert.deepStrictEqual(mergeGanttStatusFilter(42), expected);
+  assert.deepStrictEqual(mergeStatusFilter(undefined), expected);
+  assert.deepStrictEqual(mergeStatusFilter(null), expected);
+  assert.deepStrictEqual(mergeStatusFilter('corrupt'), expected);
+  assert.deepStrictEqual(mergeStatusFilter(42), expected);
 });
 
-test('mergeGanttStatusFilter: a STALE saved value predating the Archive pill (no archive key at all) loads archive OFF, never throwing or flipping a live status', () => {
+test('mergeStatusFilter: a STALE saved value predating the Archive pill (no archive key at all) loads archive OFF, never throwing or flipping a live status', () => {
   // Exactly the shape an older gantt.statusFilter held in localStorage:
   // the four live keys, no 'archive' entry — the merge must fill it with the
   // NEW default (off), not crash, and leave the live keys exactly as saved.
   const stale = { backlog: true, todo: false, doing: true, done: true };
-  const merged = mergeGanttStatusFilter(stale);
+  const merged = mergeStatusFilter(stale);
   assert.strictEqual(merged.archive, false, 'archive key absent from stale storage merges to the new default (off), never true');
   assert.deepStrictEqual(merged, { backlog: true, todo: false, doing: true, done: true, archive: false });
 });
 
-test('mergeGanttStatusFilter honors an explicit saved archive:true — a user who already opted in keeps it on across reloads', () => {
-  const merged = mergeGanttStatusFilter({ archive: true, todo: false });
+test('mergeStatusFilter honors an explicit saved archive:true — a user who already opted in keeps it on across reloads', () => {
+  const merged = mergeStatusFilter({ archive: true, todo: false });
   assert.deepStrictEqual(merged, { backlog: true, todo: false, doing: true, done: true, archive: true });
 });
 
-test('mergeGanttStatusFilter ignores a junk archive value, keeping the off default', () => {
-  assert.strictEqual(mergeGanttStatusFilter({ archive: 'yes' }).archive, false);
-  assert.strictEqual(mergeGanttStatusFilter({ archive: 1 }).archive, false);
+test('mergeStatusFilter ignores a junk archive value, keeping the off default', () => {
+  assert.strictEqual(mergeStatusFilter({ archive: 'yes' }).archive, false);
+  assert.strictEqual(mergeStatusFilter({ archive: 1 }).archive, false);
 });
 
-test('mergeGanttStatusFilter merges against a custom column set the same way mergeMapStatusFilter does, archive default aside', () => {
+test('mergeStatusFilter merges against a custom column set against the ids it is given', () => {
   const ids = ['triage', 'review', 'archive'];
-  assert.deepStrictEqual(mergeGanttStatusFilter({ review: false }, ids), { triage: true, review: false, archive: false });
+  assert.deepStrictEqual(mergeStatusFilter({ review: false }, ids), { triage: true, review: false, archive: false });
 });
 
 // --- solo interplay — soloStatusFilter (pinned exhaustively
@@ -331,13 +336,13 @@ test('mergeGanttStatusFilter merges against a custom column set the same way mer
 const GANTT_IDS = columnIdsFor(null); // ['backlog', 'todo', 'doing', 'done', 'archive']
 
 test('soloStatusFilter: soloing a live status on the gantt turns Archive off too — "every other off" includes the Archive pill', () => {
-  const filter = mergeGanttStatusFilter(null, GANTT_IDS); // archive:false, rest true
+  const filter = mergeStatusFilter(null, GANTT_IDS); // archive:false, rest true
   const soloed = soloStatusFilter(filter, GANTT_IDS, 'doing');
   assert.deepStrictEqual(soloed, { backlog: false, todo: false, doing: true, done: false, archive: false });
 });
 
 test('soloStatusFilter: soloing Archive on the gantt shows archived cards only — every live status goes off', () => {
-  const filter = mergeGanttStatusFilter(null, GANTT_IDS);
+  const filter = mergeStatusFilter(null, GANTT_IDS);
   const soloed = soloStatusFilter(filter, GANTT_IDS, 'archive');
   assert.deepStrictEqual(soloed, { backlog: false, todo: false, doing: false, done: false, archive: true });
 });

@@ -7,8 +7,8 @@ const { STATUS_FILTERS, statusFilterTitle } = require('../../plugin/skills/web/w
 const { loadPage } = require('./helpers/page-vm');
 
 // The status-filter registry: one entry per view that has status pills (the Map, the Gantt, the
-// Calendar, the Graph; the Board has none). It holds each view's load, toggle and solo, its pill
-// titles and its Archive default. The titles are pinned here as literal strings.
+// Calendar, the Graph; the Board has none). It holds each view's pill titles, pinned here as literal
+// strings. The set is one for every view: the page tests below pin it.
 
 test('the registry has the Map, the Gantt, the Calendar and the Graph, and no entry for the Board', () => {
   assert.deepStrictEqual(Object.keys(STATUS_FILTERS).sort(), ['calendar', 'gantt', 'graph', 'map']);
@@ -53,12 +53,6 @@ test('Graph pill titles', () => {
   assert.strictEqual(statusFilterTitle('graph', 'archive', 'Archive', false), 'Show archived cards on the graph');
 });
 
-test('Archive defaults on for the Map, off for the Gantt, the Calendar and the Graph', () => {
-  assert.strictEqual(STATUS_FILTERS.map.archiveDefault, true);
-  assert.strictEqual(STATUS_FILTERS.gantt.archiveDefault, false);
-  assert.strictEqual(STATUS_FILTERS.calendar.archiveDefault, false);
-  assert.strictEqual(STATUS_FILTERS.graph.archiveDefault, false);
-});
 
 const card = (id, over = {}) => ({
   id, title: `Card ${id}`, body: '', status: 'todo', priority: 'Normal', waiting_for: [], blocked: null,
@@ -70,28 +64,67 @@ const board = () => ({
   hierarchy: [], assignees: [], tags: [], types: [], notifications: [], active: [card(1), card(2)], archived: [],
 });
 
-for (const [view, load] of [
-  ['map', 'loadMapStatusFilter'],
-  ['gantt', 'loadGanttStatusFilter'],
-  ['calendar', 'loadCalendarStatusFilter'],
-  ['graph', 'graphLoadFilter'],
-]) {
-  test(`${view}: the entry's load, toggle and solo reach the page's own functions and its ${view}.statusFilter key`, async () => {
-    const key = `kanban.kanban.${view}.statusFilter`;
-    const stored = {};
+const KEY = 'kanban.kanban.statusFilter';
+const VIEWS = ['map', 'gantt', 'calendar', 'graph'];
+
+test('nothing saved: every view starts with every status on and Archive off, and nothing is written', async () => {
+  for (const view of VIEWS) {
+    const stored = { 'kanban.kanban.view.mode': view };
     const page = await loadPage({ board: board(), stored }).start();
     assert.deepStrictEqual(page.failures.map((e) => e.message), [], 'the page starts without an error');
-    assert.strictEqual(page.run(`STATUS_FILTERS.${view}.load() === ${load}()`), true, 'load returns the page filter');
-    assert.strictEqual(page.run(`STATUS_FILTERS.${view}.load().todo`), true);
-    assert.strictEqual(page.run(`STATUS_FILTERS.${view}.load().archive`), view === 'map');
-    page.run(`STATUS_FILTERS.${view}.toggle('todo')`);
-    assert.strictEqual(JSON.parse(stored[key]).todo, false, 'toggle writes the existing key');
-    page.run(`STATUS_FILTERS.${view}.solo('doing')`);
-    const after = JSON.parse(stored[key]);
-    assert.strictEqual(after.doing, true);
-    assert.strictEqual(after.todo, false);
-  });
-}
+    assert.deepStrictEqual(JSON.parse(page.run('JSON.stringify(loadStatusFilter())')),
+      { backlog: true, todo: true, doing: true, done: true, archive: false }, view);
+    assert.strictEqual(stored[KEY], undefined, 'a default is not written');
+  }
+});
+
+test('a toggle or a solo is one set: it is written under the shared key, and every view reads it', async () => {
+  const stored = { 'kanban.kanban.view.mode': 'map' };
+  const page = await loadPage({ board: board(), stored }).start();
+  page.run("toggleStatusFilter('todo')");
+  assert.strictEqual(JSON.parse(stored[KEY]).todo, false);
+  page.run("toggleStatusFilter('archive')");
+  assert.strictEqual(JSON.parse(stored[KEY]).archive, true);
+  page.run("soloStatusPill('doing')");
+  const after = JSON.parse(stored[KEY]);
+  assert.deepStrictEqual(after, { backlog: false, todo: false, doing: true, done: false, archive: false });
+  for (const view of VIEWS) {
+    const again = await loadPage({ board: board(), stored: { ...stored, 'kanban.kanban.view.mode': view } }).start();
+    assert.deepStrictEqual(JSON.parse(again.run('JSON.stringify(loadStatusFilter())')), after, view);
+  }
+});
+
+test('a browser with sets per view starts from the set of the view open last, writes it as the shared set, then reads only that', async () => {
+  const stored = {
+    'kanban.kanban.view.mode': 'calendar',
+    'kanban.kanban.gantt.statusFilter': JSON.stringify({ doing: false }),
+    'kanban.kanban.calendar.statusFilter': JSON.stringify({ done: false, archive: true }),
+  };
+  const page = await loadPage({ board: board(), stored }).start();
+  assert.deepStrictEqual(JSON.parse(page.run('JSON.stringify(loadStatusFilter())')),
+    { backlog: true, todo: true, doing: true, done: false, archive: true });
+  assert.deepStrictEqual(JSON.parse(stored[KEY]), { backlog: true, todo: true, doing: true, done: false, archive: true });
+  stored['kanban.kanban.calendar.statusFilter'] = JSON.stringify({ todo: false });
+  const again = await loadPage({ board: board(), stored }).start();
+  assert.strictEqual(JSON.parse(again.run('JSON.stringify(loadStatusFilter())')).todo, true, 'the old sets are not read again');
+});
+
+test('a browser whose view open last has no old set starts from the first found: Map, Gantt, Calendar, Graph', async () => {
+  const stored = {
+    'kanban.kanban.view.mode': 'map',
+    'kanban.kanban.calendar.statusFilter': JSON.stringify({ todo: false }),
+    'kanban.kanban.graph.statusFilter': JSON.stringify({ doing: false }),
+  };
+  const page = await loadPage({ board: board(), stored }).start();
+  const f = JSON.parse(page.run('JSON.stringify(loadStatusFilter())'));
+  assert.strictEqual(f.todo, false);
+  assert.strictEqual(f.doing, true);
+});
+
+test('the Board has no status filter entry and no pill is shown there', async () => {
+  const page = await loadPage({ board: board(), stored: { 'kanban.kanban.view.mode': 'board' } }).start();
+  assert.strictEqual(page.run('searchStatusesChipNames().length'), 0);
+});
 
 test('status-filters.js loads from one script tag right after search-panel.js', () => {
   const html = fs.readFileSync(path.join(__dirname, '..', '..', 'plugin', 'skills', 'web', 'web', 'app.html'), 'utf8');
