@@ -67,6 +67,17 @@ test('the context the part reads has the changed day\'s ranges and the usual one
   assert.strictEqual(page.run("kanbanTimeCalendar.tcDayChanged(tcUi.ctx.workTime, '2026-12-15')"), true);
 });
 
+test('with work time off the part draws the notes and no red line, and the hours are none', async () => {
+  const off = { ...board, settings: { time: { ...TIME, workTime: false } } };
+  const stored = { 'kanban.plan.view.mode': 'time', 'kanban.plan.time.view': JSON.stringify({ part: 'calendar', kind: 'week' }) };
+  const page = loadPage({ board: off, stored, search: '' });
+  page.ctx.localTodayStr = () => '2026-12-16';
+  await page.start();
+  assert.deepStrictEqual(page.failures, []);
+  assert.strictEqual(page.run("tcUi.ctx.rangesOf('2026-12-15')"), null);
+  assert.strictEqual(page.run("tcUi.ctx.usualOf('2026-12-15')"), null);
+});
+
 test('a draw while a drag is held drops it and lets the poll go', async () => {
   const page = await pageOn();
   page.run("tcUi.drag = { el: { releasePointerCapture() {} }, col: { querySelector: () => null }, pointerId: 1 }; isDragging = true;");

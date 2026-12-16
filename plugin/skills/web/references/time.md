@@ -43,3 +43,13 @@ The parts are listed in the order Summary, Calendar, Audit, and any other after 
 ## Draws
 
 The poll does not draw over a field of the view that has the focus, or text selected in it; the view is drawn when the field is left. A click inside the view always draws.
+
+## The Calendar
+
+The Calendar part shows up to seven days of the range at a time, a column for each, and a page of its own that steps by that many days (one day on the phone, a step of one). It opens on the page that holds the day a part sent it to, else today, else the first. It has its own drawing, and shares with the regular Calendar only the pure rules (`notes-calendar.js` for the lanes and the limits of an edge, `hour-scale.js`, `work-time.js` for where a red line may go): the regular Calendar's drawing and drag code are not touched.
+
+A note is a chip, or a block when it has a duration, at its time, in its card's colour (one of the `--hash` palette slots, the same every time) with the card's name; notes that overlap stand side by side. A handle named in `timeMarks` marks the card: its note is a chip with a diamond, its duration is ignored and it has no edges. A note with no time of day is a small chip in its day's head, and a note outside work time is outlined. The **filled time** is drawn behind the notes, dashed and fainter, in the colour of the note it belongs to, and it lights together with that note.
+
+Dragging the top or the bottom edge of a note sets its time or its duration, on the quarter hour and by the rules of the regular Calendar. Dragging the far edge of a span of filled time (its bottom edge when it follows its note, its top edge when it precedes it) makes that time **logged time**: the note takes a written duration up to there. Both save through `ctx.save.note`, so each says what it did and has **Undo**. A click on a note opens the notes palette with that note selected; a click on a day's head goes to the Audit part with that day.
+
+With work time on, each range of a day is two red lines, which are dragged with the pointer, by touch, or by the arrow keys on a focused line, a quarter hour a key; the day that changes is that day only (`ctx.save.workDay`). A changed day has its red lines, the usual lines it left in place as dashed lines labelled `usual 17:00`, a `changed` tag and **Undo**. The two lunch lines dragged together mean no lunch, a day with none has **+ hours** that gives it the usual hours, and a day that is dragged back to its usual hours is no change at all. **Esc** drops a drag. A drag holds the poll (`isDragging`), so it is never redrawn under the hand, and a draw that comes anyway drops it.

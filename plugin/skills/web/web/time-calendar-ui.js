@@ -51,7 +51,7 @@ function tcLong(day) {
 // A click on a note opens the notes palette with that note selected, as a chip of the regular Calendar does.
 function tcOpenNote(note) {
   const focus = { file: note.file, index: note.index };
-  if (noteStartMin(note) === null) { openNotes({ ...noteUntimedRequest(note.day), focus }); return; }
+  if (noteStartMin(note) === null) { openNotes(note.target ? { target: note.target, day: note.day, focus } : { ...noteUntimedRequest(note.day), focus }); return; }
   const from = Math.floor(noteStartMin(note) / 30) * 30;
   openNotes(noteChipRequest(note, { fromMin: from, toMin: from + 30 }));
 }
@@ -433,7 +433,7 @@ function tcLineByKey(day, i, end, key) {
     } finally {
       pendingDrops--;
     }
-  });
+  }).catch(() => {});
 }
 
 function tcOnKey(e) {

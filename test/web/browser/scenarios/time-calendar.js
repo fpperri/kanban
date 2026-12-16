@@ -193,6 +193,24 @@ module.exports = {
     await sleep(300);
     check('time-calendar: ... and nothing was saved', await ev(changedOf(E)) === 'null');
 
+    // --- Escape drops the drag of a note's edge too -------------------------------------------------------------------
+    const heldNote = '#time-view .tc-col[data-day="2026-10-14"] .tc-note[data-note-file$="2026.10.14.0007.logbook.md"] .tc-handle.bottom';
+    const hold = await centreOf(heldNote);
+    await drag(hold, { x: hold.x, y: hold.y + 48 }, { release: false, whileHeld: async () => {
+      check('time-calendar: a held edge shows where it would land', await ev(`!!document.querySelector('#time-view .tc-drag-label')`));
+      await key('Escape');
+    } });
+    check('time-calendar: Escape puts the note\'s edge back', await waitFor(`isDragging===false&&!document.querySelector('#time-view .tc-drag-label')&&${durationOf('2026-10-14', '7')}==='2h'`, 4000));
+    await mouse('mouseReleased', hold.x, hold.y + 48, { buttons: 0 });
+    await sleep(300);
+    check('time-calendar: ... and the note was not saved', await ev(durationOf('2026-10-14', '7')) === '2h' && await ev(`document.querySelector('#toast').classList.contains('hidden')||!/Note saved/.test(${toastText})`));
+
+    // --- a note with no time of day opens the palette from the day's head ----------------------------------------------
+    await clickOn('#time-view .tc-dayhead[data-day="2026-10-13"] .tc-untimed-note');
+    check('time-calendar: a click on the note with no time opens the palette on its card', await waitFor(`(()=>{const p=document.getElementById('notes-palette');return !!p&&!p.classList.contains('hidden')&&notesUi.sub&&String(notesUi.sub.id)==='3'})()`, 6000));
+    await key('Escape');
+    await waitFor(`document.getElementById('notes-palette').classList.contains('hidden')`, 4000);
+
     // --- a drag survives the poll -------------------------------------------------------------------------------------
     const P = '2026-10-15';
     const pStart = await grabLine(P, 1, 0);

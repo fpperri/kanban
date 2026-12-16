@@ -93,6 +93,8 @@ The shell is `#time-view` (`VIEW_CONTAINERS.time`), drawn by `renderTimeView(for
 
 A click inside the view is handled by `onTimeViewClick` on `#time-view` (the kinds, previous, Today, next, the part buttons, Got it); the Summary's own buttons (`.tv-day`, `.tv-card`, `.tv-copy`, `.tv-look`) carry their listeners. A part's `render` is wrapped so that one that throws draws its message. A draw that is not forced (the poll, a pill, the box) is skipped while a field of the view has the focus or its text is selected (`timeViewBusy`), and made on `focusout`.
 
+The Calendar part is two more modules, loaded after `time-view.js`. `time-calendar.js` (`kanbanTimeCalendar`, pure): the page of days (`tcWindow`, `tcWindowStart`), a day's layout in lanes (`tcLayout`, over `noteStripLayout`), the fields an edge or the far edge of filled time writes (`tcEdgeFields`, `tcSpans`, `tcSpanFields`, over `noteResizeFields`), the red lines and what a drag or a key does to them (`tcWorkLines`, `tcLineDrag`, `tcLineDrop`, `tcLineKey`, over `workMove` and `workTidy`) and the words of each save. `time-calendar-ui.js` registers the part (`renderTimeCalendar`) and holds its memory, `tcUi` (the first day showing, the scroll, the drag in hand, the keys waiting to save). Its drags are pointer events on the part's root with `setPointerCapture`, held by `isDragging` and, while the save is out, `pendingDrops`; the keys of the red lines are taken in line, each reading the hours the one before left.
+
 ## Text boxes
 
 **Text boxes** — the notes palette's note box and a listed note's edit box, the Scratchpad's box, the Todos tab's Edit box and the card form's description (`#f-body`) each call `textEditAttach(box)` (text-edit-ui.js) once; single-line fields are never attached.
