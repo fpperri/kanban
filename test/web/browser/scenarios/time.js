@@ -1,0 +1,169 @@
+'use strict';
+// The Time view, on the time board (the iterations board with time tracking on and a logbook of made-up notes),
+// at the desk and on a 390 px phone. The page's today is set to Thu 15 Oct 2026 at 10:30, so the scenario does not
+// depend on the clock: zephyr-2 (12 to 23 Oct) is the running iteration, and the view opens on it.
+//
+// The Time button shows only while time tracking is on. The Summary draws a row for each card with notes in the
+// range, the group's row and the loose row, a column for each day, the logged time apart from the filled time
+// (a note with no length fills to the next note, and to now on today), totals for the rows, the days and the range, and the
+// notes that need a look. The header's iteration and the status pills cut the card rows: what they leave out is
+// said in the header ("outside the selection") and in a warning with Got it, which returns when the filter changes.
+// A day's header goes to the Audit part by the registry (the scenario registers a stand-in for it); a card opens its
+// details; Copy as Markdown puts the table on the clipboard's way. The range steps (Week, Iteration, Dates, previous, Today,
+// next) and the part and kind of range are kept across a reload. With the switch off (the plan board) the header, the phone's
+// view bar and the Calendar are as they were, and a saved or linked Time view is the Board.
+//
+// Page globals this scenario reads (listed in test/web/browser-globals.test.js):
+// state, localTodayStr, renderBoard, timeUi, writeSearch, loadViewMode, currentDetailId, closeCard.
+
+const { tap } = require('../steps');
+
+const TODAY = '2026-10-15';
+const SHOWN = (id) => `(()=>{const e=document.getElementById('${id}');return !!e&&!e.classList.contains('hidden')})()`;
+const READY = `${SHOWN('time-view')}&&document.querySelectorAll('#time-view .tv-table .tv-row').length>0`;
+const clockAt = `window.kanbanDays.setClock(()=>new Date(2026,9,15,10,30,10))`;
+const rowsOf = `[...document.querySelectorAll('#time-view .tv-row')].map((r)=>r.dataset.target).join()`;
+const dayCols = `document.querySelectorAll('#time-view .tv-day').length`;
+const cellOf = (target, day) => `(()=>{const r=document.querySelector('#time-view .tv-row[data-target="${target}"]');if(!r)return null;const i=[...document.querySelectorAll('#time-view .tv-day')].findIndex((b)=>b.dataset.day==='${day}');const c=r.children[i+1];if(!c)return null;const l=c.querySelector('.tv-logged'),f=c.querySelector('.tv-filled');return (l?l.textContent:'')+'|'+(f?f.textContent:'')})()`;
+const totalOf = (target) => `(()=>{const r=document.querySelector('#time-view .tv-row[data-target="${target}"]');const c=r.lastElementChild;const l=c.querySelector('.tv-logged'),f=c.querySelector('.tv-filled');return (l?l.textContent:'')+'|'+(f?f.textContent:'')})()`;
+const footTotal = `(()=>{const c=document.querySelector('#time-view .tv-totals').lastElementChild;const l=c.querySelector('.tv-logged'),f=c.querySelector('.tv-filled');return (l?l.textContent:'')+'|'+(f?f.textContent:'')})()`;
+const label = `(document.querySelector('#time-view .tv-label')||{textContent:''}).textContent`;
+const outside = `(document.querySelector('#time-view .tv-outside')||{textContent:''}).textContent`;
+const warned = `!!document.querySelector('#time-view .tv-warn')`;
+const KEY = 'kanban.time.time.view';
+
+module.exports = {
+  name: 'time',
+  board: 'time',
+  alsoBoards: ['plan'],
+  timeoutMs: 100000,
+  async run(page) {
+    const { ev, send, open, waitFor, centre, click, check } = page;
+    const clickOn = async (sel) => {
+      await ev(`document.querySelector(${JSON.stringify(sel)}).scrollIntoView({block:'nearest',inline:'nearest'})`);
+      const p = await centre(sel);
+      if (!p) throw new Error(`nothing matches ${sel}`);
+      await click(p.x, p.y);
+    };
+    const setToday = async () => {
+      await ev(`(()=>{localTodayStr=()=>${JSON.stringify(TODAY)};${clockAt};timeUi.range=null;renderBoard();return true})()`);
+    };
+    const toTime = async () => {
+      await clickOn('#time-toggle-btn');
+      return waitFor(READY, 10000);
+    };
+    const boardReady = (ms = 10000) => waitFor(`document.querySelectorAll('#board .card-el').length>5`, ms);
+
+    // --- with the switch off nothing of the view shows -----------------------------------------------------------
+    await open('/', 'plan');
+    check('plan: the Board draws', await boardReady());
+    check('plan: the header has no Time button', await ev(`document.getElementById('time-toggle-btn').classList.contains('hidden')`));
+    check('plan: the header\'s other view buttons are there', await ev(`['calendar','gantt','map','graph'].every((v)=>{const b=document.querySelector('[data-view-toggle][data-view="'+v+'"]');return !!b&&!b.classList.contains('hidden')})`));
+    await ev(`localStorage.setItem('kanban.plan.view.mode','time')`);
+    await open('/?view=time', 'plan');
+    check('plan: a linked view=time is the Board while the switch is off', await boardReady() && await ev(`loadViewMode()`) === 'board' && !(await ev(SHOWN('time-view'))));
+    await ev(`localStorage.setItem('kanban.plan.view.mode','calendar')`);
+    await open('/', 'plan');
+    check('plan: the Calendar draws as it did', await waitFor(`${SHOWN('calendar-view')}&&document.querySelectorAll('#calendar-view .cal-day').length>=28`, 10000));
+
+    // --- the view at the desk ---------------------------------------------------------------------------------
+    await open('/?view=board');
+    check('time: the Board draws', await boardReady());
+    check('time: the header shows the Time button', await ev(`!document.getElementById('time-toggle-btn').classList.contains('hidden')`));
+    await setToday();
+    check('time: the Typing isolates list has a Time box', await ev(`!!document.querySelector('[data-typing-view="time"]')`));
+    check('time: the Time button opens the view', await toTime());
+    check('time: it opens on the iteration that holds today', await ev(label) === 'I2 zephyr-2 · Mon 12 Oct to Fri 23 Oct 2026' || (await ev(label)).includes('zephyr-2'), await ev(label));
+    check('time: twelve day columns', await ev(dayCols) === 12, await ev(dayCols));
+    check('time: the rows are the cards of the iteration with notes, the group and the loose notes', await ev(rowsOf) === '3,7,15,22,I2,', await ev(rowsOf));
+    check('time: a note with a length is logged time', await ev(cellOf('3', '2026-10-12')) === '1h30m|', await ev(cellOf('3', '2026-10-12')));
+    check('time: an open-ended note is filled time, apart', await ev(cellOf('7', '2026-10-12')) === '|2h30m', await ev(cellOf('7', '2026-10-12')));
+    check('time: logged time and filled time of one cell are told apart', await ev(`(()=>{const r=document.querySelector('#time-view .tv-row[data-target="3"]');const c=[...r.querySelectorAll('td')].find((x)=>x.querySelector('.tv-logged')&&x.querySelector('.tv-filled'));return !!c})()`));
+    check('time: today fills to now', await ev(cellOf('15', TODAY)) === '|30m', await ev(cellOf('15', TODAY)));
+    check('time: the group has a row of its own', await ev(cellOf('I2', '2026-10-14')) === '30m|', await ev(cellOf('I2', '2026-10-14')));
+    check('time: the loose notes have a row of their own', await ev(cellOf('', '2026-10-12')) === '15m|', await ev(cellOf('', '2026-10-12')));
+    check('time: a card\'s total', await ev(totalOf('7')) === '2h15m|+2h30m', await ev(totalOf('7')));
+    check('time: the range\'s total', await ev(footTotal) === '6h5m|+12h30m', await ev(footTotal));
+    check('time: the first column is pinned', await ev(`getComputedStyle(document.querySelector('#time-view .tv-rowhead')).position`) === 'sticky');
+    check('time: the notes that need a look are listed, the loose ones and the one outside work time', await ev(`(document.querySelector('#time-view .tv-looks-head')||{textContent:''}).textContent`) === 'Needs a look · 3', await ev(`(document.querySelector('#time-view .tv-looks-head')||{textContent:''}).textContent`));
+
+    // --- outside the selection ---------------------------------------------------------------------------------
+    check('time: the iteration cut leaves card 5 and the archived card 19 outside, and says so', await ev(outside) === '1h20m outside the selection', await ev(outside));
+    check('time: and warns', await ev(warned));
+    await clickOn('.tv-got-it');
+    check('time: Got it takes the warning away, the header text stays', await waitFor(`!${warned}`, 3000) && await ev(outside) === '1h20m outside the selection');
+    await ev(`(()=>{const p=document.querySelector('#search-statuses .status-pill[data-col=doing]');if(p)p.click();return !!p})()`);
+    check('time: a status pill that goes off takes its cards out and the warning is back', await waitFor(`${warned}&&!${rowsOf}.split(',').includes('15')`, 4000), await ev(rowsOf));
+    await ev(`(()=>{const p=document.querySelector('#search-statuses .status-pill[data-col=doing]');if(p)p.click();return !!p})()`);
+    check('time: the pill back on puts the card back', await waitFor(`${rowsOf}==='3,7,15,22,I2,'`, 4000));
+    await ev(`writeSearch('schema', 'typing')`);
+    check('time: a search that isolates leaves the matching card and the group that lists it, and no loose row', await waitFor(`${rowsOf}==='7,I2'`, 4000), await ev(rowsOf));
+    await ev(`writeSearch('', 'typing')`);
+    check('time: clearing the box puts the rows back', await waitFor(`${rowsOf}==='3,7,15,22,I2,'`, 4000));
+
+    // --- a day and a card --------------------------------------------------------------------------------------
+    await ev(`(()=>{window.kanbanTimeParts.register('audit',{label:'Audit',render:(el,ctx)=>{el.className+=' stub-audit';el.textContent='audit '+ctx.focusDay}});renderBoard();return true})()`);
+    check('time: a registered part gets a button', await waitFor(`!!document.querySelector('#time-view .tv-part[data-part="audit"]')`, 3000));
+    await clickOn('#time-view .tv-day[data-day="2026-10-13"]');
+    check('time: a day\'s header goes to the Audit part with the day', await waitFor(`!!document.querySelector('#time-view .stub-audit')&&document.querySelector('#time-view .stub-audit').textContent==='audit 2026-10-13'`, 4000));
+    await clickOn('#time-view .tv-part[data-part="summary"]');
+    check('time: the Summary part comes back', await waitFor(READY, 4000));
+    await clickOn('#time-view .tv-card[data-card="7"]');
+    check('time: a card opens its details', await waitFor(`String(currentDetailId)==='7'`, 4000), await ev('currentDetailId'));
+    await ev('closeCard()');
+    await waitFor('currentDetailId==null', 3000);
+    await ev(`window.__copied=null;navigator.clipboard.writeText=(t)=>{window.__copied=t;return Promise.resolve()}`);
+    check('time: the Copy button is there', await ev(`!!document.querySelector('#time-view .tv-copy')`));
+    await clickOn('#time-view .tv-copy');
+    check('time: Copy as Markdown puts the table on the clipboard', await waitFor(`!!window.__copied&&window.__copied.startsWith('## Time, ')&&window.__copied.includes('| **Total** |')&&window.__copied.includes('Needs a look')`, 4000), await ev('String(window.__copied)'));
+
+    // --- the range --------------------------------------------------------------------------------------------
+    await clickOn('#time-view .tv-kind[data-kind="week"]');
+    check('time: Week is Monday to Sunday', await waitFor(`${dayCols}===7`, 3000) && await ev(`document.querySelector('#time-view .tv-day').dataset.day`) === '2026-10-12');
+    await clickOn('#time-view .tv-prev');
+    check('time: previous is the week before', await waitFor(`document.querySelector('#time-view .tv-day').dataset.day==='2026-10-05'`, 3000));
+    await clickOn('#time-view .tv-next');
+    await clickOn('#time-view .tv-next');
+    check('time: next goes on', await waitFor(`document.querySelector('#time-view .tv-day').dataset.day==='2026-10-19'`, 3000));
+    await clickOn('#time-view .tv-today-btn');
+    check('time: Today is back to this week', await waitFor(`document.querySelector('#time-view .tv-day').dataset.day==='2026-10-12'`, 3000));
+    await clickOn('#time-view .tv-kind[data-kind="iteration"]');
+    check('time: Iteration is the iteration with today', await waitFor(`${dayCols}===12`, 3000));
+    await clickOn('#time-view .tv-prev');
+    check('time: previous is the iteration before', await waitFor(`/zephyr-1/.test(${label})`, 3000) && await ev(dayCols) === 12, await ev(label));
+    await clickOn('#time-view .tv-kind[data-kind="dates"]');
+    check('time: Dates has two typed days', await waitFor(`document.querySelectorAll('#time-view .tv-date').length===2`, 3000));
+    await ev(`(()=>{const [a,b]=document.querySelectorAll('#time-view .tv-date');a.value='2026-10-12';b.value='2026-10-14';b.dispatchEvent(new Event('change',{bubbles:true}));return true})()`);
+    check('time: typed days make the range', await waitFor(`${dayCols}===3`, 3000));
+    await ev(`(()=>{const [a,b]=document.querySelectorAll('#time-view .tv-date');a.value='2026-10-14';b.value='2026-10-12';b.dispatchEvent(new Event('change',{bubbles:true}));return true})()`);
+    check('time: an end before the start is refused with a line, the range stays', await waitFor(`!document.querySelector('#time-view .tv-date-note').classList.contains('hidden')`, 3000) && await ev(dayCols) === 3);
+
+    // --- kept across a reload ----------------------------------------------------------------------------------
+    await open('/?view=time');
+    check('time: ?view=time opens the view', await waitFor(`${SHOWN('time-view')}&&!!document.querySelector('#time-view .tv-table')`, 10000));
+    check('time: the kind of range is kept', await ev(`JSON.parse(localStorage.getItem(${JSON.stringify(KEY)})).kind`) === 'dates');
+
+    // --- a phone ------------------------------------------------------------------------------------------------
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+    await open('/?view=board');
+    check('phone: the Board draws', await boardReady());
+    check('phone: the view bar has six tabs with Time last', await ev(`[...document.querySelectorAll('#view-bar [data-view]')].filter((b)=>!b.classList.contains('hidden')).map((b)=>b.dataset.view).join()`) === 'board,calendar,gantt,map,graph,time');
+    await setToday();
+    const tapOn = async (sel) => {
+      await ev(`document.querySelector(${JSON.stringify(sel)}).scrollIntoView({block:'nearest',inline:'nearest'})`);
+      const p = await centre(sel);
+      await tap(page, p.x, p.y);
+    };
+    await ev(`(()=>{window.kanbanTimeParts.register('audit',{label:'Audit',render:(el)=>{el.textContent='audit'}});return true})()`);
+    await tapOn('#view-bar [data-view="time"]');
+    check('phone: a tap on Time draws the view', await waitFor(READY, 10000));
+    check('phone: the view ends above the bar', await ev(`document.getElementById('time-view').getBoundingClientRect().bottom<=document.getElementById('view-bar').getBoundingClientRect().top+1`));
+    check('phone: the table scrolls inside the view, the page does not', await ev(`(()=>{const s=document.querySelector('#time-view .tv-scroll');return s.scrollWidth>s.clientWidth&&document.documentElement.scrollWidth<=window.innerWidth+1})()`));
+    check('phone: the first column stays pinned', await ev(`getComputedStyle(document.querySelector('#time-view .tv-rowhead')).position`) === 'sticky');
+    await tapOn('#time-view .tv-day[data-day="2026-10-14"]');
+    check('phone: a day\'s header goes to the part and draws it', await waitFor(`/^audit/.test(document.querySelector('#time-view .tv-body').textContent)`, 4000));
+    await open('/', 'plan');
+    check('phone: with the switch off the bar has five tabs', await boardReady() && await ev(`[...document.querySelectorAll('#view-bar [data-view]')].filter((b)=>!b.classList.contains('hidden')&&getComputedStyle(b).display!=='none').map((b)=>b.dataset.view).join()`) === 'board,calendar,gantt,map,graph');
+  },
+};

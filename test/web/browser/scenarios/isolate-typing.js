@@ -30,7 +30,7 @@ const CASES = {
   cards: [1, 2, 7, 11],
   boards: ['fixture'],
   // The checkboxes, in the order the panel's Typing isolates section lists the views, with the choice each starts at.
-  checkboxes: [['board', true], ['calendar', true], ['gantt', true], ['map', true], ['graph', false]],
+  checkboxes: [['board', true], ['calendar', true], ['gantt', true], ['map', true], ['graph', false], ['time', true]],
 };
 
 const { unfoldSearchSection } = require('../panel');
