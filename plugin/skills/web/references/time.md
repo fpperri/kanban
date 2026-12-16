@@ -43,3 +43,14 @@ The parts are listed in the order Summary, Calendar, Audit, and any other after 
 ## Draws
 
 The poll does not draw over a field of the view that has the focus, or text selected in it; the view is drawn when the field is left. A click inside the view always draws.
+
+## The Audit part
+
+**Audit** is the third part, the one a day's header in Summary goes to. A strip of the range's days comes first, a day's button with how many notes on it need a look; the day picked is the one asked for (a day's header, a day button), else the first day with a look, else today. Under it, for the whole range:
+
+- **Needs a look** lists a note about a card that lies outside work time, and a note that filling stretched past 2 hours (its logged and filled time together, with some of it filled). Each line says when, which card and why, quotes the note, says where its number came from, and has **It's fine** (the warning goes, the hours stay) and **Don't count** (the note is left out of the hours, and the note before it fills on).
+- **Notes about no card** lists the loose notes with **Assign to a card** (the page's card picker, then `POST /api/notes/assign`) and **Don't count**. A loose note's hours stay in the **No card** row until it has a card or is not counted.
+- **Already looked at (n)** folds out the notes marked fine or not counted, each with **Put back**.
+- The picked day's **ledger** lists every note of the day with its hours and, in words, where the number came from: a written duration, a fill up to the next note, a fill that stopped at the end of work time or at now, a note that only marks the card, a note that is not counted and why.
+
+A click on a listed note opens the notes palette on its card with that note selected; a group's note on the group, a loose note on its day, where such notes are listed. **It's fine**, **Don't count** and **Put back** save through `ctx.save.note` and say what they did to the day's total (`Not counted. Mon 12 Oct goes from 7h35m to 5h5m.`), with an **Undo**. The badge on the Audit button is the number of notes that need a look in the range, under the filter the other parts read. On a phone the part is one list.
