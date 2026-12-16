@@ -16,6 +16,7 @@ const timePartsModule = (() => {
   const node = typeof module !== 'undefined' && module.exports;
   const count = node ? require('./time-count') : window.kanbanTimeCount;
   const work = node ? require('./work-time') : window.kanbanWorkTime;
+  const dayLib = node ? require('./days') : window.kanbanDays;
 
   const ORDER = ['summary', 'calendar', 'audit'];
 
@@ -76,15 +77,27 @@ const timePartsModule = (() => {
     return before;
   }
 
-  // The body that gives an entry of the hours as it was: the entry with the same week when there is one, else the
-  // entry before it written under the new week (the server drops an entry equal to the one before it), else the
-  // default week.
+  // The week (the number of its Monday) a day text is in, null for text that is no day: an entry holds from its
+  // week, so two entries are the same week whatever day of it each was written from.
+  function weekOf(text) {
+    const d = dayLib.parseDay(text);
+    return d ? d.number - ((((d.number + 4) % 7) + 7) % 7 + 6) % 7 : null;
+  }
+
+  // The body that gives an entry of the hours as it was: the entry of the same week when there is one (found by
+  // week, as the store holds it, not by the text of its day), else the entry before it written under the new week
+  // (the server drops an entry equal to the one before it), else the default week. A weekday's own hours for a day
+  // the entry does not work are left out: they count for nothing and the server refuses them.
   function hoursBefore(workTime, entry) {
     const hours = workTime && Array.isArray(workTime.hours) ? workTime.hours : [];
-    const same = hours.find((h) => h.from === entry.from);
-    const earlier = hours.filter((h) => h.from < entry.from).pop();
+    const week = weekOf(entry.from);
+    const weeks = hours.map((h) => weekOf(h.from));
+    const same = hours.filter((h, i) => weeks[i] === week).pop();
+    const earlier = hours.filter((h, i) => weeks[i] !== null && week !== null && weeks[i] < week).pop();
     const held = same || earlier || { usual: [[9 * 60, 12 * 60], [13 * 60, 17 * 60]], days: [1, 2, 3, 4, 5], own: {} };
-    return { from: entry.from, usual: held.usual, days: held.days, own: held.own || {} };
+    const own = {};
+    for (const [weekday, ranges] of Object.entries(held.own || {})) if (held.days.includes(Number(weekday))) own[weekday] = ranges;
+    return { from: entry.from, usual: held.usual, days: held.days, own };
   }
 
   // The three saves. `deps`: api(method, path, body) answering the parsed reply, reload() reading the board again,
