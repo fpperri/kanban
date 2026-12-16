@@ -18,6 +18,7 @@ const gs = require('./group-store');
 const del = require('./delete-store');
 const cfg = require('./config-store');
 const settings = require('./settings-store');
+const wt = require('./work-time-store');
 const nesting = require('../web/nesting');
 const ids = require('../web/ids');
 const { StatusError } = require('./store-common');
@@ -79,6 +80,7 @@ function makeRoute(dir, { homeUrl = null } = {}) {
         todos: config.paths.todos ? { folder: config.paths.todos, targets: td.listTargets(dir), counts: td.counts(dir) } : null, // the folder, the ids that have a list and the open and total of each (ADR 0021); the list itself is read when opened; null = no todos: line, nothing shows
         groups, // { folder, list, skipped, folders, prefixes } (ADR 0015); null = no groups: line, nothing shows
         settings: settings.readSettings(dir, [...active, ...archived]), // the config the gear's This board pages show (ADR 0017)
+        workTime: settings.timeOn(config) ? wt.readWorkTime(dir) : null, // the hours of work-time.yaml (ADR 0027): { hours, changed, version }; null = time tracking off
         iterations: !!(groups && config.iterations), // iterations: true over a groups: line adds the header's iteration dropdown (ADR 0015)
       }));
     }
@@ -146,6 +148,12 @@ function makeRoute(dir, { homeUrl = null } = {}) {
 
     // the gear's This board pages: one config.yaml line per request (ADR 0017)
     if (method === 'POST' && p === '/api/config') return ok({ settings: settings.writeSetting(dir, body) });
+
+    // the Time view's hours of work: one entry of hours: or one day of changed: per request (ADR 0027)
+    if (method === 'POST' && p === '/api/work-time') {
+      if (!settings.timeOn(cfg.readConfig(dir))) throw new StatusError('Time tracking is off: turn it on in the gear first.', 409);
+      return ok({ workTime: wt.writeWorkTime(dir, body) });
+    }
 
     // groups
     const gm = p.match(new RegExp(`^/api/groups(?:/(${ids.ID_SOURCE})(/members)?)?$`));

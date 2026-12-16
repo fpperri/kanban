@@ -114,6 +114,9 @@ const trayDescribeModule = (() => {
     entry('POST', '/api/config', "method === 'POST' && p === '/api/config'", at('/api/config'),
       (m, body) => `changed the setting ${body.key || body.block || 'of the board'} (a desk job)`),
 
+    entry('POST', '/api/work-time', "method === 'POST' && p === '/api/work-time'", at('/api/work-time'),
+      (m, body) => (typeof body.day === 'string' ? `changed the work time of ${body.day} (a desk job)` : 'changed the usual work time (a desk job)')),
+
     entry('POST', '/api/groups', "!gm[1] && method === 'POST'", at('/api/groups'),
       (m, body, rec) => (rec && rec.temp ? `created group ${rec.temp} ${quoted(body.name)}` : `created a group ${quoted(body.name)}`)),
     entry('PATCH', '/api/groups/:id', "gm[1] && !gm[2] && method === 'PATCH'", at('/api/groups/:id'), (m, body) => {

@@ -143,9 +143,11 @@ function folderToday(dir, config, key) {
 
 // The Time view's lines with the defaults filled in. The view is on only with its line and a logbook to
 // count notes from: `on` is false while the logbook is off, whatever the line says.
+const timeOn = (config) => config.timeTracking && config.paths.logbook !== '';
+
 function timeSettings(config) {
   return {
-    on: config.timeTracking && config.paths.logbook !== '',
+    on: timeOn(config),
     by: config.timeBy,
     marks: [...config.timeMarks],
     fill: config.timeFill,
@@ -404,4 +406,4 @@ function writeSetting(dir, body) {
   return readSettings(dir);
 }
 
-module.exports = { readSettings, writeSetting, insideBoard, FOLDER_KEYS };
+module.exports = { readSettings, writeSetting, timeOn, insideBoard, FOLDER_KEYS };

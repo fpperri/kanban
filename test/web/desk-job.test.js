@@ -16,7 +16,7 @@ const cs = require('../../plugin/skills/web/scripts/card-store');
 // no spelling is read one way where it is checked and another where it is run.
 
 const BS = String.fromCharCode(92);
-const DESK_PATHS = ['/api/config', '/api/config/', '/api/config?a=1', '/api/notifications', '/api/notifications/mark-read', '/api/notifications/1'];
+const DESK_PATHS = ['/api/config', '/api/config/', '/api/config?a=1', '/api/work-time', '/api/work-time/', '/api/work-time?a=1', '/api/notifications', '/api/notifications/mark-read', '/api/notifications/1'];
 const ALIASES = [
   '/api/./config', '/api/x/../config', '/api/config#x', '/api/con\tfig', '/api/con\nfig', `/api${BS}config`,
   '/api/./notifications/mark-read', `x:/api/..${BS}/h/api/config`, `x:/api/%2e%2e${BS}/h/api/config`,
@@ -76,6 +76,32 @@ test('the apply refuses every settings key, keeps the records beside them, and w
   for (const r of report.refused) assert.match(r.reason, /desk job/);
   assert.strictEqual(fs.readFileSync(path.join(dir, 'config.yaml'), 'utf8'), CONFIG);
   assert.deepStrictEqual(fs.readFileSync(path.join(dir, APPLIED_FILE), 'utf8').trim().split('\n'), [before.id, after.id]);
+});
+
+test('the apply refuses the hours of work as it refuses a setting, and writes no work-time.yaml', () => {
+  const dir = makeBoard();
+  const start = files(dir);
+  const before = rec('PATCH', '/api/cards/3', { priority: 'High' });
+  const records = [before, rec('POST', '/api/work-time', { from: '2026-12-14', usual: [[540, 720]] }), rec('POST', '/api/work-time', { day: '2026-12-17', ranges: [] }), rec('POST', '/api/./work-time', { day: '2026-12-17', ranges: [] }), rec('POST', `/api${BS}work-time`, { day: '2026-12-17', ranges: [] })];
+  const report = applyTray({ dir, records });
+  assert.deepStrictEqual(report.applied.map((a) => a.id), [before.id]);
+  assert.strictEqual(report.refused.length, 4);
+  for (const r of report.refused) assert.match(r.reason, /desk job|cannot be read/);
+  assert.strictEqual(fs.existsSync(path.join(dir, 'work-time.yaml')), false);
+  assert.strictEqual(files(dir)['config.yaml'], start['config.yaml']);
+});
+
+test('the page refuses the hours of work with the same words as a setting, and queues nothing', async () => {
+  const src = openPage({ '/p/.kanban/config.yaml': `${CONFIG}logbook: logbook\ntimeTracking: true\n`, '/p/.kanban/0003.three.card.md': card(3) });
+  const setting = await src.request('POST', '/api/config', { key: 'logbook', value: '.x' });
+  for (const body of [{ from: '2026-12-14', usual: [[540, 720]] }, { day: '2026-12-17', ranges: null }]) {
+    for (const p of ['/api/work-time', '/api/work-time/', '/api/./work-time', '/api/x/../work-time', '/api/work-time?a=1']) {
+      const res = await src.request('POST', p, body);
+      assert.strictEqual(res.status, 403, p);
+      assert.deepStrictEqual(res.json, setting.json, p);
+    }
+  }
+  assert.deepStrictEqual(src.records(), []);
 });
 
 test('the apply refuses every spelling of a settings or notifications path and changes neither file', () => {
