@@ -20,7 +20,7 @@ module.exports = {
   board: 'notes',
   timeoutMs: 120000,
   async run(page) {
-    const { ev, send, open, waitFor, centre, click, mouse, check, sleep } = page;
+    const { ev, send, open, waitFor, centre, click, mouse, key, check, sleep } = page;
     const menuUp = (ms) => waitFor(`!!${q(MENU)}`, ms || 3000);
     const menuGone = (ms) => waitFor(`!${q(MENU)}`, ms || 3000);
     const hasMenu = () => ev(`!!${q(MENU)}`);
@@ -81,6 +81,19 @@ module.exports = {
     check('click: and none opens after it', !(await hasMenu()));
     await away();
 
+    // --- a hover-opened menu that closes under Alt+Enter leaves the focus where the typing is -------------------
+    const fs5 = await fsBtn();
+    await ev(`${q('.np-input')}.focus()`);
+    await move(fs5.x, fs5.y);
+    check('refocus: a rest opens the menu', await menuUp());
+    check('refocus: the typing stayed in the note box', await ev(`document.activeElement===${q('.np-input')}`));
+    await key('Enter', { alt: true });
+    check('refocus: Alt+Enter closes the menu', await menuGone());
+    check('refocus: and the focus is still in the note box', await ev(`document.activeElement===${q('.np-input')}`));
+    await away();
+    await ev(`toggleModalFullscreen('notes')`);
+    await waitFor(`!(${FS_ON})`, 3000);
+
     // --- touch: a tap only toggles ---------------------------------------------------------------------------
     await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 1 });
     const fs4 = await fsBtn();
@@ -90,6 +103,13 @@ module.exports = {
     await sleep(900);
     check('touch: and opens no menu', !(await hasMenu()));
     await send('Emulation.setTouchEmulationEnabled', { enabled: false });
+    await ev(`toggleModalFullscreen('notes')`);
+    await waitFor(`!(${FS_ON})`, 3000);
+    const fs6 = await fsBtn();
+    await move(fs6.x, fs6.y);
+    check('touch: a mouse resting on the button after a tap still opens the menu', await menuUp());
+    await away();
+    await menuGone();
 
     // --- a phone width: no menu ------------------------------------------------------------------------------
     await send('Emulation.setDeviceMetricsOverride', { width: 700, height: 800, deviceScaleFactor: 1, mobile: false });

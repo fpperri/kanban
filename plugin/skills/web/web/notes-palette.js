@@ -786,7 +786,7 @@ function notesFsHoverWire() {
   const mouse = (e) => e.pointerType === 'mouse' || e.pointerType === 'pen';
   b.addEventListener('pointerenter', (e) => { if (mouse(e)) notesPlaceHover.enter(); });
   b.addEventListener('pointerleave', (e) => { if (mouse(e)) notesPlaceHover.leave(); });
-  b.addEventListener('pointerdown', () => notesPlaceHover.press());
+  b.addEventListener('pointerdown', (e) => { if (mouse(e)) notesPlaceHover.press(); });
 }
 
 function notesPlaceMenuClose(refocus) {
@@ -795,9 +795,10 @@ function notesPlaceMenuClose(refocus) {
   if (!m) return;
   u.placeMenu = null;
   notesPlaceHover.cancel();
+  const typing = m.hover && !m.el.contains(document.activeElement); // a menu the pointer opened leaves the typing where it is
   m.el.remove();
   u.placeBtn.setAttribute('aria-expanded', 'false');
-  if (refocus && !u.placeBtn.hidden) u.placeBtn.focus();
+  if (refocus && !typing && !u.placeBtn.hidden) u.placeBtn.focus();
 }
 
 function notesPlaceMenuOpen(hover) {
