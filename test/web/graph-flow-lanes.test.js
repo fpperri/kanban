@@ -3,7 +3,7 @@ const assert = require('node:assert');
 
 const { graphBuild } = require('../../plugin/skills/web/web/graph-model');
 const {
-  GRAPH_FLOW_GEO, graphFlowPlace, graphFlowMarks, graphFlowLink, graphFlowSetParams, graphFlowDropParams, graphFlowLanesFromText, graphFlowLanesText,
+  GRAPH_FLOW_GEO, graphFlowPlace, graphFlowMarks, graphFlowLink, graphFlowSetParams, graphFlowDropParams, graphFlowLanesFromText, graphFlowLanesText, graphFlowParentsFromText, graphFlowParentsText,
 } = require('../../plugin/skills/web/web/graph-flow');
 
 // The Flow's Lanes switch at its own seam: which lane a card is in, the header's facts, the order of
@@ -279,22 +279,36 @@ test('the switch is a boolean in the code and the text 1 or 0 at the edges, in s
   for (const off of [false, undefined, null, '1', 1]) assert.strictEqual(graphFlowLanesText(off), '0', String(off));
 });
 
+test('the Parents switch is read from parents=0|1 the way lanes is, and anything else reads as nothing', () => {
+  assert.strictEqual(graphFlowLink('?graph=flow&parents=1').parents, true);
+  assert.strictEqual(graphFlowLink('?graph=flow&parents=0').parents, false);
+  for (const bad of ['?parents=2', '?parents=on', '?parents=', '?parents=true', '', undefined]) assert.strictEqual(graphFlowLink(bad).parents, null, String(bad));
+  assert.strictEqual(graphFlowParentsFromText('1'), true);
+  assert.strictEqual(graphFlowParentsFromText('0'), false);
+  for (const bad of [undefined, null, 'yes', true, 2, '']) assert.strictEqual(graphFlowParentsFromText(bad), null, String(bad));
+  assert.strictEqual(graphFlowParentsText(true), '1');
+  for (const off of [false, undefined, null, '1', 1]) assert.strictEqual(graphFlowParentsText(off), '0', String(off));
+});
+
 test('the Flow\'s switches go into the parameters of an address and come out of them, and nothing else is touched', () => {
-  const set = (search, deps, laned) => {
+  const set = (search, deps, laned, parents) => {
     const params = new URLSearchParams(search);
-    const changed = graphFlowSetParams(params, deps, laned);
+    const changed = graphFlowSetParams(params, deps, laned, parents);
     return [changed, params.toString()];
   };
-  assert.deepStrictEqual(set('', 'frontier', false), [true, 'deps=frontier&lanes=0']);
-  assert.deepStrictEqual(set('view=graph&graph=flow&deps=all', 'all', true), [true, 'view=graph&graph=flow&deps=all&lanes=1']);
-  assert.deepStrictEqual(set('graph=flow&deps=all&lanes=1', 'all', false), [true, 'graph=flow&deps=all&lanes=0']);
-  assert.deepStrictEqual(set('graph=flow&deps=all&lanes=1', 'all', true), [false, 'graph=flow&deps=all&lanes=1']);
-  assert.deepStrictEqual(set('graph=flow&deps=all', 'all'), [true, 'graph=flow&deps=all&lanes=0'], 'no lanes given is off');
-  assert.deepStrictEqual(set('deps=frontier&lanes=1', 'sideways', true), [true, 'deps=all&lanes=1'], 'a value that is not one of the two is the default, all');
+  assert.deepStrictEqual(set('', 'frontier', false), [true, 'deps=frontier&lanes=0&parents=0']);
+  assert.deepStrictEqual(set('view=graph&graph=flow&deps=all', 'all', true, true), [true, 'view=graph&graph=flow&deps=all&lanes=1&parents=1']);
+  assert.deepStrictEqual(set('graph=flow&deps=all&lanes=1', 'all', false, false), [true, 'graph=flow&deps=all&lanes=0&parents=0']);
+  assert.deepStrictEqual(set('graph=flow&deps=all&lanes=1&parents=0', 'all', true, false), [false, 'graph=flow&deps=all&lanes=1&parents=0']);
+  assert.deepStrictEqual(set('graph=flow&deps=all&lanes=1&parents=0', 'all', true, true), [true, 'graph=flow&deps=all&lanes=1&parents=1']);
+  assert.deepStrictEqual(set('graph=flow&deps=all', 'all'), [true, 'graph=flow&deps=all&lanes=0&parents=0'], 'no lanes and no parents given are off');
+  assert.deepStrictEqual(set('deps=frontier&lanes=1&parents=1', 'sideways', true, true), [true, 'deps=all&lanes=1&parents=1'], 'a value that is not one of the two is the default, all');
   const drop = (search) => {
     const params = new URLSearchParams(search);
     return [graphFlowDropParams(params), params.toString()];
   };
-  assert.deepStrictEqual(drop('graph=flow&deps=all&lanes=1&q=x'), [true, 'graph=flow&q=x']);
+  assert.deepStrictEqual(drop('graph=flow&deps=all&lanes=1&parents=1&q=x'), [true, 'graph=flow&q=x']);
   assert.deepStrictEqual(drop('graph=hierarchy&q=x'), [false, 'graph=hierarchy&q=x']);
+  assert.deepStrictEqual(drop('graph=flow&parents=0'), [true, 'graph=flow'], 'parents goes with the Flow alone');
 });
+

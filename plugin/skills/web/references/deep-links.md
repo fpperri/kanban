@@ -28,6 +28,9 @@ not a deep link at all and is ignored outright.
   popup — but a `q` and a `view` that parsed fine are still applied. Only a link that
   actually carried a `card` key can produce that toast, so the status page's
   card-less links never fire one.
+- **The Graph's own parameters.** While the Graph shows the Flow the address also says `graph=flow` and the Flow's switches, `deps=frontier|all`, `lanes=0|1` and `parents=0|1`
+  (`graph=hierarchy` and none of the switches otherwise); on a load the address wins over what the board kept, a value that is none of those reads as absent, and a press replaces the entry
+  (see `graph-flow.md`).
 - **The address follows the box.** Whatever the search box holds is in the address as
   `q`: every write to the box (typing, the clear button, a cue click, Ctrl+F, a `?q=`
   link, and a click that selects a card) replaces `q` with the box's

@@ -1,0 +1,295 @@
+'use strict';
+// The Time view's Calendar part, on the time board (time tracking on, work time on, fill open ended, a logbook of
+// made-up notes), at the desk and on a 390 px phone. The page's today is set to Thu 15 Oct 2026 at 10:30, so the
+// scenario does not depend on the clock; the view opens on the iteration that holds today (12 to 23 Oct), and the
+// Calendar on its first page, Mon 12 to Sun 18 Oct. With no work-time.yaml the hours are 09:00 to 12:00 and 13:00
+// to 17:00, Monday to Friday.
+//
+// Every gesture is a real input event (Input.dispatchMouseEvent, Input.dispatchKeyEvent, Input.dispatchTouchEvent).
+// The Calendar draws up to seven days, a note as a chip or a block in its card's colour (overlapping ones side by
+// side), the filled time behind it tied to its note, and the day's work time as red lines. A drag of a note's edge
+// sets its duration and a drag of the far edge of a filled span makes that time logged, each with an Undo; a red
+// line dragged, moved by the arrow keys, or put back by Undo changes that day only (its usual line stays as a
+// dashed one, the day says changed); the two lunch lines dragged together mean no lunch; "+ hours" gives a day with
+// none the usual hours; Escape drops a drag; a drag survives the poll; a click on a note opens the notes palette, a
+// click on a day's head goes to Audit. On the phone one day shows, and a finger drags a red line.
+//
+// Page globals this scenario reads (listed in test/web/browser-globals.test.js):
+// state, localTodayStr, renderBoard, timeUi, tcUi, isDragging, autoRefreshTick, notesUi.
+
+const { holdDown, moveHeld, liftUp } = require('../steps');
+
+const TODAY = '2026-10-15';
+const SHOWN = (id) => `(()=>{const e=document.getElementById('${id}');return !!e&&!e.classList.contains('hidden')})()`;
+const READY = `${SHOWN('time-view')}&&document.querySelectorAll('#time-view .tc-col').length>0`;
+const clockAt = `window.kanbanDays.setClock(()=>new Date(2026,9,15,10,30,10))`;
+const cols = `document.querySelectorAll('#time-view .tc-col').length`;
+const colDays = `[...document.querySelectorAll('#time-view .tc-col')].map((c)=>c.dataset.day).join()`;
+const noteOf = (day, target) => `state.logbook.notes.find((n)=>n.day==='${day}'&&String(n.target)==='${target}')`;
+const durationOf = (day, target) => `(${noteOf(day, target)}||{}).duration||null`;
+const changedOf = (day) => `JSON.stringify((state.workTime.changed||{})['${day}']===undefined?null:state.workTime.changed['${day}'])`;
+const lineAt = (day, i, end) => `[data-line="${day}:${i}:${end}"]`;
+const lineMin = (day, i, end) => `(()=>{const e=document.querySelector('#time-view .tc-line${lineAt(day, i, end)}');return e?Number(e.getAttribute('aria-valuenow')):null})()`;
+const toastText = `document.getElementById('toast').textContent`;
+
+module.exports = {
+  name: 'time-calendar',
+  board: 'time',
+  timeoutMs: 120000,
+  async run(page) {
+    const { ev, send, open, waitFor, centre, click, check, mouse, key, sleep, shot } = page;
+    const clickOn = async (sel) => {
+      await ev(`document.querySelector(${JSON.stringify(sel)}).scrollIntoView({block:'nearest',inline:'nearest'})`);
+      const p = await centre(sel);
+      if (!p) throw new Error(`nothing matches ${sel}`);
+      await click(p.x, p.y);
+    };
+    const setToday = async () => {
+      await ev(`(()=>{localTodayStr=()=>${JSON.stringify(TODAY)};${clockAt};timeUi.range=null;renderBoard();return true})()`);
+    };
+    const boardReady = (ms = 10000) => waitFor(`document.querySelectorAll('#board .card-el').length>5`, ms);
+    const toCalendar = async () => {
+      await clickOn('#time-toggle-btn');
+      await waitFor(`${SHOWN('time-view')}&&document.querySelectorAll('#time-view .tv-part').length>0`, 10000);
+      await clickOn('#time-view .tv-part[data-part="calendar"]');
+      return waitFor(READY, 10000);
+    };
+    // The grid scrolled so that `min` of the day is in the middle of what shows, and the middle of its column.
+    // The page notes a scroll in the frame after it, so a scroll made by the scenario is waited out before anything else is read.
+    const frames = () => ev(`new Promise((r)=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))`);
+    const pointAt = async (day, min, fx = 0.5) => {
+      await ev(`(()=>{const s=document.querySelector('#time-view .tc-scroll');s.scrollTop=kanbanTimeCalendar.tcScale().yOf(${min})-(s.clientHeight-60)/2;return true})()`);
+      await frames();
+      return ev(`(()=>{const col=document.querySelector('#time-view .tc-col[data-day="${day}"]');const r=col.getBoundingClientRect();return {x:r.left+r.width*${fx},y:r.top+kanbanTimeCalendar.tcScale().yOf(${min})}})()`);
+    };
+    const centreOf = async (sel) => {
+      await ev(`(()=>{const e=document.querySelector(${JSON.stringify(sel)});const s=document.querySelector('#time-view .tc-scroll');const r=e.getBoundingClientRect();const sr=s.getBoundingClientRect();s.scrollTop+=r.top-sr.top-(s.clientHeight-60)/2;return true})()`);
+      await frames();
+      return centre(sel);
+    };
+    const drag = async (from, to, { steps = 5, whileHeld = null, release = true } = {}) => {
+      await mouse('mouseMoved', from.x, from.y, { button: 'none', clickCount: 0 });
+      await mouse('mousePressed', from.x, from.y, { buttons: 1 });
+      for (let i = 1; i <= steps; i++) {
+        await mouse('mouseMoved', from.x + ((to.x - from.x) * i) / steps, from.y + ((to.y - from.y) * i) / steps, { buttons: 1, clickCount: 0 });
+      }
+      if (whileHeld) await whileHeld();
+      if (release) await mouse('mouseReleased', to.x, to.y, { buttons: 0 });
+    };
+    // A red line to take hold of: just outside its work time (above a start line, below an end line), as a hand does, and
+    // where the line has to go to land on `min` of the day.
+    const grabLine = async (day, i, end) => {
+      const was = await ev(lineMin(day, i, end));
+      const p = await pointAt(day, was);
+      return { x: p.x, y: p.y + (end ? 5 : -5), was };
+    };
+    const lineTo = async (grab, min) => ev(`${grab.y}+kanbanTimeCalendar.tcScale().span(${grab.was},${min})`);
+
+    // --- the part at the desk -------------------------------------------------------------------------------------
+    await open('/?view=board');
+    check('time-calendar: the Board draws', await boardReady());
+    await setToday();
+    check('time-calendar: the Calendar part opens', await toCalendar());
+    check('time-calendar: seven days, Monday 12 to Sunday 18 Oct, on the first page', await ev(colDays) === '2026-10-12,2026-10-13,2026-10-14,2026-10-15,2026-10-16,2026-10-17,2026-10-18', await ev(colDays));
+    check('time-calendar: the earlier page has no days before the range', await ev(`document.querySelector('#time-view .tc-prev').disabled`));
+    check('time-calendar: the hint says a red line changes that day only', await ev(`/Drag a red line to change that day only\\. The hours that repeat every week are in Settings\\./.test(document.querySelector('#time-view .tc-hint').textContent)`));
+    check('time-calendar: a day has four red lines, two ranges', await ev(`document.querySelectorAll('#time-view .tc-col[data-day="2026-10-14"] .tc-line').length`) === 4);
+    check('time-calendar: a weekend day has none and offers + hours', await ev(`document.querySelectorAll('#time-view .tc-col[data-day="2026-10-17"] .tc-line').length`) === 0 && await ev(`!!document.querySelector('#time-view .tc-add[data-day="2026-10-17"]')`));
+    check('time-calendar: no day is changed to start with', await ev(`document.querySelectorAll('#time-view .tc-changed').length`) === 0);
+
+    // --- notes: chips, blocks, side by side, marks, untimed, outside work time ----------------------------------------
+    check('time-calendar: Monday has its five notes as chips and blocks', await ev(`document.querySelectorAll('#time-view .tc-col[data-day="2026-10-12"] .tc-note').length`) === 5);
+    check('time-calendar: notes that overlap are side by side', await ev(`(()=>{const n=[...document.querySelectorAll('#time-view .tc-col[data-day="2026-10-12"] .tc-note')].map((e)=>e.getBoundingClientRect());
+      const over=(a,b)=>a.left<b.right-1&&b.left<a.right-1&&a.top<b.bottom&&b.top<a.bottom;
+      for(let i=0;i<n.length;i++)for(let j=i+1;j<n.length;j++)if(over(n[i],n[j]))return false;return n.length===5})()`));
+    check('time-calendar: a note wears its card\'s colour and name', await ev(`(()=>{const e=document.querySelector('#time-view .tc-col[data-day="2026-10-12"] .tc-note');return /^var\\(--hash-[a-h]\\)$/.test(e.style.getPropertyValue('--c'))&&/#\\d+ /.test(e.querySelector('.tc-name').textContent)})()`));
+    check('time-calendar: the mark by a mark-only handle has no edges', await ev(`(()=>{const m=document.querySelectorAll('#time-view .tc-col[data-day="2026-10-13"] .tc-mark');return m.length===1&&m[0].querySelectorAll('.tc-handle').length===0})()`));
+    check('time-calendar: a note with no time is in the day\'s head', await ev(`document.querySelectorAll('#time-view .tc-dayhead[data-day="2026-10-13"] .tc-untimed-note').length`) === 1);
+    check('time-calendar: a note outside work time is outlined', await ev(`document.querySelectorAll('#time-view .tc-col[data-day="2026-10-13"] .tc-out').length>=1&&document.querySelectorAll('#time-view .tc-col[data-day="2026-10-17"] .tc-out').length===1`));
+    await shot('calendar-desk');
+    check('time-calendar: a day says what it adds up to', await ev(`document.querySelector('#time-view .tc-dayhead[data-day="2026-10-14"] .tc-total').textContent.length>0`));
+
+    // --- filled time, tied to its note -------------------------------------------------------------------------------
+    check('time-calendar: filled time is behind its note, dashed, and tied to it', await ev(`(()=>{const sp=document.querySelectorAll('#time-view .tc-col[data-day="2026-10-12"] .tc-span');if(!sp.length)return false;
+      const tie=sp[0].dataset.tie;return !!document.querySelector('#time-view .tc-col[data-day="2026-10-12"] .tc-note[data-tie="'+tie+'"]')&&getComputedStyle(sp[0]).borderTopStyle==='dashed'})()`));
+    await ev(`(()=>{const sp=document.querySelector('#time-view .tc-col[data-day="2026-10-12"] .tc-span');sp.dispatchEvent(new MouseEvent('mouseover',{bubbles:true}));return true})()`);
+    check('time-calendar: pointing at the filled time lights its note', await ev(`document.querySelectorAll('#time-view .tc-col[data-day="2026-10-12"] .tc-tied').length>=2`));
+    await ev(`(()=>{const sp=document.querySelector('#time-view .tc-col[data-day="2026-10-12"] .tc-span');sp.dispatchEvent(new MouseEvent('mouseout',{bubbles:true}));return true})()`);
+
+    // --- the edge of a note sets its duration -------------------------------------------------------------------------
+    const planNote = `#time-view .tc-col[data-day="2026-10-12"] .tc-note[data-note-file$="2026.10.12.0003.logbook.md"]`;
+    check('time-calendar: card 3\'s note on Monday is 1h30m', await ev(durationOf('2026-10-12', '3')) === '1h30m');
+    const bottom = await centreOf(`${planNote} .tc-handle.bottom`);
+    const to = await ev(`(()=>{const e=document.querySelector(${JSON.stringify(planNote)});const r=e.getBoundingClientRect();return {x:${bottom.x},y:${bottom.y}+kanbanTimeCalendar.tcScale().span(0,30)}})()`);
+    await drag(bottom, to);
+    check('time-calendar: dragging the bottom edge down half an hour sets 2h', await waitFor(`${durationOf('2026-10-12', '3')}==='2h'`, 8000), await ev(durationOf('2026-10-12', '3')));
+    check('time-calendar: the save says what it did and has an Undo', await waitFor(`/Note saved: Mon 12 Oct 09:00 to 11:00\\./.test(${toastText})&&!!document.querySelector('#toast .toast-undo')`, 4000), await ev(toastText));
+    await clickOn('#toast .toast-undo');
+    check('time-calendar: Undo puts the duration back', await waitFor(`${durationOf('2026-10-12', '3')}==='1h30m'`, 8000), await ev(durationOf('2026-10-12', '3')));
+    await waitFor(`document.querySelectorAll('#time-view .tc-col[data-day="2026-10-12"] .tc-note').length===5`, 4000);
+
+    // --- the far edge of filled time makes it logged -----------------------------------------------------------------
+    check('time-calendar: card 7\'s note on Monday has no duration', await ev(durationOf('2026-10-12', '7')) === null);
+    check('time-calendar: the filled time of open-ended notes has a far edge to drag', await ev(`document.querySelectorAll('#time-view .tc-col[data-day="2026-10-12"] .tc-span-handle.bottom').length`) >= 1);
+    const tieOf7 = await ev(`document.querySelector('#time-view .tc-col[data-day="2026-10-12"] .tc-note[data-note-file$="2026.10.12.0007.logbook.md"]').dataset.tie`);
+    const handle7 = `#time-view .tc-col[data-day="2026-10-12"] .tc-span[data-tie="${tieOf7}"] .tc-span-handle.bottom`;
+    check('time-calendar: card 7\'s note has filled time with a far edge', await ev(`document.querySelectorAll(${JSON.stringify(handle7)}).length`) >= 1);
+    const far = await centreOf(handle7);
+    const eleven30 = await ev(`${far.y}+kanbanTimeCalendar.tcScale().span(12*60,11*60+30)`);
+    await drag(far, { x: far.x, y: eleven30 }, { whileHeld: async () => {
+      check('time-calendar: while it is held, the edge shows the time it would land on', await ev(`(document.querySelector('#time-view .tc-drag-label')||{textContent:''}).textContent`) === '11:30', await ev(`(document.querySelector('#time-view .tc-drag-label')||{textContent:''}).textContent`));
+    } });
+    check('time-calendar: dragging the far edge of filled time to 11:30 makes it a 1h duration on the note', await waitFor(`${durationOf('2026-10-12', '7')}==='1h'`, 8000), await ev(durationOf('2026-10-12', '7')));
+    check('time-calendar: ... and it says so', await waitFor(`/Note saved: Mon 12 Oct 10:30 to 11:30\\./.test(${toastText})`, 4000), await ev(toastText));
+    await clickOn('#toast .toast-undo');
+    check('time-calendar: Undo makes it open ended again', await waitFor(`${durationOf('2026-10-12', '7')}===null`, 8000));
+
+    // --- a click on a note opens the notes palette ---------------------------------------------------------------
+    await waitFor(`document.querySelectorAll('#time-view .tc-col[data-day="2026-10-14"] .tc-note').length>=3`, 4000);
+    const schema = '#time-view .tc-col[data-day="2026-10-14"] .tc-note[data-note-file$="2026.10.14.0007.logbook.md"]';
+    const aim = await centreOf(schema);
+    await click(aim.x, aim.y + 4);
+    check('time-calendar: a click on a note opens the notes palette on its card', await waitFor(`(()=>{const p=document.getElementById('notes-palette');return !!p&&!p.classList.contains('hidden')&&notesUi.sub&&String(notesUi.sub.id)==='7'})()`, 6000));
+    check('time-calendar: with that note selected', await waitFor(`(()=>{const a=document.activeElement;return !!a&&document.getElementById('notes-palette').contains(a)&&/schema port/.test(a.textContent)})()`, 4000), await ev(`(document.activeElement||{}).className+' '+(document.activeElement||{textContent:''}).textContent.slice(0,60)`));
+    await key('Escape');
+    await waitFor(`document.getElementById('notes-palette').classList.contains('hidden')`, 4000);
+
+    // --- a day's head goes to Audit ------------------------------------------------------------------------------
+    await ev(`(()=>{window.kanbanTimeParts.register('audit',{label:'Audit',render:(el,ctx)=>{el.className+=' stub-audit';el.textContent='audit '+ctx.focusDay}});renderBoard();return true})()`);
+    await waitFor(`!!document.querySelector('#time-view .tv-part[data-part="audit"]')`, 3000);
+    await clickOn('#time-view .tc-day[data-day="2026-10-13"]');
+    check('time-calendar: a click on a day\'s head goes to Audit with that day', await waitFor(`!!document.querySelector('#time-view .stub-audit')&&document.querySelector('#time-view .stub-audit').textContent==='audit 2026-10-13'`, 4000));
+    await clickOn('#time-view .tv-part[data-part="calendar"]');
+    await waitFor(READY, 4000);
+    check('time-calendar: the Calendar part comes back on the page that holds the day it was sent to', await ev(colDays) === '2026-10-12,2026-10-13,2026-10-14,2026-10-15,2026-10-16,2026-10-17,2026-10-18');
+
+    // --- a red line dragged changes that day only -----------------------------------------------------------------
+    const D = '2026-10-14';
+    check('time-calendar: Wednesday ends at 17:00', await ev(lineMin(D, 1, 1)) === 17 * 60);
+    const end = await grabLine(D, 1, 1);
+    await drag(end, { x: end.x, y: await lineTo(end, 16 * 60) }, { whileHeld: async () => {
+      check('time-calendar: while it is dragged the line is on the move and the page holds off its poll', await ev(`isDragging===true&&document.querySelector('#time-view .tc-line.drag')!==null&&${lineMin(D, 1, 1)}===16*60`), await ev(lineMin(D, 1, 1)));
+    } });
+    check('time-calendar: dropped at 16:00, only that day is changed', await waitFor(`${changedOf(D)}==='[[540,720],[780,960]]'`, 8000), await ev(changedOf(D)));
+    check('time-calendar: the other days are not', await ev(changedOf('2026-10-13')) === 'null' && await ev(changedOf('2026-10-15')) === 'null');
+    check('time-calendar: it says which day and that it is this day only', await waitFor(`/Wed 14 Oct: 09:00 to 12:00, 13:00 to 16:00\\. This day only\\./.test(${toastText})`, 4000), await ev(toastText));
+    check('time-calendar: the day says changed, with Undo', await waitFor(`!!document.querySelector('#time-view .tc-dayhead[data-day="${D}"] .tc-tag')&&!!document.querySelector('#time-view .tc-dayhead[data-day="${D}"] .tc-undo')`, 4000));
+    check('time-calendar: the moved line is marked, the usual 17:00 stays as a dashed line with its label', await ev(`document.querySelectorAll('#time-view .tc-col[data-day="${D}"] .tc-line.moved').length===1&&[...document.querySelectorAll('#time-view .tc-col[data-day="${D}"] .tc-ghost')].map((g)=>g.textContent).join()==='usual 17:00'`));
+    await shot('changed-day');
+    await clickOn(`#time-view .tc-dayhead[data-day="${D}"] .tc-undo`);
+    check('time-calendar: Undo on the day puts its usual hours back', await waitFor(`${changedOf(D)}==='null'&&document.querySelectorAll('#time-view .tc-dayhead[data-day="${D}"] .tc-tag').length===0`, 8000), await ev(changedOf(D)));
+    check('time-calendar: ... and says so', await waitFor(`/Wed 14 Oct is back to its usual hours: 09:00 to 12:00, 13:00 to 17:00\\./.test(${toastText})`, 4000), await ev(toastText));
+
+    // --- Escape drops a drag ------------------------------------------------------------------------------------------
+    const E = '2026-10-16';
+    const eStart = await grabLine(E, 1, 1);
+    const eTo = { x: eStart.x, y: await lineTo(eStart, 15 * 60) };
+    await drag(eStart, eTo, { release: false, whileHeld: async () => {
+      check('time-calendar: a held line follows the pointer', await ev(lineMin(E, 1, 1)) === 15 * 60, await ev(lineMin(E, 1, 1)));
+      await key('Escape');
+    } });
+    check('time-calendar: Escape drops the drag: the line is back and nothing is held', await waitFor(`${lineMin(E, 1, 1)}===17*60&&isDragging===false`, 4000), await ev(lineMin(E, 1, 1)));
+    await mouse('mouseReleased', eTo.x, eTo.y, { buttons: 0 });
+    await sleep(300);
+    check('time-calendar: ... and nothing was saved', await ev(changedOf(E)) === 'null');
+
+    // --- Escape drops the drag of a note's edge too -------------------------------------------------------------------
+    const heldNote = '#time-view .tc-col[data-day="2026-10-14"] .tc-note[data-note-file$="2026.10.14.0007.logbook.md"] .tc-handle.bottom';
+    const hold = await centreOf(heldNote);
+    await drag(hold, { x: hold.x, y: hold.y + 48 }, { release: false, whileHeld: async () => {
+      check('time-calendar: a held edge shows where it would land', await ev(`!!document.querySelector('#time-view .tc-drag-label')`));
+      await key('Escape');
+    } });
+    check('time-calendar: Escape puts the note\'s edge back', await waitFor(`isDragging===false&&!document.querySelector('#time-view .tc-drag-label')&&${durationOf('2026-10-14', '7')}==='2h'`, 4000));
+    await mouse('mouseReleased', hold.x, hold.y + 48, { buttons: 0 });
+    await sleep(300);
+    check('time-calendar: ... and the note was not saved', await ev(durationOf('2026-10-14', '7')) === '2h' && await ev(`document.querySelector('#toast').classList.contains('hidden')||!/Note saved/.test(${toastText})`));
+
+    // --- a note with no time of day opens the palette from the day's head ----------------------------------------------
+    await clickOn('#time-view .tc-dayhead[data-day="2026-10-13"] .tc-untimed-note');
+    check('time-calendar: a click on the note with no time opens the palette on its card', await waitFor(`(()=>{const p=document.getElementById('notes-palette');return !!p&&!p.classList.contains('hidden')&&notesUi.sub&&String(notesUi.sub.id)==='3'})()`, 6000));
+    await key('Escape');
+    await waitFor(`document.getElementById('notes-palette').classList.contains('hidden')`, 4000);
+
+    // --- a drag survives the poll -------------------------------------------------------------------------------------
+    const P = '2026-10-15';
+    const pStart = await grabLine(P, 1, 0);
+    const pTo = { x: pStart.x, y: await lineTo(pStart, 13 * 60 + 30) };
+    await drag(pStart, pTo, { release: false, whileHeld: async () => {
+      await ev(`(()=>{document.querySelector('#time-view .tc-line.drag').__kept=true;return true})()`);
+      await ev('autoRefreshTick().then(()=>true)');
+      await sleep(400);
+      check('time-calendar: a poll tick in the middle of a drag leaves it where it is', await ev(`!!document.querySelector('#time-view .tc-line.drag')&&document.querySelector('#time-view .tc-line.drag').__kept===true&&tcUi.drag!==null&&isDragging===true`));
+    } });
+    await mouse('mouseReleased', pTo.x, pTo.y, { buttons: 0 });
+    check('time-calendar: the drag then drops where it was left: 13:00 to 13:30, a day changed', await waitFor(`${changedOf(P)}==='[[540,720],[810,1020]]'`, 8000), await ev(changedOf(P)));
+    await clickOn(`#time-view .tc-dayhead[data-day="${P}"] .tc-undo`);
+    await waitFor(`${changedOf(P)}==='null'`, 8000);
+
+    // --- the keys --------------------------------------------------------------------------------------------------------
+    await ev(`document.querySelector('#time-view .tc-line${lineAt(P, 0, 0)}').focus()`);
+    await key('ArrowDown');
+    await key('ArrowDown');
+    check('time-calendar: two presses of the down arrow on a focused line move it half an hour and save', await waitFor(`${changedOf(P)}==='[[570,720],[780,1020]]'`, 10000), await ev(changedOf(P)));
+    check('time-calendar: and the line keeps the focus after the draw', await waitFor(`document.activeElement&&document.activeElement.dataset&&document.activeElement.dataset.line==='${P}:0:0'`, 4000), await ev(`(document.activeElement.dataset||{}).line`));
+    await key('ArrowUp');
+    await key('ArrowUp');
+    check('time-calendar: the up arrow takes it back, which is no change at all', await waitFor(`${changedOf(P)}==='null'`, 10000), await ev(changedOf(P)));
+
+    // --- the lunch lines dragged together mean no lunch --------------------------------------------------------------
+    const L = '2026-10-16';
+    const lunch = await grabLine(L, 0, 1);
+    await drag(lunch, { x: lunch.x, y: await lineTo(lunch, 13 * 60) });
+    check('time-calendar: the two lunch lines dragged together mean no lunch', await waitFor(`${changedOf(L)}==='[[540,1020]]'`, 8000), await ev(changedOf(L)));
+    check('time-calendar: the day then has two red lines', await waitFor(`document.querySelectorAll('#time-view .tc-col[data-day="${L}"] .tc-line').length===2`, 4000));
+    await clickOn(`#time-view .tc-dayhead[data-day="${L}"] .tc-undo`);
+    await waitFor(`${changedOf(L)}==='null'`, 8000);
+
+    // --- + hours on a day with none ----------------------------------------------------------------------------------
+    const S = '2026-10-17';
+    await clickOn(`#time-view .tc-add[data-day="${S}"]`);
+    check('time-calendar: + hours gives a day with none the usual hours', await waitFor(`${changedOf(S)}==='[[540,720],[780,1020]]'`, 8000), await ev(changedOf(S)));
+    check('time-calendar: ... says so, and the day has its lines and its change', await waitFor(`/Sat 17 Oct has your usual hours\\. This day only\\./.test(${toastText})&&document.querySelectorAll('#time-view .tc-col[data-day="${S}"] .tc-line').length===4&&!!document.querySelector('#time-view .tc-dayhead[data-day="${S}"] .tc-tag')`, 4000), await ev(toastText));
+    check('time-calendar: the note outside work time is inside it now', await ev(`document.querySelectorAll('#time-view .tc-col[data-day="${S}"] .tc-out').length`) === 0);
+    await clickOn(`#time-view .tc-dayhead[data-day="${S}"] .tc-undo`);
+    check('time-calendar: Undo takes the hours away again', await waitFor(`${changedOf(S)}==='null'&&!!document.querySelector('#time-view .tc-add[data-day="${S}"]')`, 8000), await ev(changedOf(S)));
+
+    // --- the step of the page ------------------------------------------------------------------------------------------
+    await clickOn('#time-view .tc-next');
+    check('time-calendar: the next page holds the rest of the range', await waitFor(`${colDays}==='2026-10-19,2026-10-20,2026-10-21,2026-10-22,2026-10-23'`, 4000), await ev(colDays));
+    check('time-calendar: and the next of it is none', await ev(`document.querySelector('#time-view .tc-next').disabled`));
+    await clickOn('#time-view .tc-prev');
+    check('time-calendar: previous goes back', await waitFor(`${colDays}.startsWith('2026-10-12')`, 4000));
+
+    // --- the regular Calendar is as it was ------------------------------------------------------------------------------
+    await ev(`localStorage.setItem('kanban.time.view.mode','calendar')`);
+    await open('/', 'time');
+    check('time-calendar: the regular Calendar draws as it did', await waitFor(`${SHOWN('calendar-view')}&&document.querySelectorAll('#calendar-view .cal-day').length>=7&&document.querySelectorAll('#calendar-view .tc-col').length===0`, 10000));
+
+    // --- the phone --------------------------------------------------------------------------------------------------------
+    await send('Emulation.setDeviceMetricsOverride', { width: 390, height: 844, deviceScaleFactor: 1, mobile: true });
+    await send('Emulation.setTouchEmulationEnabled', { enabled: true, maxTouchPoints: 5 });
+    await ev(`localStorage.setItem('kanban.time.view.mode','time')`);
+    await open('/', 'time');
+    await waitFor(`${SHOWN('time-view')}`, 10000);
+    await setToday();
+    await waitFor(`document.querySelectorAll('#time-view .tv-part').length>0`, 10000);
+    await ev(`(()=>{window.kanbanTimeParts.register('audit',{label:'Audit',render:(el)=>{el.textContent='audit'}});return true})()`);
+    await ev(`document.querySelector('#time-view .tv-part[data-part="calendar"]').click()`);
+    await shot('calendar-phone');
+    check('time-calendar: on the phone one day shows, the one with today', await waitFor(`${cols}===1&&${colDays}==='${TODAY}'`, 8000), await ev(colDays));
+    check('time-calendar: the page does not scroll sideways', await ev(`document.documentElement.scrollWidth<=window.innerWidth+1`));
+    await clickOn('#time-view .tc-next');
+    check('time-calendar: the next step is the next day', await waitFor(`${colDays}==='2026-10-16'`, 4000), await ev(colDays));
+    await clickOn('#time-view .tc-prev');
+    await waitFor(`${colDays}==='${TODAY}'`, 4000);
+    const finger = await grabLine(TODAY, 1, 1);
+    check('time-calendar: a red line is a big enough thing to hit with a finger', await ev(`document.querySelector('#time-view .tc-line${lineAt(TODAY, 1, 1)}').getBoundingClientRect().height>=28`));
+    await holdDown(page, finger.x, finger.y);
+    const fingerTo = await lineTo(finger, 16 * 60);
+    for (let i = 1; i <= 4; i++) await moveHeld(page, finger.x, finger.y + ((fingerTo - finger.y) * i) / 4);
+    check('time-calendar: a finger drags the line', await waitFor(`${lineMin(TODAY, 1, 1)}===16*60`, 4000), await ev(lineMin(TODAY, 1, 1)));
+    await liftUp(page);
+    check('time-calendar: and lifted, the day is changed', await waitFor(`${changedOf(TODAY)}==='[[540,720],[780,960]]'`, 8000), await ev(changedOf(TODAY)));
+  },
+};
