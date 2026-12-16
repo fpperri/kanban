@@ -39,6 +39,8 @@
 // folds into the strip below when none of its cards is open (a lane whose open cards wait only on
 // done cards stays: they are ready now); with all no lane folds. A card with no dependency is in no
 // lane but in the strip, so the strip is the bottom lane and a lane's count is the cards drawn in it.
+// With Parents on too, a lane's card that has a parent link kept (graphFlowHeads) stands as a dot at the right end of its own lane,
+// whatever lane it is in otherwise, and its header counts the lane's cards and ready cards without that dot.
 // The columns come from the cards in the lanes alone and stand across all of them. A lane is { key, header, ids, x,
 // y, w, h }, with the header { id, tier, count, ready } and its facts; each lane has its own rows.
 
