@@ -2224,6 +2224,40 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
 .tv-looks-head { color: var(--warn); font-weight: 600; font-size: 0.85em; }
 .tv-look { padding: 1px 0; background: transparent; border: 0; color: var(--ink); font: inherit; font-size: 0.85em; text-align: left; }
 .tv-look:hover { color: var(--accent); background: transparent; border-bottom: 1px dotted currentColor; }
+/* The Time view's Audit part (time-audit-ui.js): the day strip, the lists of notes that need a look, the day's ledger. */
+.tv-aud-strip { display: flex; gap: 2px; overflow-x: auto; margin-bottom: 12px; padding-bottom: 4px; }
+.tv-aud-day { flex: 0 0 auto; display: inline-flex; flex-direction: column; align-items: center; min-width: 3.1em; line-height: 1.15; }
+.tv-aud-day.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.tv-aud-day.tv-now:not(.active) { background: var(--today-wash); }
+.tv-aud-day .tv-badge { margin-top: 2px; }
+.tv-aud-section { margin-bottom: 16px; }
+.tv-aud-head { margin: 0 0 4px; font-size: 1rem; font-weight: 700; color: var(--ink); }
+.tv-aud-hint { margin: 0 0 8px; color: var(--mut); font-size: 0.85em; }
+.tv-aud-none { margin: 0; color: var(--mut); }
+.tv-aud-list, .tv-aud-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.tv-aud-item, .tv-aud-line { background: var(--surface); border: 1px solid var(--line-soft); border-radius: .2rem; padding: 8px 12px; }
+.tv-aud-note { display: block; max-width: 100%; padding: 0; background: transparent; border: 0; color: var(--ink); font: inherit; font-weight: 600; text-align: left; overflow-wrap: anywhere; }
+.tv-aud-note:hover { color: var(--accent); background: transparent; border-bottom: 1px dotted currentColor; }
+.tv-aud-sub { margin-top: 2px; color: var(--mut); font-size: 0.85em; overflow-wrap: anywhere; }
+.tv-aud-words { margin-top: 2px; font-size: 0.85em; color: var(--ink); overflow-wrap: anywhere; }
+.tv-aud-acts, .tv-aud-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.tv-aud-assign { display: inline-flex; align-items: center; gap: 6px; }
+.tv-aud-pick { position: relative; display: inline-block; }
+.tv-aud-input { width: 16em; max-width: 100%; }
+.tv-aud-top { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+.tv-aud-at { color: var(--mut); font-variant-numeric: tabular-nums; min-width: 6.5em; }
+.tv-aud-hours { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 700; }
+.tv-aud-off .tv-aud-hours, .tv-aud-off .tv-aud-at, .tv-aud-off .tv-aud-note { font-weight: 400; color: var(--mut); font-style: italic; }
+.tv-aud-tag { padding: 0 6px; border: 1px solid var(--warn); border-radius: .15rem; color: var(--warn); font-size: 0.75em; }
+.tv-aud-tag-fine { border-color: var(--line); color: var(--mut); }
+.tv-aud-total { margin: 8px 0 0; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.tv-aud-fold { margin-bottom: 8px; }
+@media (max-width: 759.98px) {
+  .tv-aud-input { width: 100%; }
+  .tv-aud-assign { flex-wrap: wrap; width: 100%; }
+  .tv-aud-pick { flex: 1 1 100%; }
+  .tv-aud-hours { margin-left: 0; }
+}
 .toast-undo { margin-left: 10px; padding: 1px 10px; }
 @media (max-width: 759.98px) {
   .time-view { height: calc(100dvh - var(--board-header-h, 64px) - 48px - var(--view-bar-h) - var(--selection-bar-h)); overflow: auto; padding: 8px; }

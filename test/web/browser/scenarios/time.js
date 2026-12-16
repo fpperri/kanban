@@ -85,7 +85,7 @@ module.exports = {
     check('time: a card\'s total', await ev(totalOf('7')) === '2h15m|+2h30m', await ev(totalOf('7')));
     check('time: the range\'s total', await ev(footTotal) === '6h5m|+12h30m', await ev(footTotal));
     check('time: the first column is pinned', await ev(`getComputedStyle(document.querySelector('#time-view .tv-rowhead')).position`) === 'sticky');
-    check('time: the notes that need a look are listed, the loose ones and the one outside work time', await ev(`(document.querySelector('#time-view .tv-looks-head')||{textContent:''}).textContent`) === 'Needs a look · 3', await ev(`(document.querySelector('#time-view .tv-looks-head')||{textContent:''}).textContent`));
+    check('time: the notes that need a look are listed: the loose ones, the one outside work time and the three that filling stretched past 2 hours', await ev(`(document.querySelector('#time-view .tv-looks-head')||{textContent:''}).textContent`) === 'Needs a look · 6', await ev(`(document.querySelector('#time-view .tv-looks-head')||{textContent:''}).textContent`));
 
     // --- outside the selection ---------------------------------------------------------------------------------
     check('time: the iteration cut leaves card 5 and the archived card 19 outside, and says so', await ev(outside) === '1h20m outside the selection', await ev(outside));
