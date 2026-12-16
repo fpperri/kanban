@@ -36,8 +36,8 @@
   <div class="search-bar">
     <div class="search-box">
       <input type="search" id="search-input" class="search-input" autocomplete="off"
-        placeholder="Search… (#id, title:, body:, status:, priority:, tags:, file:, assignee:/A:, type:, review:, blocked:)"
-        title="Space-separated terms AND together. Prefix a term with title:/body:/status:/priority:/tags:/file:/assignee: (A:/a: alias)/type: to scope it, or #id / id:42 for an exact card. Bare review:/blocked: matches the sticker's presence; review:PR / blocked:vendor substring-matches its text. Bare waiting: matches cards waiting for a card that is not done. | is or, ( ) group, and a &quot;quoted value&quot; matches the whole value or phrase. slice:objective..2 cuts every view to a run of slices (tiers, then depths). Press / to focus. Enter goes to the first match, and a second Enter opens it when it is the only one. Esc closes the search panel when it is open, then clears the box.">
+        placeholder="Search… (#id, title:, body:, status:, priority:, tags:, file:, assignee:/A:, type:, review:, blocked:, prompt:)"
+        title="Space-separated terms AND together. Prefix a term with title:/body:/status:/priority:/tags:/file:/assignee: (A:/a: alias)/type: to scope it, or #id / id:42 for an exact card. Bare review:/blocked: matches the sticker's presence; review:PR / blocked:vendor substring-matches its text. prompt: finds the cards with an AI prompt; prompt:cutover substring-matches its text. Bare waiting: matches cards waiting for a card that is not done. | is or, ( ) group, and a &quot;quoted value&quot; matches the whole value or phrase. slice:objective..2 cuts every view to a run of slices (tiers, then depths). Press / to focus. Enter goes to the first match, and a second Enter opens it when it is the only one. Esc closes the search panel when it is open, then clears the box.">
       <button type="button" id="search-chip" class="search-chip hidden" aria-controls="search-panel" aria-expanded="false" data-keeps-selection></button>
       <button type="button" id="search-clear-btn" class="search-clear hidden" title="Clear search" aria-label="Clear search">&#10005;</button>
       <button type="button" id="search-panel-toggle" class="search-panel-toggle" data-keeps-selection aria-pressed="true" aria-expanded="false" aria-controls="search-panel" title="Search panel: opens when the box is focused. Click, or press p, to switch it off." aria-label="Search panel opens on focus">&#9662;</button>
@@ -291,6 +291,9 @@
       </div>
       <div class="detail-actions">
         <button type="button" id="detail-back-btn" class="detail-back-btn" title="Back to the Board" aria-label="Back to the Board">&#8249; Board</button>
+        <button type="button" id="detail-ai-btn" class="icon-btn" title="AI prompt" aria-label="AI prompt" aria-pressed="false">
+          <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3l1.7 5.3L19 10l-5.3 1.7L12 17l-1.7-5.3L5 10l5.3-1.7L12 3z"></path><path d="M19 15l0.8 2.2L22 18l-2.2 0.8L19 21l-0.8-2.2L16 18l2.2-0.8L19 15z"></path></svg>
+        </button>
         <button type="button" id="detail-edit-btn" class="icon-btn" title="Edit card fields (e)" aria-label="Edit card fields" aria-keyshortcuts="e">
           <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"></path><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4Z"></path></svg>
         </button>
@@ -307,6 +310,9 @@
       </div>
     </div>
     <div id="detail-thread" class="detail-thread hidden"></div>
+    <div class="row detail-prompt hidden" id="detail-prompt-row">
+      <label>AI prompt <input id="detail-prompt" placeholder="Instruction for the AI to pick up" autocomplete="off"></label>
+    </div>
     <div id="detail-rollup" class="detail-rollup hidden"></div>
     <div id="detail-children" class="detail-children hidden"></div>
     <div id="detail-frontmatter" class="detail-frontmatter"></div>

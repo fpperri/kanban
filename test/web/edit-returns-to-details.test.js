@@ -44,6 +44,8 @@ async function open({ search = '?card=2', phone = false } = {}) {
   const elements = askElements();
   for (const sel of HIDDEN) elements[sel] = hidden();
   for (const f of FIELDS) { elements[`#f-${f}`] = control(); elements[`#f-${f}`].value = ''; }
+  elements['#detail-prompt'] = control();
+  elements['#detail-prompt'].value = '';
   const detailBox = control();
   const focused = [];
   detailBox.focus = (o) => focused.push(o);
