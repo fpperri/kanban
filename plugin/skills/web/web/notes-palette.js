@@ -770,6 +770,12 @@ function notesFsHoverWire() {
   b.addEventListener('pointerdown', (e) => { if (mouse(e)) notesPlaceHover.press(); });
   b.setAttribute('aria-haspopup', 'menu');
   notesPlaceMenuExpanded(false);
+  b.addEventListener('contextmenu', (e) => { // a touch long press, where the browser fires one, and a right-click
+    if (b.hidden || notesFullscreenLocked() !== null) return;
+    e.preventDefault();
+    notesPlaceMenuClose(false);
+    notesPlaceMenuOpen();
+  });
   b.addEventListener('keydown', (e) => {
     if (e.key !== 'ArrowDown' || e.ctrlKey || e.metaKey || e.shiftKey || b.hidden || notesFullscreenLocked() !== null) return;
     e.preventDefault();

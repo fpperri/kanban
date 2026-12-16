@@ -58,6 +58,24 @@ test('the head has no place button: the full screen button is the menu button, a
   assert.strictEqual(p.fs().getAttribute('aria-expanded'), 'true');
 });
 
+test('a right-click, or the long press a touch browser turns into one, on the full screen button opens the Place menu, the way touch reaches it', async () => {
+  const p = await open();
+  p.openOn();
+  const e = { prevented: false, preventDefault() { this.prevented = true; } };
+  p.fs().fire('contextmenu', e);
+  assert.strictEqual(e.prevented, true);
+  assert.ok(p.menu(), 'the menu is open');
+  assert.strictEqual(p.fs().getAttribute('aria-expanded'), 'true');
+});
+
+test('on a screen that cannot hover the tooltip says hold, not rest', async () => {
+  const p = await open();
+  p.page.ctx.matchMedia = (q) => ({ matches: q === '(hover: none)', addEventListener() {} });
+  p.openOn();
+  assert.match(p.fs().title, /hold for placement/);
+  assert.doesNotMatch(p.fs().title, /rest|↓/);
+});
+
 test('the head ends with a close button, after full screen, that closes the palette from every place and from full screen', async () => {
   const p = await open();
   p.openOn();
