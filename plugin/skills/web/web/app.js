@@ -3076,11 +3076,18 @@ window.addEventListener('DOMContentLoaded', () => {
   // Turning it ON goes through enableAiPrompt() (also sets
   // assignee to @afk for a new card); turning it back OFF is still a plain
   // hide — the assignee nudge is one-way, never undone by re-hiding the row.
+  // A prompt with text keeps the row shown: the button toggles only while the field is empty.
   $('#modal-ai-btn').addEventListener('click', () => {
     const show = $('#row-prompt').classList.contains('hidden');
     if (show) enableAiPrompt();
-    else setPromptRowVisible(false);
+    else if (!$('#f-prompt').value.trim()) setPromptRowVisible(false);
   });
+  $('#detail-ai-btn').addEventListener('click', () => {
+    if ($('#detail-prompt-row').classList.contains('hidden')) { setDetailPromptVisible(true); $('#detail-prompt').focus(); }
+    else if (!$('#detail-prompt').value.trim()) setDetailPromptVisible(false);
+  });
+  $('#detail-prompt').addEventListener('input', () => syncDetailPromptButton());
+  $('#detail-prompt').addEventListener('change', saveDetailPrompt);
   $('#f-assignee').addEventListener('input', syncAssigneeColor); // live color-text feedback
   $('#modal-fullscreen-btn').addEventListener('click', () => toggleModalFullscreen('edit'));
   // Single delegated listener on #board covers all five columns (renderBoard()
@@ -3386,6 +3393,28 @@ function copyChanges() {
   } else done(fallbackCopy(text));
 }
 
+function setDetailPromptVisible(show) {
+  $('#detail-prompt-row').classList.toggle('hidden', !show);
+  syncDetailPromptButton();
+}
+function syncDetailPromptButton() {
+  const shown = !$('#detail-prompt-row').classList.contains('hidden');
+  $('#detail-ai-btn').setAttribute('aria-pressed', String(shown));
+}
+
+// The popup's AI prompt field saves through the edit form's route and contract: the same PATCH, the
+// raw trimmed text, so the store quotes it and a blank removes the line.
+async function saveDetailPrompt() {
+  const id = currentDetailId;
+  if (id == null) return;
+  try {
+    await api('PATCH', `/api/cards/${id}`, { prompt: $('#detail-prompt').value.trim() });
+    await loadBoard();
+  } catch (e) {
+    toast('Save failed: ' + e.message);
+  }
+}
+
 let detailRequestId = 0;
 let currentDetailId = null;
 let currentDetailArchived = false;
@@ -3434,6 +3463,7 @@ async function openDetailModal(id, { quiet, onFail } = {}) {
   }
   if (reqId !== detailRequestId) return false; // a newer openDetailModal call superseded this one
   data.id = pageId(data.id);
+  const keepPromptDraft = currentDetailId === data.id && document.activeElement === $('#detail-prompt');
   currentDetailId = data.id;
   currentDetailArchived = !!data.archived;
   // Same empty-title-shows-the-prompt fallback every other
@@ -3454,6 +3484,8 @@ async function openDetailModal(id, { quiet, onFail } = {}) {
   resetCopyState();
   $('#detail-modified').innerHTML = formatDetailModified(data);
   const queuedNew = kanbanIds.isTempId(data.id) && !!boardSource.recordMaking && boardSource.recordMaking(data.id) !== null;
+  if (!keepPromptDraft) $('#detail-prompt').value = data.prompt || '';
+  setDetailPromptVisible(keepPromptDraft || Boolean(data.prompt));
   $('#detail-queued').classList.toggle('hidden', !queuedNew);
   $('#detail-queued-id').textContent = data.id;
   $('#detail-frontmatter').innerHTML = renderFrontmatterTable(parseFrontmatter(data.frontmatter));
