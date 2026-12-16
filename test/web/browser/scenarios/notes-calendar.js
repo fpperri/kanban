@@ -350,6 +350,7 @@ module.exports = {
     // --- the Notes switch ------------------------------------------------------------------------------------------
     await press('#cal-notes-btn');
     check('calnotes: the Notes switch hides every chip, bubble and box', await waitFor(`${layerCount}===0`, 3000) && await ev(`document.getElementById('cal-notes-btn').getAttribute('aria-pressed')==='false'`));
+    check('calnotes: with Notes off the columns draw no quarter lines', await ev(`document.querySelector('#calendar-view .cal-tg-col').style.backgroundImage.indexOf('var(--quarter-line)')===-1`));
     check('calnotes: and the card blocks have the whole column again', await ev(`document.querySelectorAll('#calendar-view .cal-tg-col.has-notes').length===0`));
     const quiet = await hourPoint('2026-10-16', 10);
     await click(quiet.x, quiet.y);

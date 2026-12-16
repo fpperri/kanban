@@ -5233,7 +5233,7 @@ function renderCalendarTimeGrid(container, subview, keepMin) {
     col.className = 'cal-tg-col cal-drop' + (day === today ? ' today' : '') + (shaded(day) ? ' in-iteration' : '');
     col.dataset.day = day;
     col.style.height = `${scale.total}px`;
-    col.style.backgroundImage = `${hourLinesCss(scale, 'var(--line-soft)')}, ${quarterLinesCss(scale, 'var(--quarter-line)')}`;
+    col.style.backgroundImage = calendarNotesOn() ? `${hourLinesCss(scale, 'var(--line-soft)')}, ${quarterLinesCss(scale, 'var(--quarter-line)')}` : hourLinesCss(scale, 'var(--line-soft)');
     const dayNotes = notesByDay.get(day);
     const strip = dayNotes && (dayNotes.slots.length || dayNotes.ranges.length); // a day with timed notes keeps a strip right of the card blocks for them
     if (strip) col.classList.add('has-notes');

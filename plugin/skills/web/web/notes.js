@@ -160,7 +160,7 @@ function noteParseLine(raw, known) {
 }
 
 // What the palette is about. `req` is what opened it:
-//   { kind: 'card-notes', id } | { kind: 'group', gid } | { kind: 'slot', day, fromMin, toMin }
+//   { kind: 'card-notes', id } | { kind: 'group', gid } | { kind: 'slot', day, fromMin, toMin, atMin? (the time when not fromMin) }
 //   | { kind: 'untimed', day } | { kind: 'scratchpad', target } | { target, day?, at? } | { targets: [id, ...] } | {}
 //   (target '' or none: nothing; targets: several cards, one note on each)
 // -> { kind: 'none' | 'card' | 'group' | 'each' | 'slot' | 'untimed', id?, ids?, day, at?, ... }
@@ -178,7 +178,7 @@ function noteSubjectFrom(req, o) {
   }
   if (req.kind === 'card-notes') return { kind: 'card', id: NOTE_IDS.idKey(req.id), day, ...clock };
   if (req.kind === 'group') return { kind: 'group', id: NOTE_IDS.idKey(req.gid), day, ...clock };
-  if (req.kind === 'slot') return { kind: 'slot', day, fromMin: req.fromMin, toMin: req.toMin, at: NOTE_DURATIONS.hhmm(Math.max(0, req.fromMin)), ...clock };
+  if (req.kind === 'slot') return { kind: 'slot', day, fromMin: req.fromMin, toMin: req.toMin, at: NOTE_DURATIONS.hhmm(Math.max(0, req.atMin === undefined ? req.fromMin : req.atMin)), ...clock };
   if (req.kind === 'untimed') return { kind: 'untimed', day, ...clock };
   const id = req.target === undefined || req.target === null || req.target === '' ? null : NOTE_IDS.idKey(req.target);
   if (id !== null) {

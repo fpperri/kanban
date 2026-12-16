@@ -341,11 +341,13 @@ function noteQuarterMin(rawMin) {
   return Math.max(0, Math.min(23 * 60 + 45, Math.floor(rawMin / 15) * 15));
 }
 
-// A click on an empty part of a day's column, `rawMin` minutes from midnight: the quarter hour it is in.
+// A click on an empty part of a day's column, `rawMin` minutes from midnight: the palette lists its
+// hour (fromMin to toMin) and takes the quarter hour it is in as the time (atMin).
 // `keepsAim`: an open palette on a card or group stays on it and takes this time (noteSubjectKept).
 function noteHourRequest(day, rawMin) {
   const q = noteQuarterMin(rawMin);
-  return { kind: 'slot', day, fromMin: q, toMin: q + 15, keepsAim: true };
+  const hour = Math.floor(q / 60) * 60;
+  return { kind: 'slot', day, fromMin: hour, toMin: hour + 60, atMin: q, keepsAim: true };
 }
 
 const NOTES_CALENDAR_EXPORTS = {
