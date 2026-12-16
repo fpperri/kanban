@@ -70,7 +70,7 @@ test('a right-click, or the long press a touch browser turns into one, on the fu
 
 test('on a screen that cannot hover the tooltip says hold, not rest', async () => {
   const p = await open();
-  p.page.ctx.matchMedia = (q) => ({ matches: q === '(hover: none)', addEventListener() {} });
+  p.page.ctx.matchMedia = (q) => ({ matches: q === '(any-hover: none) and (any-pointer: coarse)', addEventListener() {} });
   p.openOn();
   assert.match(p.fs().title, /hold for placement/);
   assert.doesNotMatch(p.fs().title, /rest|↓/);

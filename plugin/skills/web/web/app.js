@@ -467,7 +467,7 @@ const EXIT_FULLSCREEN_ICON = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0
 // The first open type in the order below is the one Alt+Enter toggles.
 const FULLSCREEN_MODALS = {
   // The notes palette draws above the card details, so it answers first.
-  notes: { titleHint: () => (window.matchMedia && window.matchMedia('(hover: none)').matches ? ' · hold for placement' : ' · rest or ↓ for placement'), btn: () => notesUi.fsBtn, panel: () => notesUi.el, isOpen: () => notesOnTop(), locked: () => notesFullscreenLocked(), onChange: () => notesFullscreenChanged() },
+  notes: { titleHint: () => (window.matchMedia && window.matchMedia('(any-hover: none) and (any-pointer: coarse)').matches ? ' · hold for placement' : ' · rest or ↓ for placement'), btn: () => notesUi.fsBtn, panel: () => notesUi.el, isOpen: () => notesOnTop(), locked: () => notesFullscreenLocked(), onChange: () => notesFullscreenChanged() },
   edit: { backdrop: '#modal', btn: '#modal-fullscreen-btn' },
   detail: { backdrop: '#detail-modal', btn: '#detail-fullscreen-btn' },
   bulkSingle: { backdrop: '#bulk-single', btn: '#bulk-single-fullscreen-btn' },
