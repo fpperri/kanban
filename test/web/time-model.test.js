@@ -176,3 +176,21 @@ test('a loose note outside work time says that too', () => {
   const l = { '2026-12-14': lines([note('', '03:45', '15m', { note: 'oops' })]) };
   assert.strictEqual(m.timeLookText(audit.timeLooks(DAYS, l, null)[0]), 'Mon 14 Dec 03:45 · no card · outside work time, "oops"');
 });
+
+// ---------- a page built without part of the board ----------
+
+test('a page built with the whole board says nothing, and one built without part of it says what it left out', () => {
+  assert.strictEqual(m.timeBuiltWords(null), '');
+  assert.strictEqual(m.timeBuiltWords({ query: '', archiveHeld: null }), '');
+  assert.strictEqual(m.timeBuiltWords({ query: 'tags:ui', archiveHeld: null }), 'This page was built without part of the board (only the cards that match "tags:ui"), so these hours count only the notes it carries.');
+  assert.strictEqual(m.timeBuiltWords({ query: '', archiveHeld: { carried: 0, total: 40 } }), 'This page was built without part of the board (no archived cards), so these hours count only the notes it carries.');
+  assert.strictEqual(m.timeBuiltWords({ query: 'tags:ui', archiveHeld: { carried: 12, total: 40 } }), 'This page was built without part of the board (only the cards that match "tags:ui"; 12 of 40 archived cards), so these hours count only the notes it carries.');
+});
+
+test('the Markdown of a page built without part of the board says so', () => {
+  const { rows } = board();
+  const words = m.timeBuiltWords({ query: '', archiveHeld: { carried: 0, total: 3 } });
+  const text = markdownOf(m.timeSummary(DAYS, count.timeSplit(rows, null)), { built: words });
+  assert.ok(text.includes(`**${words}**`));
+  assert.ok(!markdownOf(m.timeSummary(DAYS, count.timeSplit(rows, null)), { built: '' }).includes('built without'));
+});

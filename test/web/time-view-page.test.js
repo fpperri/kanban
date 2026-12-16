@@ -187,3 +187,15 @@ test('the Time view draws on a page with its switch on without an error, with it
   const keys = run(page, 'kanbanTimeParts.list().map((p) => p.key)');
   assert.ok(['summary', 'calendar', 'audit'].every((k) => keys.includes(k)), keys.join());
 });
+
+test('a page built without part of the board says so in the header and the Markdown, and the desk\'s page says nothing', async () => {
+  const desk = await pageOn();
+  assert.strictEqual(run(desk, 'timeBuiltWords()'), '');
+  assert.ok(!run(desk, 'timeBarHtml(timeContext(), "")').includes('tv-built'));
+  const built = { ...boardWith(), snapshot: { query: 'tags:ui', archive: false, label: 'tags:ui · live cards only', archiveHeld: { carried: 0, total: 4 } } };
+  const page = await pageOn({ board: built });
+  const words = 'This page was built without part of the board (only the cards that match "tags:ui"; 1 of 5 archived cards), so these hours count only the notes it carries.';
+  assert.strictEqual(run(page, 'timeBuiltWords()'), words);
+  assert.ok(run(page, 'timeBarHtml(timeContext(), "")').includes(`<div class="tv-built" role="status">${words.replace(/"/g, '&quot;')}</div>`));
+  assert.ok(run(page, 'timeSummaryMarkdown(timeContext())').includes(`**${words}**`));
+});

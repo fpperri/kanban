@@ -169,7 +169,13 @@ function timeGoTo(part, day) {
 
 const TIME_KIND_LABELS = { week: 'Week', iteration: 'Iteration', dates: 'Dates' };
 
+// What the page says when it was built without part of the board, '' for the desk's page and a whole one.
+function timeBuiltWords() {
+  return kanbanTimeModel.timeBuiltWords({ query: state.snapshotQuery, archiveHeld: state.archiveHeld });
+}
+
 function timeBarHtml(ctx, outside) {
+  const built = timeBuiltWords();
   const iterations = kanbanTimeRange.timeHasIterations(groupsList());
   const kinds = ['week', ...(iterations ? ['iteration'] : []), 'dates'];
   const range = timeUi.range;
@@ -185,6 +191,7 @@ function timeBarHtml(ctx, outside) {
     `${label}` +
     `${outside ? `<span class="tv-outside">${escapeHtml(outside)}</span>` : ''}` +
     `</div>` +
+    `${built ? `<div class="tv-built" role="status">${escapeHtml(built)}</div>` : ''}` +
     `<div class="tv-date-note${timeUi.dateNote ? '' : ' hidden'}" role="alert">${escapeHtml(timeUi.dateNote)}</div>`;
 }
 
@@ -276,6 +283,7 @@ function timeSummaryMarkdown(ctx) {
     title: `Time, ${kanbanTimeRange.timeRangeLabel(timeUi.range, groupsList())}`,
     dayLabel: (day) => kanbanTimeRange.timeDayLong(day),
     labelOf: timeRowLabel,
+    built: timeBuiltWords(),
     looks,
     lookLabel: (look) => kanbanTimeModel.timeLookText(look, timeTargetLabel),
   });

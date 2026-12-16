@@ -2194,6 +2194,7 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
 .tv-outside { margin-left: auto; color: var(--warn); font-weight: 600; font-size: 0.9em; }
 .tv-date-note { color: var(--crit); font-size: 0.85em; margin-bottom: 8px; }
 .tv-warn { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; background: var(--warn-soft); border: 1px solid var(--warn); border-radius: .2rem; padding: 6px 10px; margin-bottom: 10px; font-size: 0.9em; color: var(--ink); }
+.tv-built { background: var(--warn-soft); border: 1px solid var(--warn); border-radius: .2rem; padding: 6px 10px; margin-bottom: 10px; font-size: 0.9em; color: var(--ink); }
 .tv-parts { margin-bottom: 10px; }
 .tv-badge { display: inline-block; min-width: 1.4em; padding: 0 5px; border-radius: .15rem; background: var(--crit-soft); color: var(--crit); font-size: 0.85em; text-align: center; }
 .tv-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 8px; }

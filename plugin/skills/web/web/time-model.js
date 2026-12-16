@@ -57,6 +57,18 @@ const timeModelModule = (() => {
     return { days, rows, dayTotals, total, outside, filtered: outside.logged + outside.filled > 0 };
   }
 
+  // What a built page (the Board artifact, the downloaded file) says when it was built without part of the board:
+  // '' for a page that holds the whole board. `built` is { query, archiveHeld: { carried, total } | null } as the
+  // build recorded it; the hours of the cards it left out are not in the page, so no total can show them.
+  function timeBuiltWords(built) {
+    const query = built && typeof built.query === 'string' ? built.query.trim() : '';
+    const held = built && built.archiveHeld ? built.archiveHeld : null;
+    const parts = [];
+    if (query) parts.push(`only the cards that match "${query}"`);
+    if (held) parts.push(held.carried === 0 ? 'no archived cards' : `${held.carried} of ${held.total} archived cards`);
+    return parts.length ? `This page was built without part of the board (${parts.join('; ')}), so these hours count only the notes it carries.` : '';
+  }
+
   // `1h30m`, `45m filled`, `1h30m + 45m filled`, '' for no hours: a cell in words, logged time and filled time apart.
   function timeCellText(cell) {
     if (!cell || (!cell.logged && !cell.filled)) return '';
@@ -95,6 +107,7 @@ const timeModelModule = (() => {
     }
     lines.push(`| ${['**Total**', ...summary.days.map((d) => timeCellText(summary.dayTotals[d])), timeCellText(summary.total)].map(cell).join(' | ')} |`);
     lines.push('', 'Filled time is counted from the gaps between notes; logged time is a duration written on a note.');
+    if (o.built) lines.push('', `**${o.built}**`);
     if (summary.filtered) {
       lines.push('', `**A filter is on:** ${timeHours(summary.outside.logged + summary.outside.filled)} outside the selection, so this total is a part of the whole.`);
     }
@@ -106,7 +119,7 @@ const timeModelModule = (() => {
     return `${lines.join('\n')}\n`;
   }
 
-  return { timeHours, timeShownTargets, timeFilterSignature, timeSummary, timeCellText, timeLookText, timeMarkdown };
+  return { timeHours, timeShownTargets, timeFilterSignature, timeSummary, timeCellText, timeBuiltWords, timeLookText, timeMarkdown };
 })();
 
 if (typeof module !== 'undefined' && module.exports) {

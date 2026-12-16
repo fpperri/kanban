@@ -26,6 +26,8 @@ The Time view reads the filters every other view reads: the status pills of the 
 
 What was left out is said twice: the header reads `<hours> outside the selection`, and a warning above the table says the totals are a part of the whole, with **Got it**. Got it is kept for the page's visit and is for that filter only: a change of a pill, of the narrowing text or of the iteration brings the warning back. With nothing left out there is neither.
 
+The Board artifact and the downloaded file hold only the notes of the cards they were built with. When the build left part of the board out (a Snapshot query, or an archive not carried whole), a line under the header says so, and so does the copied Markdown: these hours count only the notes the page carries, and no filter on the page can bring the others back.
+
 ## Parts and the context
 
 The view is a shell, a range control and a switch of parts, over `web/time-parts.js`. A part is registered by key:

@@ -1,5 +1,5 @@
 'use strict';
-const state = { active: [], archived: [], projectName: '', boardDir: '', notifications: [], priorities: [], tags: [], statuses: [], assignees: [], types: [], hierarchy: [], typesOn: true, pills: [], archivePackages: [], logbook: null, todos: null, groups: null, scratchpad: null, iterations: false, settings: null, workTime: null, archiveHeld: null }; // logbook seeded null (the board keeps none until a payload says so); hierarchy and pills seeded empty — slices, the tier fan and the pill row read them before the first /api/board response lands. assignees seeded empty — renderBoard's Assignee sort reads it before the first /api/board response lands. boardDir seeded empty — copyBoardPath toasts honestly on a pre-first-poll click.
+const state = { active: [], archived: [], projectName: '', boardDir: '', notifications: [], priorities: [], tags: [], statuses: [], assignees: [], types: [], hierarchy: [], typesOn: true, pills: [], archivePackages: [], logbook: null, todos: null, groups: null, scratchpad: null, iterations: false, settings: null, workTime: null, archiveHeld: null, snapshotQuery: '' }; // logbook seeded null (the board keeps none until a payload says so); hierarchy and pills seeded empty — slices, the tier fan and the pill row read them before the first /api/board response lands. assignees seeded empty — renderBoard's Assignee sort reads it before the first /api/board response lands. boardDir seeded empty — copyBoardPath toasts honestly on a pre-first-poll click.
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -2158,6 +2158,7 @@ function applySnapshotQuery(snapshot) {
   // What the page holds now: the archived cards it has, of the archive's total with the page's own archives
   // added and its restores taken off. It runs after state.archived is set, on every board load.
   state.archiveHeld = built ? { carried: state.archived.length, total: built.total + state.archived.length - built.carried } : null;
+  state.snapshotQuery = snapshot && typeof snapshot.query === 'string' ? snapshot.query : '';
   const el = $('#snapshot-query');
   const label = snapshot && snapshot.label ? snapshot.label : '';
   el.textContent = label;
