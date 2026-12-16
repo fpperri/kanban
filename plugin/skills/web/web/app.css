@@ -2338,8 +2338,6 @@ button.np-note-card:hover { color: var(--accent); }
 .np-head { display: flex; align-items: flex-end; gap: 8px; padding-right: 8px; container-type: inline-size; }
 .np-head .np-tabs { flex: 1 1 auto; min-width: 0; }
 .np-fs-btn { margin: 6px 0 0 auto; }
-.np-place-btn { margin: 6px 0 0 auto; }
-.np-place-btn + .np-fs-btn { margin-left: -4px; }
 .np-fs-btn + .np-close-btn { margin: 6px 0 0 -4px; }
 /* The Place menu is the card menu's look with an icon before each item; the check and the key sit at the right. */
 .context-menu.np-place-menu { min-width: 190px; }

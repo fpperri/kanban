@@ -83,10 +83,10 @@ module.exports = {
     check('resize: and the window growing again gives the kept width back', await waitFor(`Math.abs(${PAL}.getBoundingClientRect().width-${set.w})<=2`, 3000));
 
     // --- Left ---------------------------------------------------------------------------------------------
-    check('left: the palette is still up after the resizes', await waitFor(`${PAL_UP}&&!document.querySelector('.np-place-btn').hidden`, 3000));
-    const btn = await centre('.np-place-btn');
-    check('left: the place button is found', !!btn);
-    await click(btn.x, btn.y);
+    check('left: the palette is still up after the resizes', await waitFor(`${PAL_UP}&&!document.querySelector('#notes-fullscreen-btn').hidden`, 3000));
+    await ev(`document.querySelector('#notes-fullscreen-btn').focus()`);
+    await key('ArrowDown');
+    check('left: ArrowDown on the full screen button opens the Place menu', await waitFor(`!!document.querySelector('.np-place-menu')`, 2500));
     const item = await centre('.np-place-menu [data-place="left"]');
     await click(item.x, item.y);
     await waitFor(`${PAL}.classList.contains('np-left')`, 3000);

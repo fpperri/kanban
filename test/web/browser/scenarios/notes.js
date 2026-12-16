@@ -830,10 +830,10 @@ module.exports = {
     const FS_ON = `${PAL}.classList.contains('fullscreen')`;
     const FILLS = `(()=>{const r=${PAL}.getBoundingClientRect();return r.left===0&&r.top===0&&Math.round(r.width)===window.innerWidth&&Math.round(r.height)===window.innerHeight})()`;
     await ev(`openNotes({ kind: 'card-notes', id: '7' })`);
-    check('notes: the palette header has the full screen button, expanded to begin with', await palUp() && await ev(`${FS_BTN}.title==='Expand to full screen'&&${FS_BTN}.getAttribute('aria-pressed')==='false'&&!(${FS_ON})`));
+    check('notes: the palette header has the full screen button, expanded to begin with', await palUp() && await ev(`${FS_BTN}.title==='Expand to full screen · rest or ↓ for placement'&&${FS_BTN}.getAttribute('aria-pressed')==='false'&&!(${FS_ON})`));
     const fsBtn = await centre('#notes-fullscreen-btn');
     await click(fsBtn.x, fsBtn.y);
-    check('notes: the button fills the window with the palette and turns into Exit full screen', await waitFor(`${FS_ON}&&${FS_BTN}.title==='Exit full screen'&&${FS_BTN}.getAttribute('aria-pressed')==='true'`, 2500) && await ev(FILLS));
+    check('notes: the button fills the window with the palette and turns into Exit full screen', await waitFor(`${FS_ON}&&${FS_BTN}.title==='Exit full screen · rest or ↓ for placement'&&${FS_BTN}.getAttribute('aria-pressed')==='true'`, 2500) && await ev(FILLS));
     check('notes: the list takes the height the bars leave, down to the note box pinned above the footer', await ev(`(()=>{const b=${q('.np-body')}.getBoundingClientRect();const bar=${q('.np-bar')}.getBoundingClientRect();const prev=${q('.np-prev')};const under=prev.offsetParent?prev.getBoundingClientRect():bar;const f=${q('.np-foot')}.getBoundingClientRect();return Math.abs(b.bottom-bar.top)<=1&&Math.abs(under.bottom-f.top)<=1&&b.height>200})()`));
     check('notes: the choice is kept for the board', await ev(`JSON.parse(localStorage.getItem('kanban.'+state.projectName+'.modal.fullscreen')).notes===true`));
     await shot('palette-fullscreen');
