@@ -5,9 +5,9 @@ const path = require('node:path');
 const { VIEW_ICON_NAMES, viewIconSvg } = require('../../plugin/skills/web/web/view-icons');
 
 const WEB = path.join(__dirname, '..', '..', 'plugin', 'skills', 'web', 'web');
-const NAMES = ['board', 'calendar', 'gantt', 'map', 'graph', 'refresh', 'new'];
+const NAMES = ['board', 'calendar', 'gantt', 'map', 'graph', 'time', 'refresh', 'new'];
 
-test('the module holds the Board, Calendar, Gantt, Map, Graph, Refresh and New card shapes', () => {
+test('the module holds the Board, Calendar, Gantt, Map, Graph, Time, Refresh and New card shapes', () => {
   assert.deepStrictEqual([...VIEW_ICON_NAMES], NAMES);
   assert.ok(Object.isFrozen(VIEW_ICON_NAMES));
 });
