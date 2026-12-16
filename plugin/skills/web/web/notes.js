@@ -225,6 +225,14 @@ function noteSubjectAimed(was, id, kind = 'card') {
   return aimed;
 }
 
+// The subject an open palette takes from a request. An empty hour (`keepsAim`) clicked while it is on a
+// card or a group keeps that card or group at the hour's moment, so note after note goes to the same
+// card; Esc, the cleared chip or another card are what let it go. Any other request opens what it names.
+function noteSubjectKept(was, sub, req) {
+  if (!req || !req.keepsAim || !was || (was.kind !== 'card' && was.kind !== 'group') || sub.kind !== 'slot') return sub;
+  return noteSubjectAimed(sub, was.id, was.kind);
+}
+
 // A note about nothing, chosen from the card picker: a note's target is empty.
 // From an hour or the untimed box (or a card aimed at from one) it keeps that moment.
 function noteSubjectNoCard(was) {
@@ -617,7 +625,7 @@ function noteLayoutSave(storage, projectName, layout) {
 const NOTES_EXPORTS = {
   NOTE_NO_CARD, noteIsTarget, noteIsAboutCards,
   NOTE_TODAY, NOTE_NOW, noteIsToday, noteIsNow, noteDayField, noteTimeField,
-  noteFieldTime, noteFieldDay, noteDayMove, noteParseLine, noteSubjectFrom, noteTabs, noteSubjectAimed, noteSubjectNoCard, noteSubjectTarget, noteSubjectCleared, noteSubjectOnDay, noteSubjectNotes,
+  noteFieldTime, noteFieldDay, noteDayMove, noteParseLine, noteSubjectFrom, noteTabs, noteSubjectAimed, noteSubjectKept, noteSubjectNoCard, noteSubjectTarget, noteSubjectCleared, noteSubjectOnDay, noteSubjectNotes,
   NOTE_RANGE_MODES, noteRangeBounds, noteRangeStep, noteRangeLabel, noteRangeFor, noteRangeOnDay, noteInRange, noteListNotes,
   noteLineTime, noteWriteTime, noteWritePlan, noteDefaultLength, notePreview, noteDurationOptions, noteEditDuration, noteTimeLabel, noteAuthorKind, noteParseFilter, noteFilter, noteGroups, noteTimeline, noteOneTarget, noteBoxSize, noteTabKey, noteCounts, noteRef, noteClock, noteDayName, noteLayoutLoad, noteLayoutSave,
 };

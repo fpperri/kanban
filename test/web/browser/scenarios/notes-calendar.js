@@ -124,6 +124,9 @@ module.exports = {
     check('calnotes: the note is written on card 22 on Friday at 10:00', await waitFor(`state.logbook.notes.some((n)=>n.day==='2026-10-16'&&n.at==='10:00'&&n.target==='22'&&n.note==='checked the window')`, 4000));
     check('calnotes: a palette opened on a slot keeps the slot\'s time after the write', await ev(`${q('.np-time')}.value`) === '10:00');
     check('calnotes: and the Calendar draws it as a chip at that half hour', await waitFor(`!!document.querySelector(${JSON.stringify(slotEl('2026-10-16', 600) + '.cal-note-chip')})`, 4000));
+    const next = await hourPoint('2026-10-16', 13);
+    await click(next.x, next.y);
+    check('calnotes: the next empty hour clicked keeps card 22 and moves the time to that hour', await waitFor(`${CHIP}==='#22 Cut over the data layer'&&${q('.np-time')}.value==='13:00'`, 2500), await ev(CHIP));
 
     // --- a duration made in the palette is a block on the week ------------------------------------------------------
     // The duration menu: focus the field and choose a row, as the combobox's own rows are chosen (on mousedown).
@@ -161,6 +164,10 @@ module.exports = {
     check('calnotes: the two blocks and the chip inside them are side by side in the strip, none covering another', sideBySide === 'ok', sideBySide);
     await setField('.np-duration', '');
     check('calnotes: Esc closes the palette again', await closePalette());
+    const freed = await hourPoint('2026-10-16', 14);
+    await click(freed.x, freed.y);
+    check('calnotes: closed with Esc, the palette let card 22 go: the next empty hour opens on no card', await palUp(2500) && await waitFor(`${CHIP}==='no card'`, 2500), await ev(CHIP));
+    check('calnotes: Esc closes it', await closePalette());
     await ev(`document.querySelector('#calendar-view .cal-tg-scroll').scrollTop=${9 * 40}`);
     await shot('week-with-ranges');
 
