@@ -12,7 +12,7 @@
 // divider on each strip's left edge sets the strip's width for every day at once, by a drag (held
 // between 44px and the column less 24px), by Left and Right on the focused divider and back to the
 // default by a double click; the width is kept per board and neither a drag nor a double click on it
-// opens the palette or a card form. n on the Week view opens the palette on that week, and with the
+// opens the palette or a card form. A right-click on a chip opens the palette on its note with the row's menu. n on the Week view opens the palette on that week, and with the
 // pointer on a day's column on that day. The plan board draws no switch and no note. Each step waits on the page; the one fixed pause proves
 // that the palette did NOT open.
 //
@@ -79,6 +79,11 @@ module.exports = {
     const lone = await chip('2026-10-15', 840);
     check('calnotes: the chip shows the card\'s id and the first words', !!lone && lone.text === '#7schema diff reviewed, two enum renames left', JSON.stringify(lone));
     check('calnotes: its tooltip is the time, the card and the full text', !!lone && lone.title === '14:10 · #7 Port the zephyr schema\nschema diff reviewed, two enum renames left', JSON.stringify(lone));
+    await page.rightClick(slotEl('2026-10-15', 840));
+    check('calnotes: a right-click on a chip opens the palette on its note with the row menu at the pointer', await waitFor(`!!document.querySelector('.np-menu')&&[...document.querySelectorAll('.np-menu button')].map((b)=>b.textContent).join('|')==='Edit|Assign…|Day…|Clone note|Delete'`, 3000) && await ev(PAL_UP));
+    await ev(`document.querySelector('.np-menu button[data-act="edit"]').click()`);
+    check('calnotes: its Edit opens that note\'s edit row', await waitFor(`!document.querySelector('.np-menu')&&!!${q('.np-edit-text')}&&${q('.np-edit-text')}.value.startsWith('schema diff reviewed')`, 3000));
+    check('calnotes: Esc keeps the edit and closes the palette', await closePalette());
     check('calnotes: a note with no card shows a note glyph in place of an id', await ev(`(()=>{const c=document.querySelector(${JSON.stringify(slotEl('2026-10-15', 480))});return !!c&&!!c.querySelector('svg')&&!c.querySelector('.cal-note-id')&&c.textContent==='standup ran long'})()`));
     const bubble = await chip('2026-10-15', 600);
     check('calnotes: two notes in one half hour are one count bubble with the cards they are about', !!bubble && bubble.text === '2#22 #3' && await ev(`document.querySelector(${JSON.stringify(slotEl('2026-10-15', 600))}).classList.contains('cal-note-bubble')`), JSON.stringify(bubble));
@@ -124,6 +129,9 @@ module.exports = {
     check('calnotes: the note is written on card 22 on Friday at 10:00', await waitFor(`state.logbook.notes.some((n)=>n.day==='2026-10-16'&&n.at==='10:00'&&n.target==='22'&&n.note==='checked the window')`, 4000));
     check('calnotes: a palette opened on a slot keeps the slot\'s time after the write', await ev(`${q('.np-time')}.value`) === '10:00');
     check('calnotes: and the Calendar draws it as a chip at that half hour', await waitFor(`!!document.querySelector(${JSON.stringify(slotEl('2026-10-16', 600) + '.cal-note-chip')})`, 4000));
+    const next = await hourPoint('2026-10-16', 13);
+    await click(next.x, next.y);
+    check('calnotes: the next empty hour clicked keeps card 22 and moves the time to that hour', await waitFor(`${CHIP}==='#22 Cut over the data layer'&&${q('.np-time')}.value==='13:00'`, 2500), await ev(CHIP));
 
     // --- a duration made in the palette is a block on the week ------------------------------------------------------
     // The duration menu: focus the field and choose a row, as the combobox's own rows are chosen (on mousedown).
@@ -161,6 +169,10 @@ module.exports = {
     check('calnotes: the two blocks and the chip inside them are side by side in the strip, none covering another', sideBySide === 'ok', sideBySide);
     await setField('.np-duration', '');
     check('calnotes: Esc closes the palette again', await closePalette());
+    const freed = await hourPoint('2026-10-16', 14);
+    await click(freed.x, freed.y);
+    check('calnotes: closed with Esc, the palette let card 22 go: the next empty hour opens on no card', await palUp(2500) && await waitFor(`${CHIP}==='no card'`, 2500), await ev(CHIP));
+    check('calnotes: Esc closes it', await closePalette());
     await ev(`document.querySelector('#calendar-view .cal-tg-scroll').scrollTop=${9 * 40}`);
     await shot('week-with-ranges');
 

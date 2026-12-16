@@ -49,7 +49,7 @@ const notesUi = {
   range: { mode: 'day', anchor: '' }, rangeTouched: false, rangeRow: null, rangeBtns: [], rangeStepBtns: [], rangeLabel: null, rangeLive: null,
   filter: null, filterRow: null, when: null, tabsEl: null, bySlot: null, byBtns: [], by: 'all', layoutSlot: null, layoutBtns: [], layout: 'grouped', layoutFor: null, body: null, foot: null,
   head: null, fsBtn: null, placeBtn: null, grip: null, place: 'right', box: null, placeFor: null, placeMenu: null, bar: null, selects: [], leaveTimers: { typing: 0, focus: 0 },
-  menu: null, sub: null, scoped: null, finding: false, tab: 'notes', groupSig: '', hi: -1, written: [], editing: 0, writing: false, opener: null,
+  menu: null, sub: null, scoped: null, finding: false, tab: 'notes', groupSig: '', hi: -1, written: [], editing: 0, writing: false, cloning: false, opener: null,
 };
 
 let notesCountsOf = null;
@@ -258,6 +258,7 @@ function notesCalendarButton(className, title, req) {
   const b = notesButton(`cal-note np-trigger ${className}`, undefined, title, () => openNotes(req));
   b.setAttribute('aria-label', title.replace(/\n/g, '; '));
   b.setAttribute('data-keeps-selection', '');
+  b.npReq = req;
   return b;
 }
 
@@ -808,7 +809,7 @@ function openNotes(req) {
   notesBuild();
   const u = notesUi;
   const ctx = notesCtx();
-  const sub = noteSubjectFrom(req || {}, { today: ctx.today, isGroup: (id) => notesGroup(id) !== null });
+  const sub = noteSubjectKept(u.sub, noteSubjectFrom(req || {}, { today: ctx.today, isGroup: (id) => notesGroup(id) !== null }), req);
   if (sub.kind === 'card' && !notesCard(sub.id)) return;
   if (sub.kind === 'group' && !notesGroup(sub.id)) return;
   if (!notesOn() && sub.kind !== 'group' && !(sub.kind === 'card' && (scratchpadOn() || todosOn())) && !notesOwnsPads(sub)) return;
@@ -1388,14 +1389,15 @@ function notesRow(note, named = false, one = false) {
     input.focus();
     input.select();
   };
-  row.npActs = { edit, assign, day, remove, sure: () => sure, onSure: null };
+  const clone = () => notesClone(note);
+  row.npActs = { edit, assign, day, clone, remove, sure: () => sure, onSure: null };
   view();
   return row;
 }
 
 // ---------- a row's menu ----------
 
-// Edit, Assign, Day and Delete live in a small menu (the card menu's look: .context-menu) that a right-click, a long
+// Edit, Assign, Day, Clone note and Delete live in a small menu (the card menu's look: .context-menu) that a right-click, a long
 // press, the Menu key or Shift+F10 opens on a row. Delete asks twice, in the menu as on the d key.
 //
 // The Scratchpad tab's file list (scratchpad-folder-ui.js) uses the same menu and the same press handling. A row
@@ -1403,7 +1405,7 @@ function notesRow(note, named = false, one = false) {
 // menu of its own `menu` (a list of [name, label, hint]) and `off(name)` (an entry that is greyed). An entry is
 // called with { x, y }, where the menu was, so an entry can open a second menu there (notesMenuOpen's fourth
 // argument is that second menu's actions).
-const NOTES_MENU_ITEMS = [['edit', 'Edit', 'e'], ['assign', 'Assign…', 'a'], ['day', 'Day…', 'y'], ['remove', 'Delete', 'd d']];
+const NOTES_MENU_ITEMS = [['edit', 'Edit', 'e'], ['assign', 'Assign…', 'a'], ['day', 'Day…', 'y'], ['clone', 'Clone note', ''], ['remove', 'Delete', 'd d']];
 const NOTES_MENU_ROW = '.np-note, .spf-row';
 
 function notesMenuClose() {
@@ -1422,6 +1424,7 @@ function notesMenuOpen(row, x, y, over) {
   const acts = over || row.npActs;
   if (!acts) return;
   const el = notesEl('div', 'context-menu np-menu');
+  el.setAttribute('data-holds-poll', ''); // the 5s poll would repaint the list and close the menu while it is read
   el.setAttribute('role', 'menu');
   el.tabIndex = -1;
   const items = (acts.menu || NOTES_MENU_ITEMS).map(([name, label, hint]) => {
@@ -1545,6 +1548,31 @@ function notesOnRowMenu(e) {
   notesMenuOpen(row, at.left + 24, at.bottom);
 }
 
+// A right-click on a Calendar chip or block opens the palette on that note's row and its menu at the pointer, the
+// menu a right-click on the row itself opens. A note the list does not hold even with its filters cleared keeps the
+// browser's menu; the count bubble and the untimed box are no one note and never get here.
+function notesOnCalendarMenu(e) {
+  if (notesPressEcho()) { e.preventDefault(); return; }
+  if (isDragging || calNoteDrag || calTimeDrag || ganttDrag) return; // a chorded right-click mid-drag must not re-render under the gesture
+  const el = e.target.closest && e.target.closest('.cal-note-chip, .cal-note-block');
+  const note = el && el.npReq ? notesCalendarNoteOf(el) : null;
+  if (!note) return;
+  const known = () => notesRowOf({ file: note.file, index: note.index });
+  openNotes(el.npReq);
+  if (notesUi.tab !== 'notes') { notesUi.tab = 'notes'; notesPaint(); }
+  let at = known();
+  if (at < 0 && notesUi.sub) {
+    notesUi.filter.value = '';
+    notesUi.by = 'all';
+    notesPaint();
+    at = known();
+  }
+  if (at < 0) return;
+  e.preventDefault();
+  e.stopPropagation();
+  notesMenuOpen(notesRows()[at], e.clientX, e.clientY);
+}
+
 // One write on a note, then the board is read again so the list shows what the file now holds;
 // a note that changed under us (409) reads again too, and says so.
 // Answers whether the request went through; after a refusal for a note that changed (409) the list is still read again.
@@ -1565,6 +1593,29 @@ async function notesDo(method, path, body, row) {
   if (rows.length && notesUi.sub) notesFocusRow(Math.min(Math.max(keep, 0), rows.length - 1));
   else if (notesUi.sub) notesUi.input.focus();
   return done;
+}
+
+// A copy of a note, written beside it (same card, day, time, length, author and text), then opened in its edit row.
+async function notesClone(note) {
+  const u = notesUi;
+  if (u.cloning || !u.sub) return;
+  u.cloning = true;
+  let made;
+  try {
+    made = await api('POST', '/api/notes', { day: note.day, target: note.target, at: note.at || '', ...(note.duration ? { duration: note.duration } : {}), ...(note.by ? { by: note.by } : {}), note: note.note });
+  } catch (e) {
+    toast(e.message);
+    return;
+  } finally {
+    u.cloning = false;
+  }
+  u.editing = 0;
+  await loadBoard();
+  notesPaintBody();
+  const i = notesRowOf(made.note);
+  if (i < 0) return;
+  notesFocusRow(i);
+  notesRows()[i].npActs.edit();
 }
 
 // ---------- writing ----------
@@ -1987,6 +2038,7 @@ function notesOnBoard() {
 window.addEventListener('DOMContentLoaded', () => {
   document.addEventListener('keydown', onNotesKey);
   document.addEventListener('contextmenu', onNotesMenuContext, true);
+  document.addEventListener('contextmenu', notesOnCalendarMenu, true);
   document.addEventListener('keydown', onNotesMenuKey, true); // key-guard: exempt (acts only while a note's menu is open, and then owns every key)
   document.addEventListener('keydown', onNotesPlaceMenuKey, true); // key-guard: exempt (acts only while the Place menu is open, and then owns every key)
   document.addEventListener('keydown', onNotesEscape, true);

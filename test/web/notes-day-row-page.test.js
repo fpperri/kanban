@@ -104,9 +104,9 @@ test('Esc and Cancel leave the note where it was and the palette up', async () =
   assert.notStrictEqual(p.page.run('notesUi.sub'), null);
 });
 
-test('the row\'s menu holds Day… between Assign… and Delete, with its key', async () => {
+test('the row\'s menu holds Day… between Assign… and Clone note, with its key', async () => {
   const p = await open();
-  assert.deepStrictEqual([...p.page.run('NOTES_MENU_ITEMS.map((i) => i.join("|"))')], ['edit|Edit|e', 'assign|Assign…|a', 'day|Day…|y', 'remove|Delete|d d']);
+  assert.deepStrictEqual([...p.page.run('NOTES_MENU_ITEMS.map((i) => i.join("|"))')], ['edit|Edit|e', 'assign|Assign…|a', 'day|Day…|y', 'clone|Clone note|', 'remove|Delete|d d']);
   assert.strictEqual(typeof p.all('.np-note')[0].npActs.day, 'function');
 });
 

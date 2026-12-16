@@ -67,7 +67,7 @@ module.exports = {
     // --- Day… in the row's menu ---------------------------------------------------------------------------
     check('notes-day: the note is still in card 7\'s list', await waitFor(`!!${ROW('wrong day')}`, 4000) && await focusRow('wrong day'));
     await key('ContextMenu');
-    check('notes-day: the row\'s menu holds Edit, Assign, Day and Delete', await waitFor(`!!${MENU}`, 2000) && await ev(`[...document.querySelectorAll('.np-menu button')].map((b)=>b.textContent).join()==='Edit,Assign…,Day…,Delete'`), await ev(`[...document.querySelectorAll('.np-menu button')].map((b)=>b.textContent).join()`));
+    check('notes-day: the row\'s menu holds Edit, Assign, Day, Clone note and Delete', await waitFor(`!!${MENU}`, 2000) && await ev(`[...document.querySelectorAll('.np-menu button')].map((b)=>b.textContent).join()==='Edit,Assign…,Day…,Clone note,Delete'`), await ev(`[...document.querySelectorAll('.np-menu button')].map((b)=>b.textContent).join()`));
     await ev(`document.querySelector('.np-menu button[data-act="day"]').click()`);
     check('notes-day: Day in the menu opens the same row, on the day the note has now', await waitFor(`!${MENU}&&!!${DAY}`, 2500) && await ev(`${DAY}.value==='2026-10-14'`));
 
