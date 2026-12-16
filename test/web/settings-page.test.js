@@ -106,8 +106,8 @@ function loadUi() {
   return sandbox;
 }
 
-test('This board lists Logbook, Time tracking, Groups, Types, Prefixes, Counters and Snapshot', () => {
-  assert.deepStrictEqual(ids(loadUi().pages), ['logbook', 'time', 'groups', 'types', 'prefixes', 'counters', 'snapshot']);
+test('This board lists Logbook, Groups, Time tracking, Types, Prefixes, Counters and Snapshot', () => {
+  assert.deepStrictEqual(ids(loadUi().pages), ['logbook', 'groups', 'time', 'types', 'prefixes', 'counters', 'snapshot']);
 });
 
 test('a later page is added after the one named, else at the end', () => {
@@ -115,7 +115,7 @@ test('a later page is added after the one named, else at the end', () => {
   ctx.add({ id: 'scratchpad', title: 'Scratchpad', build: () => [] }, 'logbook');
   ctx.add({ id: 'last', title: 'Last', build: () => [] });
   ctx.add({ id: 'unknown-anchor', title: 'U', build: () => [] }, 'nothing');
-  assert.deepStrictEqual(ids(ctx.pages), ['logbook', 'scratchpad', 'time', 'groups', 'types', 'prefixes', 'counters', 'snapshot', 'last', 'unknown-anchor']);
+  assert.deepStrictEqual(ids(ctx.pages), ['logbook', 'scratchpad', 'groups', 'time', 'types', 'prefixes', 'counters', 'snapshot', 'last', 'unknown-anchor']);
 });
 
 // --- the page's own open and click ------------------------------------------------------------
@@ -212,9 +212,9 @@ const rowsOf = (list) => list.children.filter((li) => li.dataset.type !== undefi
 const rowNamed = (root, name) => root.one((el) => el.tag === 'li' && el.dataset.type === name);
 const act = (row, a) => row.one((el) => el.tag === 'button' && el.dataset.act === a);
 
-test('the Types page sits between Groups and Prefixes in the menu', () => {
+test('the Types page sits after Time tracking and before Prefixes in the menu', () => {
   const ctx = loadPages();
-  assert.deepStrictEqual(ids(ctx.run('settingsBoardPages')), ['logbook', 'time', 'groups', 'types', 'prefixes', 'counters', 'snapshot']);
+  assert.deepStrictEqual(ids(ctx.run('settingsBoardPages')), ['logbook', 'groups', 'time', 'types', 'prefixes', 'counters', 'snapshot']);
   assert.strictEqual(ctx.run("settingsBoardPages.find((p) => p.id === 'types').title"), 'Types');
 });
 

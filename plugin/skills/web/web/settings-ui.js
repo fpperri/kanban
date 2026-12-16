@@ -2,7 +2,7 @@
 // The gear's sheet on the page (docs/adr/0017): its two sections, the layout (menu and page side by
 // side from 760 px, else one at a time with a back button), and the pages of This board that write
 // config.yaml through POST /api/config, one line at a time or one whole list at a time (docs/adr/0018):
-// Logbook, Time tracking, Groups (with the Iterations switch and the groups found), Types (the switch, the Hierarchy
+// Logbook, Groups (with the Iterations switch and the groups found), Time tracking, Types (the switch, the Hierarchy
 // and Other types areas, Found on cards), Prefixes (editable, with idDigits) and Counters (read only).
 // Each shows the path it reads, with a Copy button. The rules (layout, Esc, what a switch sends, the
 // lists a change writes, the warnings) are settings.js; the server (settings-store.js) judges every
@@ -888,8 +888,8 @@ function settingsCountersNodes() {
 
 const settingsBoardPages = [
   { id: 'logbook', title: 'Logbook', build: settingsLogbookNodes },
-  { id: 'time', title: 'Time tracking', build: settingsTimeNodes },
   { id: 'groups', title: 'Groups', build: settingsGroupsNodes },
+  { id: 'time', title: 'Time tracking', build: settingsTimeNodes },
   { id: 'types', title: 'Types', build: settingsTypesNodes },
   { id: 'prefixes', title: 'Prefixes', build: settingsPrefixesNodes },
   { id: 'counters', title: 'Counters', build: settingsCountersNodes },
