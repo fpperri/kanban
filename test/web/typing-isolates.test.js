@@ -7,9 +7,9 @@ const { VIEW_MODES } = require('../../plugin/skills/web/web/calendar-model');
 // (isolate.js carries the storage out; helpers/page-vm.js runs it in the real page in isolate.test.js).
 // This is the pure half, on the dual-environment pattern of hover-show.js.
 
-const DEFAULTS = { board: true, map: true, calendar: true, gantt: true, graph: false };
+const DEFAULTS = { board: true, map: true, calendar: true, gantt: true, graph: false, time: true };
 
-test('typing turns isolate on in every view but the Graph until a choice says otherwise, for the views the page has', () => {
+test('typing turns isolate on in every view but the Graph, the Time view included, until a choice says otherwise, for the views the page has', () => {
   assert.deepStrictEqual(typingIsolatesDefaults(), DEFAULTS);
   assert.deepStrictEqual(Object.keys(typingIsolatesDefaults()), VIEW_MODES);
   assert.deepStrictEqual(mergeTypingIsolates(null), DEFAULTS);

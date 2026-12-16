@@ -67,6 +67,7 @@
           <label class="search-typing-opt" data-keeps-selection><input type="checkbox" data-typing-view="gantt" data-keeps-selection> Gantt</label>
           <label class="search-typing-opt" data-keeps-selection><input type="checkbox" data-typing-view="map" data-keeps-selection> Map</label>
           <label class="search-typing-opt" data-keeps-selection><input type="checkbox" data-typing-view="graph" data-keeps-selection> Graph</label>
+          <label class="search-typing-opt hidden" data-keeps-selection><input type="checkbox" data-typing-view="time" data-keeps-selection> Time</label>
         </div>
       </section>
       <section id="search-hover-section" class="search-section" aria-labelledby="search-hover-fold">
@@ -98,6 +99,7 @@
     <button id="map-toggle-btn" type="button" data-keeps-selection aria-pressed="false" data-view="map" data-view-toggle
       title="Toggle dependency map view (nodes = cards, edges = waiting_for, honors the search filter)"><span class="btn-icon" data-icon="map" aria-hidden="true"></span><span class="btn-label">Map view</span></button>
     <button id="graph-toggle-btn" type="button" data-keeps-selection aria-pressed="false" data-view="graph" data-view-toggle title="Graph: every card as a dot, joined by its relations"><span class="btn-icon" data-icon="graph" aria-hidden="true"></span><span class="btn-label">Graph</span></button>
+    <button id="time-toggle-btn" type="button" class="hidden" data-keeps-selection aria-pressed="false" data-view="time" data-view-toggle title="Time: the hours on each card by day, counted from the logbook's notes"><span class="btn-icon" data-icon="time" aria-hidden="true"></span><span class="btn-label">Time</span></button>
     <button id="refresh-btn" title="Reload from disk"><span class="btn-icon" data-icon="refresh" aria-hidden="true"></span><span class="btn-label">Refresh</span></button>
     <button id="notif-btn" type="button" class="notif-btn" title="Notifications (agents write to notifications.md)" aria-label="Notifications">
       <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"></path><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"></path></svg>
@@ -131,12 +133,14 @@
 <div id="calendar-view" class="calendar-view hidden" aria-label="Calendar view"></div>
 <div id="gantt-view" class="gantt-view hidden" aria-label="Gantt view"></div>
 <div id="graph-view" class="graph-view hidden" aria-label="Graph view"></div>
+<div id="time-view" class="time-view hidden" aria-label="Time view" data-keeps-selection></div>
 <nav id="view-bar" aria-label="Views">
   <button type="button" class="view-bar-btn" data-view="board" data-keeps-selection aria-pressed="false"><span class="btn-icon" aria-hidden="true"></span><span class="btn-label"></span></button>
   <button type="button" class="view-bar-btn" data-view="calendar" data-keeps-selection aria-pressed="false"><span class="btn-icon" aria-hidden="true"></span><span class="btn-label"></span></button>
   <button type="button" class="view-bar-btn" data-view="gantt" data-keeps-selection aria-pressed="false"><span class="btn-icon" aria-hidden="true"></span><span class="btn-label"></span></button>
   <button type="button" class="view-bar-btn" data-view="map" data-keeps-selection aria-pressed="false"><span class="btn-icon" aria-hidden="true"></span><span class="btn-label"></span></button>
   <button type="button" class="view-bar-btn" data-view="graph" data-keeps-selection aria-pressed="false"><span class="btn-icon" aria-hidden="true"></span><span class="btn-label"></span></button>
+  <button type="button" class="view-bar-btn hidden" data-view="time" data-keeps-selection aria-pressed="false"><span class="btn-icon" aria-hidden="true"></span><span class="btn-label"></span></button>
 </nav>
 <!-- The selection bar (phone layout only): the resolved count and four actions on it, above the view bar,
      while anything is selected. Clear empties the selection; Archive, Status (Set status…) and More (the card
@@ -806,6 +810,10 @@
 <script src="/notes-calendar.js"></script>
 <script src="/time-count.js"></script>
 <script src="/work-time.js"></script>
+<script src="/time-range.js"></script>
+<script src="/time-model.js"></script>
+<script src="/time-parts.js"></script>
+<script src="/time-view.js"></script>
 <script src="/notes-place.js"></script>
 <script src="/notes-palette.js"></script>
 <script src="/groups-ui.js"></script>

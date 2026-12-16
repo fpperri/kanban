@@ -194,3 +194,15 @@ test('the same filter has the same signature, another has another', () => {
   assert.notStrictEqual(a, m.timeFilterSignature({ pills: { todo: true, archive: true }, search: '', pick: '' }));
   assert.strictEqual(m.timeFilterSignature(undefined), 'null');
 });
+
+test('a look reads as when, which card and why; a note with no card shows its first words instead of the reason', () => {
+  const l = { '2026-12-14': lines([note('9', '03:45', '15m', { note: 'vm patch window confirmed' }), note('', '10:00', '30m', { note: 'standup ran long and then some more words here' })]) };
+  const [outside, loose] = m.timeLooks(DAYS, l, null);
+  assert.strictEqual(m.timeLookText(outside, (t) => `#${t} Replace the flaky vendor sdk`), 'Mon 14 Dec 03:45 · #9 Replace the flaky vendor sdk · outside work time');
+  assert.strictEqual(m.timeLookText(loose), 'Mon 14 Dec 10:00 · no card · "standup ran long and then some…"');
+});
+
+test('a loose note outside work time says that too', () => {
+  const l = { '2026-12-14': lines([note('', '03:45', '15m', { note: 'oops' })]) };
+  assert.strictEqual(m.timeLookText(m.timeLooks(DAYS, l, null)[0]), 'Mon 14 Dec 03:45 · no card · outside work time, "oops"');
+});

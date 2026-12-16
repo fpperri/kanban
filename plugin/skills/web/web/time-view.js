@@ -1,0 +1,430 @@
+'use strict';
+// The Time view on the page: the shell (the range control, the filter's header line and warning, the part
+// switch) and the Summary part (hours by card and day, the totals, filled time apart from logged time, a
+// copy as Markdown). It shows only while time tracking is on (settings.time.on, the gear's Time tracking
+// page): the header button, the phone's view bar button, and the view itself, which falls back to the
+// Board while it is off. The counting is time-count.js, the range time-range.js, what a filter leaves and
+// the table as Markdown time-model.js; the parts plug in through the registry and the context of
+// time-parts.js, so Calendar and Audit are added without another change to app.js.
+//
+// The count comes first and the filter after it: a status pill that is off, the search box while it
+// isolates and the header's iteration take a card's hours out of the selection, and the header says how
+// many are outside. The warning stays until Got it (kept in this page's memory only) and returns when the
+// filter changes.
+//
+// This script reads app.js's and the other page scripts' globals at the moment it runs, never when it
+// loads: $, state, api, toast, loadBoard, escapeHtml, localTodayStr, prefsStorage, loadStatusFilter,
+// currentSearchMatch, withIterationCut, iterationPickNow, intersectVisibleIds, mapFilterVisibleIds,
+// groupsList, openDetailModal, fallbackCopy, cardTitleDisplay, noteRef, and the time-*.js modules.
+
+// What the view holds in this page: the board it was read for, what the browser kept (the part and the
+// kind of range), the range showing, the part showing and the day a part was sent to, the filter the
+// warning was acknowledged for, and whether a draw was skipped over an open field.
+const timeUi = { project: null, prefs: null, range: null, part: 'summary', focusDay: null, acknowledged: '', skipped: false, dateNote: '' };
+
+function timeTrackingOn() {
+  return !!(state.settings && state.settings.time && state.settings.time.on);
+}
+
+function timeNowMinutes() {
+  const at = kanbanDays.now();
+  return at.getHours() * 60 + at.getMinutes();
+}
+
+// The view's own memory follows the board: a board the page was pointed at anew starts over from what its
+// browser kept.
+function timeEnsure() {
+  if (timeUi.project === state.projectName && timeUi.range) return;
+  timeUi.project = state.projectName;
+  timeUi.prefs = kanbanTimeRange.timePrefsLoad(prefsStorage(), state.projectName);
+  timeUi.part = timeUi.prefs.part || 'summary';
+  timeUi.range = kanbanTimeRange.timeRangeStart(timeUi.prefs.kind, localTodayStr(), groupsList());
+  timeUi.focusDay = null;
+  timeUi.acknowledged = '';
+  timeUi.dateNote = '';
+}
+
+function timeSavePrefs() {
+  timeUi.prefs = { part: timeUi.part, kind: timeUi.range ? timeUi.range.kind : (timeUi.prefs && timeUi.prefs.kind) };
+  kanbanTimeRange.timePrefsSave(prefsStorage(), state.projectName, timeUi.prefs);
+}
+
+function timeCardOf(target) {
+  const key = kanbanIds.idKey(target) || target;
+  return state.active.concat(state.archived).find((c) => kanbanIds.idKey(c.id) === key) || null;
+}
+
+function timeGroupOf(target) {
+  return groupsList().find((g) => kanbanIds.idKey(g.id) === target) || null;
+}
+
+const timeKindOf = (target) => (timeGroupOf(target) ? 'group' : 'card');
+
+// A row's name in words, the same in the table and in the Markdown.
+function timeRowLabel(row) {
+  if (row.kind === 'loose') return 'No card';
+  if (row.kind === 'group') {
+    const group = timeGroupOf(row.target);
+    return group ? groupLabel(group) : `#${row.target}`;
+  }
+  const card = timeCardOf(row.target);
+  return card ? `#${card.id} ${cardTitleDisplay(card).text}` : `#${row.target}`;
+}
+
+function timeTargetLabel(target) {
+  return timeRowLabel({ kind: timeGroupOf(target) ? 'group' : 'card', target });
+}
+
+// What the filter reads as now, for the warning's `Got it`: the status pills, the search text while the box
+// narrows, and the iteration the header has picked.
+function timeFilterNow() {
+  const match = currentSearchMatch();
+  return {
+    pills: loadStatusFilter(),
+    search: match.ids ? $('#search-input').value : '',
+    pick: iterationPickNow(),
+  };
+}
+
+// The cards the pills, the iteration and the box leave, and the cards the box alone leaves (null where it
+// narrows nothing); what timeShownTargets turns into the targets of the rows.
+function timeCardFilter() {
+  const pool = state.active.concat(state.archived);
+  const match = currentSearchMatch();
+  const statusIds = mapFilterVisibleIds(pool, loadStatusFilter(), state.statuses);
+  return {
+    cardIds: withIterationCut(intersectVisibleIds(match.ids, statusIds)),
+    searchIds: match.ids,
+    cardsOf: (target) => { const group = timeGroupOf(target); return group ? group.cards : []; },
+  };
+}
+
+// The hooks the saves use. A save takes the answer into this page and draws again.
+function timeSaves() {
+  return kanbanTimeParts.makeTimeSaves({
+    api: (method, path, body) => api(method, path, body),
+    reload: () => loadBoard().catch(() => {}),
+    noteRef: (note) => noteRef(note),
+    workTime: () => state.workTime,
+    take: (workTime) => { state.workTime = workTime; renderTimeView(true); },
+    say: timeSay,
+    fail: (message) => toast(message),
+  });
+}
+
+// The page's toast with an Undo on it: a click on Undo sends the opposite request and says so.
+function timeSay(message, undo) {
+  const el = $('#toast');
+  el.textContent = message;
+  if (undo) {
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.className = 'toast-undo';
+    button.textContent = 'Undo';
+    button.addEventListener('click', (e) => {
+      e.stopPropagation();
+      el.classList.add('hidden');
+      undo();
+    });
+    el.append(' ', button);
+  }
+  el.classList.remove('hidden');
+  clearTimeout(toast._t);
+  toast._t = setTimeout(() => el.classList.add('hidden'), undo ? 10000 : 3500);
+}
+
+// The context every part reads (time-parts.js), made from the board as it is now.
+function timeContext() {
+  timeEnsure();
+  const days = kanbanTimeRange.timeRangeDays(timeUi.range);
+  const notes = state.logbook ? state.logbook.notes : [];
+  const input = {
+    days, today: localTodayStr(), nowMin: timeNowMinutes(), time: state.settings.time, workTime: state.workTime, notes,
+    kindOf: timeKindOf, shown: null,
+    goTo: timeGoTo, focusDay: timeUi.focusDay, redraw: () => renderTimeView(true), save: timeSaves(),
+  };
+  const first = kanbanTimeParts.buildTimeContext(input);
+  const filter = timeCardFilter();
+  const shown = kanbanTimeModel.timeShownTargets(first.rows, filter);
+  return shown ? kanbanTimeParts.buildTimeContext({ ...input, shown }) : first;
+}
+
+function timeGoTo(part, day) {
+  if (!kanbanTimeParts.get(part)) return false;
+  timeUi.part = part;
+  timeUi.focusDay = day || null;
+  timeSavePrefs();
+  renderTimeView(true);
+  return true;
+}
+
+// ---------- drawing ----------
+
+const TIME_KIND_LABELS = { week: 'Week', iteration: 'Iteration', dates: 'Dates' };
+
+function timeBarHtml(ctx, outside) {
+  const iterations = kanbanTimeRange.timeHasIterations(groupsList());
+  const kinds = ['week', ...(iterations ? ['iteration'] : []), 'dates'];
+  const range = timeUi.range;
+  const dates = range && range.kind === 'dates';
+  const label = dates
+    ? `<span class="tv-dates"><input type="text" class="tv-date" data-end="from" value="${escapeHtml(range.from)}" placeholder="YYYY-MM-DD" aria-label="From" data-keeps-selection data-holds-poll><span class="tv-to">to</span><input type="text" class="tv-date" data-end="to" value="${escapeHtml(range.to)}" placeholder="YYYY-MM-DD" aria-label="To" data-keeps-selection data-holds-poll></span>`
+    : `<span class="tv-label">${escapeHtml(kanbanTimeRange.timeRangeLabel(range, groupsList()))}</span>`;
+  return `<div class="tv-head">` +
+    `<span class="tv-kinds" role="group" aria-label="Range">${kinds.map((k) => `<button type="button" class="cal-nav tv-kind${range && range.kind === k ? ' active' : ''}" data-kind="${k}" aria-pressed="${!!range && range.kind === k}" data-keeps-selection data-holds-poll>${TIME_KIND_LABELS[k]}</button>`).join('')}</span>` +
+    `<span class="tv-step"><button type="button" class="cal-nav tv-prev" aria-label="Previous" title="Previous" data-keeps-selection data-holds-poll>&#8249;</button>` +
+    `<button type="button" class="cal-nav tv-today-btn" title="Back to today" data-keeps-selection data-holds-poll>Today</button>` +
+    `<button type="button" class="cal-nav tv-next" aria-label="Next" title="Next" data-keeps-selection data-holds-poll>&#8250;</button></span>` +
+    `${label}` +
+    `${outside ? `<span class="tv-outside">${escapeHtml(outside)}</span>` : ''}` +
+    `</div>` +
+    `<div class="tv-date-note${timeUi.dateNote ? '' : ' hidden'}" role="alert">${escapeHtml(timeUi.dateNote)}</div>`;
+}
+
+function timeWarnHtml(summary, hidden) {
+  if (!summary.filtered || hidden) return '';
+  const hours = kanbanTimeModel.timeHours(summary.outside.logged + summary.outside.filled);
+  return `<div class="tv-warn" role="status"><span>A filter is on, so these totals are a part of the whole: ${escapeHtml(hours)} is outside the selection.</span> <button type="button" class="cal-nav tv-got-it" data-keeps-selection data-holds-poll>Got it</button></div>`;
+}
+
+function timePartsHtml(ctx, parts, active) {
+  return `<div class="tv-parts" role="group" aria-label="Part">${parts.map((p) => {
+    const count = p.badge ? p.badge(ctx) : null;
+    const badge = count ? ` <span class="tv-badge">${escapeHtml(String(count))}</span>` : '';
+    return `<button type="button" class="cal-nav tv-part${p.key === active ? ' active' : ''}" data-part="${p.key}" aria-pressed="${p.key === active}" data-keeps-selection data-holds-poll>${escapeHtml(p.label)}${badge}</button>`;
+  }).join('')}</div>`;
+}
+
+// A field of this view that has the focus, or a selection of its text, is not drawn over.
+function timeViewBusy(container) {
+  const a = document.activeElement;
+  if (a && a.tagName && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && container.contains(a)) return true;
+  const sel = typeof window.getSelection === 'function' ? window.getSelection() : null;
+  return !!(sel && !sel.isCollapsed && sel.rangeCount > 0 && sel.anchorNode && container.contains(sel.anchorNode));
+}
+
+// Draws the view. `force` is a draw the view asked for itself (a click, a save): it goes ahead over a
+// field. Any other draw (the poll, a pill, the box) waits while a field of the view is open or its text is
+// selected, and the view is drawn when it closes.
+function renderTimeView(force) {
+  const container = $('#time-view');
+  if (!container || !timeTrackingOn()) return;
+  if (!force && timeViewBusy(container)) { timeUi.skipped = true; return; }
+  timeUi.skipped = false;
+  const ctx = timeContext();
+  const parts = kanbanTimeParts.list();
+  const part = parts.find((p) => p.key === timeUi.part) || parts[0] || null;
+  const summary = kanbanTimeModel.timeSummary(ctx.days, ctx.split);
+  const signature = kanbanTimeModel.timeFilterSignature(timeFilterNow());
+  const outside = summary.filtered ? `${kanbanTimeModel.timeHours(summary.outside.logged + summary.outside.filled)} outside the selection` : '';
+  const kept = container.querySelector('.tv-scroll');
+  const keep = kept ? { left: kept.scrollLeft, top: kept.scrollTop } : null;
+  container.innerHTML = timeBarHtml(ctx, outside) + timeWarnHtml(summary, timeUi.acknowledged === signature) + timePartsHtml(ctx, parts, part ? part.key : '') + '<div class="tv-body"></div>';
+  const body = container.querySelector('.tv-body');
+  if (part) {
+    try { part.render(body, { ...ctx, focusDay: timeUi.focusDay }); }
+    catch (e) { body.textContent = `The ${part.label} part could not be drawn: ${e.message}`; }
+  } else {
+    body.textContent = 'No part of the Time view is loaded.';
+  }
+  const again = container.querySelector('.tv-scroll');
+  if (keep && again) { again.scrollLeft = keep.left; again.scrollTop = keep.top; }
+}
+
+// ---------- Summary ----------
+
+const timeSumEl = (tag, className, text) => {
+  const el = document.createElement(tag);
+  if (className) el.className = className;
+  if (text !== undefined) el.textContent = text;
+  return el;
+};
+
+// One cell's hours: the logged time, then the filled time apart from it (italic, with a plus after a logged
+// number), and a bar under it that shows the share of each.
+function timeCellEl(tag, cell, extra) {
+  const el = timeSumEl(tag, `tv-cell${extra ? ` ${extra}` : ''}`);
+  if (!cell || (!cell.logged && !cell.filled)) { el.classList.add('tv-empty'); return el; }
+  const words = kanbanTimeModel.timeCellText(cell);
+  el.title = words;
+  if (cell.logged) el.append(timeSumEl('span', 'tv-logged', kanbanTimeModel.timeHours(cell.logged)));
+  if (cell.filled) el.append(timeSumEl('span', 'tv-filled', `${cell.logged ? '+' : ''}${kanbanTimeModel.timeHours(cell.filled)}`));
+  const bar = timeSumEl('span', 'tv-bar');
+  for (const [name, n] of [['tv-bar-logged', cell.logged], ['tv-bar-filled', cell.filled]]) {
+    if (!n) continue;
+    const seg = timeSumEl('i', name);
+    seg.dataset.n = String(n);
+    seg.style.flexGrow = String(n);
+    bar.append(seg);
+  }
+  el.append(bar);
+  return el;
+}
+
+function timeSummaryMarkdown(ctx) {
+  const summary = kanbanTimeModel.timeSummary(ctx.days, ctx.split);
+  const looks = kanbanTimeModel.timeLooks(ctx.days, ctx.linesByDay, ctx.shown);
+  return kanbanTimeModel.timeMarkdown(summary, {
+    title: `Time, ${kanbanTimeRange.timeRangeLabel(timeUi.range, groupsList())}`,
+    dayLabel: (day) => kanbanTimeRange.timeDayLong(day),
+    labelOf: timeRowLabel,
+    looks,
+    lookLabel: (look) => kanbanTimeModel.timeLookText(look, timeTargetLabel),
+  });
+}
+
+function timeCopyMarkdown(ctx) {
+  const text = timeSummaryMarkdown(ctx);
+  const done = (ok) => toast(ok ? 'Copied the Summary as Markdown.' : 'Copy failed.');
+  if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(text).then(() => done(true), () => done(fallbackCopy(text)));
+  else done(fallbackCopy(text));
+}
+
+function renderTimeSummary(container, ctx) {
+  const summary = kanbanTimeModel.timeSummary(ctx.days, ctx.split);
+  const tools = timeSumEl('div', 'tv-tools');
+  const copy = timeSumEl('button', 'cal-nav tv-copy', 'Copy as Markdown');
+  copy.type = 'button';
+  copy.dataset.keepsSelection = '';
+  copy.title = 'Copy this table, its totals and the notes that need a look, to paste into a report';
+  copy.addEventListener('click', () => timeCopyMarkdown(ctx));
+  tools.append(copy);
+  const legend = timeSumEl('span', 'tv-legend');
+  legend.append(timeSumEl('i', 'tv-swatch tv-bar-logged'), ' logged with a duration ', timeSumEl('i', 'tv-swatch tv-bar-filled'), ' filled from the gap until the next note');
+  tools.append(legend);
+  container.append(tools);
+
+  const wrap = timeSumEl('div', 'tv-scroll');
+  const table = timeSumEl('table', 'tv-table');
+  const head = table.createTHead().insertRow();
+  head.append(timeSumEl('th', 'tv-rowhead', 'Card'));
+  for (const day of ctx.days) {
+    const parts = kanbanTimeRange.timeDayParts(day);
+    const th = timeSumEl('th', `tv-dayhead${day === ctx.today ? ' tv-now' : ''}`);
+    const button = timeSumEl('button', 'tv-day');
+    button.type = 'button';
+    button.dataset.day = day;
+    button.dataset.keepsSelection = '';
+    button.title = `${kanbanTimeRange.timeDayLong(day, true)}: open this day in Audit`;
+    button.append(timeSumEl('span', 'tv-wd', parts.weekday), timeSumEl('span', 'tv-dn', parts.date));
+    button.addEventListener('click', () => ctx.goTo('audit', day));
+    th.append(button);
+    head.append(th);
+  }
+  head.append(timeSumEl('th', 'tv-total-head', 'Total'));
+
+  const body = table.createTBody();
+  for (const row of summary.rows) {
+    const tr = body.insertRow();
+    tr.dataset.target = row.target;
+    tr.className = `tv-row tv-row-${row.kind}`;
+    const first = timeSumEl('th', 'tv-rowhead');
+    first.scope = 'row';
+    const card = row.kind === 'card' ? timeCardOf(row.target) : null;
+    if (card) {
+      const open = timeSumEl('button', 'tv-card', timeRowLabel(row));
+      open.type = 'button';
+      open.dataset.card = String(card.id);
+      open.dataset.keepsSelection = '';
+      open.title = 'Open the card';
+      open.addEventListener('click', () => openDetailModal(card.id));
+      first.append(open);
+    } else {
+      first.append(timeSumEl('span', 'tv-name', timeRowLabel(row)));
+      if (row.kind !== 'card') first.append(timeSumEl('span', 'tv-kind-tag', row.kind === 'group' ? 'group' : 'loose notes'));
+    }
+    tr.append(first);
+    for (const day of ctx.days) tr.append(timeCellEl('td', row.days[day], day === ctx.today ? 'tv-now' : ''));
+    tr.append(timeCellEl('td', row, 'tv-total'));
+  }
+  if (!summary.rows.length) {
+    const tr = body.insertRow();
+    const td = timeSumEl('td', 'tv-none', summary.filtered ? 'Every row in this range is outside the selection.' : 'No notes in this range.');
+    td.colSpan = ctx.days.length + 2;
+    tr.append(td);
+  }
+  const foot = table.createTFoot().insertRow();
+  foot.className = 'tv-totals';
+  const label = timeSumEl('th', 'tv-rowhead', 'Total');
+  label.scope = 'row';
+  foot.append(label);
+  for (const day of ctx.days) foot.append(timeCellEl('td', summary.dayTotals[day], day === ctx.today ? 'tv-now' : ''));
+  foot.append(timeCellEl('td', summary.total, 'tv-total'));
+  wrap.append(table);
+  container.append(wrap);
+
+  const looks = kanbanTimeModel.timeLooks(ctx.days, ctx.linesByDay, ctx.shown);
+  if (looks.length) {
+    const box = timeSumEl('div', 'tv-looks');
+    box.append(timeSumEl('div', 'tv-looks-head', `Needs a look · ${looks.length}`));
+    for (const look of looks) {
+      const item = timeSumEl('button', 'tv-look', kanbanTimeModel.timeLookText(look, timeTargetLabel));
+      item.type = 'button';
+      item.dataset.day = look.day;
+      item.dataset.keepsSelection = '';
+      item.addEventListener('click', () => ctx.goTo('audit', look.day));
+      box.append(item);
+    }
+    container.append(box);
+  }
+}
+
+kanbanTimeParts.register('summary', { label: 'Summary', render: renderTimeSummary });
+
+// ---------- wiring ----------
+
+function timeSetRange(range) {
+  if (!range) return;
+  timeUi.range = range;
+  timeUi.dateNote = '';
+  timeSavePrefs();
+  renderTimeView(true);
+}
+
+function timeOnDates() {
+  const box = $('#time-view');
+  const [from, to] = ['from', 'to'].map((end) => box.querySelector(`.tv-date[data-end="${end}"]`).value.trim());
+  const range = kanbanTimeRange.timeDatesRange(from, to);
+  if (!range) {
+    timeUi.dateNote = 'A date reads YYYY-MM-DD, the end is not before the start, and the range is at most a year.';
+    const note = box.querySelector('.tv-date-note');
+    note.textContent = timeUi.dateNote;
+    note.classList.remove('hidden');
+    return;
+  }
+  if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+  timeSetRange(range);
+}
+
+function onTimeViewClick(e) {
+  const target = e.target && e.target.closest ? e.target : null;
+  if (!target) return;
+  const kind = target.closest('.tv-kind');
+  if (kind) {
+    timeSetRange(kanbanTimeRange.timeRangeOfKind(kind.dataset.kind, timeUi.range, localTodayStr(), groupsList()));
+    return;
+  }
+  if (target.closest('.tv-prev')) { timeSetRange(kanbanTimeRange.timeRangeStep(timeUi.range, -1, groupsList())); return; }
+  if (target.closest('.tv-next')) { timeSetRange(kanbanTimeRange.timeRangeStep(timeUi.range, 1, groupsList())); return; }
+  if (target.closest('.tv-today-btn')) { timeSetRange(kanbanTimeRange.timeRangeToday(timeUi.range, localTodayStr(), groupsList())); return; }
+  const part = target.closest('.tv-part');
+  if (part) { timeGoTo(part.dataset.part, null); return; }
+  if (target.closest('.tv-got-it')) {
+    timeUi.acknowledged = kanbanTimeModel.timeFilterSignature(timeFilterNow());
+    renderTimeView(true);
+  }
+}
+
+function onTimeViewChange(e) {
+  if (e.target && e.target.closest && e.target.closest('.tv-date')) timeOnDates();
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+  const view = $('#time-view');
+  if (!view) return;
+  view.addEventListener('click', onTimeViewClick);
+  view.addEventListener('change', onTimeViewChange);
+  view.addEventListener('focusout', () => {
+    if (timeUi.skipped) setTimeout(() => { if (timeUi.skipped) renderTimeView(); }, 0);
+  });
+});

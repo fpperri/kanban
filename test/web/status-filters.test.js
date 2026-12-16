@@ -10,8 +10,8 @@ const { loadPage } = require('./helpers/page-vm');
 // Calendar, the Graph; the Board has none). It holds each view's pill titles, pinned here as literal
 // strings. The set is one for every view: the page tests below pin it.
 
-test('the registry has the Map, the Gantt, the Calendar and the Graph, and no entry for the Board', () => {
-  assert.deepStrictEqual(Object.keys(STATUS_FILTERS).sort(), ['calendar', 'gantt', 'graph', 'map']);
+test('the registry has the Map, the Gantt, the Calendar, the Graph and the Time view, and no entry for the Board', () => {
+  assert.deepStrictEqual(Object.keys(STATUS_FILTERS).sort(), ['calendar', 'gantt', 'graph', 'map', 'time']);
   assert.strictEqual(STATUS_FILTERS.board, undefined);
 });
 
@@ -44,6 +44,13 @@ test('Calendar pill titles', () => {
     'Hide archived cards on the calendar (dated archived cards render read-only, with the archived ball)');
   assert.strictEqual(statusFilterTitle('calendar', 'archive', 'Archive', false),
     'Show archived cards on the calendar (dated archived cards render read-only, with the archived ball)');
+});
+
+test('Time view pill titles', () => {
+  assert.strictEqual(statusFilterTitle('time', 'doing', 'Doing', true), 'Hide the hours of Doing cards in the Time view');
+  assert.strictEqual(statusFilterTitle('time', 'doing', 'Doing', false), 'Show the hours of Doing cards in the Time view');
+  assert.strictEqual(statusFilterTitle('time', 'archive', 'Archive', true), 'Hide the hours of archived cards in the Time view');
+  assert.strictEqual(statusFilterTitle('time', 'archive', 'Archive', false), 'Show the hours of archived cards in the Time view');
 });
 
 test('Graph pill titles', () => {

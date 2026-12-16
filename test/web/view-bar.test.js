@@ -8,10 +8,10 @@ const { assertKeepsSelection, tagsOf } = require('./helpers/markers');
 const html = fs.readFileSync(path.join(__dirname, '..', '..', 'plugin', 'skills', 'web', 'web', 'app.html'), 'utf8').replace(/\r\n/g, '\n');
 const css = fs.readFileSync(path.join(__dirname, '..', '..', 'plugin', 'skills', 'web', 'web', 'app.css'), 'utf8').replace(/\r\n/g, '\n');
 const BOARD = { projectName: 'k', statuses: ['todo'], priorities: [], assignees: [], tags: [], types: [], active: [], archived: [] };
-const MODES = ['board', 'calendar', 'gantt', 'map', 'graph'];
+const MODES = ['board', 'calendar', 'gantt', 'map', 'graph', 'time'];
 
-test('the view bar is a nav right after the Graph with one button per view, each keeping the selection', () => {
-  assert.match(html, /<div id="graph-view"[^>]*><\/div>\s*<nav id="view-bar"/);
+test('the view bar is a nav right after the views with one button per view, each keeping the selection', () => {
+  assert.match(html, /<div id="time-view"[^>]*><\/div>\s*<nav id="view-bar"/);
   const tags = tagsOf('.view-bar-btn');
   assert.deepStrictEqual(tags.map((t) => t.match(/data-view="(\w+)"/)[1]), MODES);
   for (const t of tags) assert.doesNotMatch(t, /data-view-toggle|\sstyle=|\son[a-z]+=/, t);
@@ -26,8 +26,8 @@ test('the bar buttons are empty slots the page fills once from the views table',
   const page = await loadPage({ board: BOARD }).start();
   assert.strictEqual(typeof page.run('fillViewBar'), 'function');
   const slots = html.match(/<nav id="view-bar"[\s\S]*?<\/nav>/)[0];
-  assert.strictEqual((slots.match(/class="btn-icon"/g) || []).length, 5);
-  assert.strictEqual((slots.match(/class="btn-label"/g) || []).length, 5);
+  assert.strictEqual((slots.match(/class="btn-icon"/g) || []).length, 6);
+  assert.strictEqual((slots.match(/class="btn-label"/g) || []).length, 6);
 });
 
 test('setView assigns the view and never toggles it', async () => {

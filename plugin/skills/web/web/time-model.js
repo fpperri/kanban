@@ -10,6 +10,7 @@ const timeModelModule = (() => {
   const node = typeof module !== 'undefined' && module.exports;
   const durations = node ? require('./durations') : window.kanbanDurations;
   const ids = node ? require('./ids') : window.kanbanIds;
+  const range = node ? require('./time-range') : window.kanbanTimeRange;
 
   const keyOf = (id) => (id === '' || id === null || id === undefined ? '' : ids.idKey(id) || String(id));
 
@@ -85,6 +86,19 @@ const timeModelModule = (() => {
     return out;
   }
 
+  // One look in words: `Wed 16 Dec 03:45 · #9 Replace the flaky vendor sdk · outside work time`; a note with no card
+  // shows its first words where the reason would be, as the reason is plain from its row.
+  // `targetLabel(target)` names the card or group, '' for the loose notes.
+  function timeLookText(look, targetLabel) {
+    const note = look.line.note || {};
+    const target = note.target === undefined || note.target === null || note.target === '' ? '' : keyOf(String(note.target).trim());
+    const reasons = look.why.filter((w) => !(target === '' && w === 'no card'));
+    const words = String(note.note || '').trim().split(/\s+/).filter(Boolean);
+    const excerpt = words.length ? `"${words.slice(0, 6).join(' ')}${words.length > 6 ? '…' : ''}"` : '';
+    const label = target === '' ? 'no card' : (targetLabel ? targetLabel(target) : `#${target}`);
+    return [`${range.timeDayLong(look.day)} ${note.at || 'untimed'}`, label, [...reasons, ...(target === '' ? [excerpt] : [])].filter(Boolean).join(', ')].filter(Boolean).join(' · ');
+  }
+
   const cell = (text) => String(text).replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
 
   // The Summary as Markdown to paste into a report. `o`: { title, dayLabel(day) (a column head), labelOf(row) (a
@@ -113,7 +127,7 @@ const timeModelModule = (() => {
     return `${lines.join('\n')}\n`;
   }
 
-  return { timeHours, timeShownTargets, timeFilterSignature, timeSummary, timeCellText, timeLooks, timeMarkdown };
+  return { timeHours, timeShownTargets, timeFilterSignature, timeSummary, timeCellText, timeLooks, timeLookText, timeMarkdown };
 })();
 
 if (typeof module !== 'undefined' && module.exports) {

@@ -1,5 +1,5 @@
 'use strict';
-// ?card=<id>&q=<search>&view=<board|map|gantt|calendar|graph> deep links: parses
+// ?card=<id>&q=<search>&view=<board|map|gantt|calendar|graph|time> deep links: parses
 // location.search into which card to open, which query to filter by, and
 // which view to switch to.
 // Pure parse-only logic, same dual-environment export pattern as
@@ -10,7 +10,7 @@
 // poll or fight the localStorage-persisted view mode.
 
 const DL_IDS = (typeof module !== 'undefined' && module.exports) ? require('./ids') : window.kanbanIds;
-const DEEP_LINK_VIEWS = new Set(['board', 'map', 'gantt', 'calendar', 'graph']);
+const DEEP_LINK_VIEWS = new Set(['board', 'map', 'gantt', 'calendar', 'graph', 'time']);
 
 // `search` is location.search ("?card=194&view=board"), a plain string so
 // this stays testable from Node without a DOM. "No deep link in play" — the

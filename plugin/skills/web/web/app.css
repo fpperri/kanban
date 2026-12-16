@@ -2177,12 +2177,66 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
 .text-edit-hint { position: fixed; right: 12px; bottom: 8px; z-index: 61; padding: 2px 8px; font-size: 0.75rem; color: var(--mut); background: var(--surface); border: 1px solid var(--line-soft); border-radius: .15rem; pointer-events: none; }
 .text-edit-hint[hidden] { display: none; }
 .notes-palette.np-over-detail { z-index: 31; } /* over the card details, which sit at 30 */
-body.notes-docked main#board, body.notes-docked .map-view, body.notes-docked .calendar-view, body.notes-docked .gantt-view, body.notes-docked .graph-view { margin-right: var(--np-dock-w); }
+/* --- The Time view (time-view.js): the range control, the filter's warning and the Summary's table. Filled time reads
+   apart from logged time everywhere: italic and muted in the number, hatched in the bar. The first column is pinned
+   (position: sticky) so the card stays in view when the days scroll sideways, on the phone above all. */
+.time-view { background: var(--surface); border: 1px solid var(--line); border-radius: .2rem; padding: 14px; }
+.tv-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.tv-kinds, .tv-step, .tv-parts { display: inline-flex; gap: 2px; }
+.tv-kind.active, .tv-part.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.tv-label { font-weight: 700; color: var(--ink); font-size: 1.05em; margin-left: 6px; letter-spacing: -0.01em; }
+.tv-dates { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; }
+.tv-date { width: 9.5em; font-variant-numeric: tabular-nums; }
+.tv-to { color: var(--mut); }
+.tv-outside { margin-left: auto; color: var(--warn); font-weight: 600; font-size: 0.9em; }
+.tv-date-note { color: var(--crit); font-size: 0.85em; margin-bottom: 8px; }
+.tv-warn { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; background: var(--warn-soft); border: 1px solid var(--warn); border-radius: .2rem; padding: 6px 10px; margin-bottom: 10px; font-size: 0.9em; color: var(--ink); }
+.tv-parts { margin-bottom: 10px; }
+.tv-badge { display: inline-block; min-width: 1.4em; padding: 0 5px; border-radius: 1em; background: var(--crit-soft); color: var(--crit); font-size: 0.85em; text-align: center; }
+.tv-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 8px; }
+.tv-legend { display: inline-flex; align-items: center; gap: 5px; color: var(--mut); font-size: 0.8em; }
+.tv-swatch { display: inline-block; width: 26px; height: 6px; border-radius: 3px; }
+.tv-bar-logged { background: var(--accent); }
+.tv-bar-filled { background: repeating-linear-gradient(135deg, var(--accent-wash) 0 3px, transparent 3px 6px); box-shadow: inset 0 0 0 1px var(--accent); }
+.tv-scroll { overflow-x: auto; max-width: 100%; border: 1px solid var(--line-soft); border-radius: .2rem; }
+.tv-table { border-collapse: separate; border-spacing: 0; width: 100%; min-width: max-content; font-variant-numeric: tabular-nums; }
+.tv-table th, .tv-table td { padding: 6px 10px; border-bottom: 1px solid var(--line-soft); text-align: right; white-space: nowrap; font-weight: 400; }
+.tv-table thead th { background: var(--raised); color: var(--mut); }
+.tv-table .tv-rowhead { position: sticky; left: 0; z-index: 2; background: var(--surface); text-align: left; max-width: 24em; overflow: hidden; text-overflow: ellipsis; border-right: 1px solid var(--line-soft); }
+.tv-table thead .tv-rowhead { background: var(--raised); }
+.tv-table tfoot th, .tv-table tfoot td { font-weight: 700; border-bottom: 0; border-top: 1px solid var(--line-strong); }
+.tv-table .tv-now { background: var(--today-wash); }
+.tv-day { display: flex; flex-direction: column; align-items: center; margin: 0 auto; padding: 0 4px; background: transparent; border: 0; color: inherit; font: inherit; line-height: 1.15; }
+.tv-day:hover { color: var(--accent); background: transparent; }
+.tv-wd { font-size: 0.7em; text-transform: uppercase; letter-spacing: 0.08em; }
+.tv-dn { font-weight: 700; color: var(--ink); }
+.tv-card { max-width: 24em; overflow: hidden; text-overflow: ellipsis; padding: 0; background: transparent; border: 0; color: var(--ink); font: inherit; text-align: left; }
+.tv-card:hover { color: var(--accent); background: transparent; text-decoration: underline; }
+.tv-kind-tag { margin-left: 8px; padding: 0 6px; border: 1px solid var(--line); border-radius: .15rem; color: var(--mut); font-size: 0.75em; }
+.tv-cell { vertical-align: top; }
+.tv-logged { color: var(--ink); }
+.tv-filled { margin-left: 4px; color: var(--mut); font-style: italic; }
+.tv-cell .tv-bar { display: flex; height: 4px; min-width: 36px; margin-top: 3px; border-radius: 2px; overflow: hidden; background: var(--line-soft); }
+.tv-cell .tv-bar i { display: block; height: 100%; min-width: 2px; }
+.tv-total { font-weight: 700; }
+.tv-none { text-align: center !important; color: var(--mut); padding: 18px 10px !important; }
+.tv-looks { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin-top: 12px; padding: 8px 12px; border: 1px solid var(--line-soft); border-radius: .2rem; }
+.tv-looks-head { color: var(--warn); font-weight: 600; font-size: 0.85em; }
+.tv-look { padding: 1px 0; background: transparent; border: 0; color: var(--ink); font: inherit; font-size: 0.85em; text-align: left; }
+.tv-look:hover { color: var(--accent); background: transparent; text-decoration: underline; }
+.toast-undo { margin-left: 10px; padding: 1px 10px; }
+@media (max-width: 759.98px) {
+  .time-view { height: calc(100dvh - var(--board-header-h, 64px) - 48px - var(--view-bar-h) - var(--selection-bar-h)); overflow: auto; padding: 8px; }
+  .tv-outside { margin-left: 0; width: 100%; }
+  .tv-table .tv-rowhead { max-width: 9em; }
+  .tv-card { max-width: 9em; }
+}
+body.notes-docked main#board, body.notes-docked .map-view, body.notes-docked .calendar-view, body.notes-docked .gantt-view, body.notes-docked .graph-view, body.notes-docked .time-view { margin-right: var(--np-dock-w); }
 /* The palette's place (notes-palette.js notesDockSync, notes-place.js): Right is the dock above; Left is the same dock on the
    left edge, and body.notes-dock-left gives the views their room on that side; Floating is a panel over the board
    from the saved box (--np-fx, --np-fy, --np-fw, --np-fh), which nothing shrinks for. Full screen wins over all three. */
 .notes-palette.np-left:not(.fullscreen) { left: 0; right: auto; border-left-width: 0; border-right-width: 1px; }
-body.notes-docked.notes-dock-left main#board, body.notes-docked.notes-dock-left .map-view, body.notes-docked.notes-dock-left .calendar-view, body.notes-docked.notes-dock-left .gantt-view, body.notes-docked.notes-dock-left .graph-view { margin-right: 0; margin-left: var(--np-dock-w); }
+body.notes-docked.notes-dock-left main#board, body.notes-docked.notes-dock-left .map-view, body.notes-docked.notes-dock-left .calendar-view, body.notes-docked.notes-dock-left .gantt-view, body.notes-docked.notes-dock-left .graph-view, body.notes-docked.notes-dock-left .time-view { margin-right: 0; margin-left: var(--np-dock-w); }
 .notes-palette.np-float:not(.fullscreen) { top: var(--np-fy); left: var(--np-fx); right: auto; bottom: auto; width: var(--np-fw); height: var(--np-fh); border-width: 1px; border-radius: .2rem; box-shadow: var(--shadow-pop); }
 .np-grip { display: none; position: absolute; user-select: none; right: 0; bottom: 0; z-index: 1; width: 14px; height: 14px; cursor: nwse-resize; touch-action: none; background: linear-gradient(135deg, transparent 0 50%, var(--mut) 50% 62%, transparent 62% 76%, var(--mut) 76% 88%, transparent 88%); }
 .notes-palette.np-float:not(.fullscreen) .np-grip { display: block; }

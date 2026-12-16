@@ -1,5 +1,5 @@
 'use strict';
-const state = { active: [], archived: [], projectName: '', boardDir: '', notifications: [], priorities: [], tags: [], statuses: [], assignees: [], types: [], hierarchy: [], typesOn: true, pills: [], archivePackages: [], logbook: null, todos: null, groups: null, scratchpad: null, iterations: false, settings: null, archiveHeld: null }; // logbook seeded null (the board keeps none until a payload says so); hierarchy and pills seeded empty — slices, the tier fan and the pill row read them before the first /api/board response lands. assignees seeded empty — renderBoard's Assignee sort reads it before the first /api/board response lands. boardDir seeded empty — copyBoardPath toasts honestly on a pre-first-poll click.
+const state = { active: [], archived: [], projectName: '', boardDir: '', notifications: [], priorities: [], tags: [], statuses: [], assignees: [], types: [], hierarchy: [], typesOn: true, pills: [], archivePackages: [], logbook: null, todos: null, groups: null, scratchpad: null, iterations: false, settings: null, workTime: null, archiveHeld: null }; // logbook seeded null (the board keeps none until a payload says so); hierarchy and pills seeded empty — slices, the tier fan and the pill row read them before the first /api/board response lands. assignees seeded empty — renderBoard's Assignee sort reads it before the first /api/board response lands. boardDir seeded empty — copyBoardPath toasts honestly on a pre-first-poll click.
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -807,7 +807,7 @@ function viewCardIds(withSearch) {
   let visible;
   if (mode === 'graph') {
     visible = graphVisibleIds(pool, withSearch ? currentGraphQueryEffect().visibleIds : null, loadStatusFilter(), boardStatuses(), graphLeftOut(pool));
-  } else if (mode === 'map') {
+  } else if (mode === 'map' || mode === 'time') {
     visible = intersectVisibleIds(searchIds, mapFilterVisibleIds(pool, loadStatusFilter(), state.statuses));
   } else if (mode === 'gantt' || mode === 'calendar') {
     const shown = viewShownCards(timelineViewInput(loadStatusFilter(), searchIds));
@@ -857,13 +857,16 @@ function cardsBeforeSearch() {
 // view is active, with zero changes to any of them.
 let viewMode = null;
 
+// The Time view, while time tracking is off, is the Board: a saved or linked `time` falls back to it at
+// every read, and what is saved stays saved, so the view is back when the switch is turned on.
 function loadViewMode() {
-  if (viewMode) return viewMode;
-  let saved = null;
-  try { saved = localStorage.getItem(storageKey(state.projectName, 'view.mode')); }
-  catch (e) { saved = null; } // corrupt/inaccessible storage — fall back to board
-  viewMode = mergeViewMode(saved);
-  return viewMode;
+  if (!viewMode) {
+    let saved = null;
+    try { saved = localStorage.getItem(storageKey(state.projectName, 'view.mode')); }
+    catch (e) { saved = null; } // corrupt/inaccessible storage — fall back to board
+    viewMode = mergeViewMode(saved);
+  }
+  return viewMode === 'time' && !timeTrackingOn() ? 'board' : viewMode;
 }
 
 function saveViewMode() {
@@ -1078,7 +1081,7 @@ function openLeavesNote(cards, status) {
 // no redraw, and no jump of the Calendar or the Gantt to another date range.
 function setView(mode) {
   const from = loadViewMode();
-  const to = VIEW_TABLE.some((v) => v.id === mode) ? mode : 'board';
+  const to = viewsShown().some((v) => v.id === mode) ? mode : 'board';
   if (to === from) return;
   viewMode = to;
   saveViewMode();
@@ -1111,7 +1114,7 @@ function toggleView(mode) {
 // One mode→container map for everything that needs "which element hosts
 // this view" — applyViewMode's hide/show and visibleCardIds' range scope
 // — so a sixth view is one entry here, not two edits.
-const VIEW_CONTAINERS = { board: '#board', map: '#map-view', calendar: '#calendar-view', gantt: '#gantt-view', graph: '#graph-view' };
+const VIEW_CONTAINERS = { board: '#board', map: '#map-view', calendar: '#calendar-view', gantt: '#gantt-view', graph: '#graph-view', time: '#time-view' };
 
 // The views, in the order the header and the phone's view bar list them: id, the
 // button's word, the line icon (view-icons.js) it wears. The active view's button
@@ -1123,13 +1126,20 @@ const VIEW_TABLE = [
   { id: 'gantt', label: 'Gantt', icon: 'gantt' },
   { id: 'map', label: 'Map view', icon: 'map' },
   { id: 'graph', label: 'Graph', icon: 'graph' },
+  { id: 'time', label: 'Time', icon: 'time' },
 ];
+
+// The views a person can go to now: every one in the table, the Time view only while time tracking is on.
+function viewsShown() {
+  return VIEW_TABLE.filter((v) => v.id !== 'time' || timeTrackingOn());
+}
 
 // What each view's button shows in a mode: label, icon, pressed. The Board's own entry
 // never reads "Board view"; an unknown mode is the Board.
 function viewButtonsModel(mode) {
-  const current = VIEW_TABLE.some((v) => v.id === mode) ? mode : 'board';
-  return VIEW_TABLE.map((v) => {
+  const shown = viewsShown();
+  const current = shown.some((v) => v.id === mode) ? mode : 'board';
+  return shown.map((v) => {
     const active = v.id === current;
     const away = active && v.id !== 'board';
     return { id: v.id, label: away ? 'Board view' : v.label, icon: away ? 'board' : v.icon, pressed: active };
@@ -1165,6 +1175,7 @@ function paintViewButtons(mode) {
   const rows = new Map(viewButtonsModel(mode).map((r) => [r.id, r]));
   for (const el of document.querySelectorAll('[data-view-toggle], #view-bar [data-view]')) {
     const row = rows.get(el.dataset.view);
+    if (el.dataset.view === 'time' && el.classList.contains('hidden') === !!row) el.classList.toggle('hidden', !row); // the Time view's buttons show while time tracking is on
     if (!row) continue;
     const pressed = String(row.pressed);
     if (el.getAttribute('aria-pressed') !== pressed) el.setAttribute('aria-pressed', pressed);
@@ -1200,6 +1211,7 @@ function applyViewMode() {
   if (mode === 'map') renderMapView();
   if (mode === 'calendar') renderCalendarView();
   if (mode === 'gantt') renderGanttView();
+  if (mode === 'time') renderTimeView();
   if (mode === 'graph') renderGraphView();
   else graph3dRelease(); // the 3D Hierarchy's scene and its animation frame go with the Graph
 }
@@ -2225,6 +2237,7 @@ function applyBoardData(data) {
   state.archivePackages = data.archivePackages || []; // archive popup's combobox reads it live; defensive || for an old server without the field
   state.groups = data.groups || null; // { folder, list, skipped, folders, prefixes } when config.yaml has a groups: line, else null and nothing of it shows (groups.js, groups-ui.js); read by the card tiles and the search, so before renderBoard
   state.settings = data.settings || null; // the config the gear's This board pages show (settings-ui.js); null until the first payload
+  state.workTime = data.workTime || null; // the hours of work-time.yaml ({ hours, changed, version }) the Time view stops filling at; null while time tracking is off
   state.source = data.source || null; // where the board is answered from, and whether it holds pictures (markdown-images.js)
   applyQueued(data.source);
   applySnapshotQuery(data.snapshot);
@@ -4286,6 +4299,7 @@ function goToSearchMatch() {
 //   handler independently ignores clicks landing on buttons);
 window.addEventListener('DOMContentLoaded', () => {
   $('#map-toggle-btn').addEventListener('click', () => toggleView('map'));
+  $('#time-toggle-btn').addEventListener('click', () => toggleView('time'));
   fillViewBar();
   for (const btn of document.querySelectorAll('#view-bar [data-view]')) btn.addEventListener('click', () => setView(btn.dataset.view));
   $('#map-view').addEventListener('click', (e) => {
