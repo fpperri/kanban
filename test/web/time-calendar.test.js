@@ -273,12 +273,6 @@ test('a card has one colour from the page\'s palette, the same every time, and a
   assert.strictEqual(cal.tcColorSlot(null), null);
 });
 
-test('a day\'s total is its logged time and its filled time', () => {
-  const lines = linesOf([note('3', '09:00', '1h'), note('7', '11:00')]);
-  assert.strictEqual(cal.tcDayMinutes(lines), 60 + 60 + 240, 'an hour written, then 11:00 to 12:00 and 13:00 to 17:00 filled');
-  assert.strictEqual(cal.tcDayMinutes([]), 0);
-});
-
 test('a day that is changed is one with a change on file, however alike its hours are to the usual', () => {
   const workTime = { hours: [], changed: { '2026-12-17': USUAL } };
   assert.strictEqual(cal.tcDayChanged(workTime, '2026-12-17'), true);

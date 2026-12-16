@@ -240,7 +240,8 @@ function renderTimeView(force) {
 
 // ---------- Summary ----------
 
-const timeSumEl = (tag, className, text) => {
+// One element with a class and a text, shared by every part of the view.
+const timeEl = (tag, className, text) => {
   const el = document.createElement(tag);
   if (className) el.className = className;
   if (text !== undefined) el.textContent = text;
@@ -250,16 +251,16 @@ const timeSumEl = (tag, className, text) => {
 // One cell's hours: the logged time, then the filled time apart from it (italic, with a plus after a logged
 // number), and a bar under it that shows the share of each.
 function timeCellEl(tag, cell, extra) {
-  const el = timeSumEl(tag, `tv-cell${extra ? ` ${extra}` : ''}`);
+  const el = timeEl(tag, `tv-cell${extra ? ` ${extra}` : ''}`);
   if (!cell || (!cell.logged && !cell.filled)) { el.classList.add('tv-empty'); return el; }
   const words = kanbanTimeModel.timeCellText(cell);
   el.title = words;
-  if (cell.logged) el.append(timeSumEl('span', 'tv-logged', kanbanTimeModel.timeHours(cell.logged)));
-  if (cell.filled) el.append(timeSumEl('span', 'tv-filled', `${cell.logged ? '+' : ''}${kanbanTimeModel.timeHours(cell.filled)}`));
-  const bar = timeSumEl('span', 'tv-bar');
+  if (cell.logged) el.append(timeEl('span', 'tv-logged', kanbanTimeModel.timeHours(cell.logged)));
+  if (cell.filled) el.append(timeEl('span', 'tv-filled', `${cell.logged ? '+' : ''}${kanbanTimeModel.timeHours(cell.filled)}`));
+  const bar = timeEl('span', 'tv-bar');
   for (const [name, n] of [['tv-bar-logged', cell.logged], ['tv-bar-filled', cell.filled]]) {
     if (!n) continue;
-    const seg = timeSumEl('i', name);
+    const seg = timeEl('i', name);
     seg.dataset.n = String(n);
     seg.style.flexGrow = String(n);
     bar.append(seg);
@@ -289,47 +290,47 @@ function timeCopyMarkdown(ctx) {
 
 function renderTimeSummary(container, ctx) {
   const summary = kanbanTimeModel.timeSummary(ctx.days, ctx.split);
-  const tools = timeSumEl('div', 'tv-tools');
-  const copy = timeSumEl('button', 'cal-nav tv-copy', 'Copy as Markdown');
+  const tools = timeEl('div', 'tv-tools');
+  const copy = timeEl('button', 'cal-nav tv-copy', 'Copy as Markdown');
   copy.type = 'button';
   copy.dataset.keepsSelection = '';
   copy.title = 'Copy this table, its totals and the notes that need a look, to paste into a report';
   copy.addEventListener('click', () => timeCopyMarkdown(ctx));
   tools.append(copy);
-  const legend = timeSumEl('span', 'tv-legend');
-  legend.append(timeSumEl('i', 'tv-swatch tv-bar-logged'), ' logged with a duration ', timeSumEl('i', 'tv-swatch tv-bar-filled'), ' filled from the gap until the next note');
+  const legend = timeEl('span', 'tv-legend');
+  legend.append(timeEl('i', 'tv-swatch tv-bar-logged'), ' logged with a duration ', timeEl('i', 'tv-swatch tv-bar-filled'), ' filled from the gap until the next note');
   tools.append(legend);
   container.append(tools);
 
-  const wrap = timeSumEl('div', 'tv-scroll');
-  const table = timeSumEl('table', 'tv-table');
+  const wrap = timeEl('div', 'tv-scroll');
+  const table = timeEl('table', 'tv-table');
   const head = table.createTHead().insertRow();
-  head.append(timeSumEl('th', 'tv-rowhead', 'Card'));
+  head.append(timeEl('th', 'tv-rowhead', 'Card'));
   for (const day of ctx.days) {
     const parts = kanbanTimeRange.timeDayParts(day);
-    const th = timeSumEl('th', `tv-dayhead${day === ctx.today ? ' tv-now' : ''}`);
-    const button = timeSumEl('button', 'tv-day');
+    const th = timeEl('th', `tv-dayhead${day === ctx.today ? ' tv-now' : ''}`);
+    const button = timeEl('button', 'tv-day');
     button.type = 'button';
     button.dataset.day = day;
     button.dataset.keepsSelection = '';
     button.title = `${kanbanTimeRange.timeDayLong(day, true)}: open this day in Audit`;
-    button.append(timeSumEl('span', 'tv-wd', parts.weekday), timeSumEl('span', 'tv-dn', parts.date));
+    button.append(timeEl('span', 'tv-wd', parts.weekday), timeEl('span', 'tv-dn', parts.date));
     button.addEventListener('click', () => ctx.goTo('audit', day));
     th.append(button);
     head.append(th);
   }
-  head.append(timeSumEl('th', 'tv-total-head', 'Total'));
+  head.append(timeEl('th', 'tv-total-head', 'Total'));
 
   const body = table.createTBody();
   for (const row of summary.rows) {
     const tr = body.insertRow();
     tr.dataset.target = row.target;
     tr.className = `tv-row tv-row-${row.kind}`;
-    const first = timeSumEl('th', 'tv-rowhead');
+    const first = timeEl('th', 'tv-rowhead');
     first.scope = 'row';
     const card = row.kind === 'card' ? timeCardOf(row.target) : null;
     if (card) {
-      const open = timeSumEl('button', 'tv-card', timeRowLabel(row));
+      const open = timeEl('button', 'tv-card', timeRowLabel(row));
       open.type = 'button';
       open.dataset.card = String(card.id);
       open.dataset.keepsSelection = '';
@@ -337,8 +338,8 @@ function renderTimeSummary(container, ctx) {
       open.addEventListener('click', () => openDetailModal(card.id));
       first.append(open);
     } else {
-      first.append(timeSumEl('span', 'tv-name', timeRowLabel(row)));
-      if (row.kind !== 'card') first.append(timeSumEl('span', 'tv-kind-tag', row.kind === 'group' ? 'group' : 'loose notes'));
+      first.append(timeEl('span', 'tv-name', timeRowLabel(row)));
+      if (row.kind !== 'card') first.append(timeEl('span', 'tv-kind-tag', row.kind === 'group' ? 'group' : 'loose notes'));
     }
     tr.append(first);
     for (const day of ctx.days) tr.append(timeCellEl('td', row.days[day], day === ctx.today ? 'tv-now' : ''));
@@ -346,13 +347,13 @@ function renderTimeSummary(container, ctx) {
   }
   if (!summary.rows.length) {
     const tr = body.insertRow();
-    const td = timeSumEl('td', 'tv-none', summary.filtered ? 'Every row in this range is outside the selection.' : 'No notes in this range.');
+    const td = timeEl('td', 'tv-none', summary.filtered ? 'Every row in this range is outside the selection.' : 'No notes in this range.');
     td.colSpan = ctx.days.length + 2;
     tr.append(td);
   }
   const foot = table.createTFoot().insertRow();
   foot.className = 'tv-totals';
-  const label = timeSumEl('th', 'tv-rowhead', 'Total');
+  const label = timeEl('th', 'tv-rowhead', 'Total');
   label.scope = 'row';
   foot.append(label);
   for (const day of ctx.days) foot.append(timeCellEl('td', summary.dayTotals[day], day === ctx.today ? 'tv-now' : ''));
@@ -362,10 +363,10 @@ function renderTimeSummary(container, ctx) {
 
   const looks = kanbanTimeAudit.timeLooks(ctx.days, ctx.linesByDay, ctx.shown);
   if (looks.length) {
-    const box = timeSumEl('div', 'tv-looks');
-    box.append(timeSumEl('div', 'tv-looks-head', `Needs a look · ${looks.length}`));
+    const box = timeEl('div', 'tv-looks');
+    box.append(timeEl('div', 'tv-looks-head', `Needs a look · ${looks.length}`));
     for (const look of looks) {
-      const item = timeSumEl('button', 'tv-look', kanbanTimeModel.timeLookText(look, timeTargetLabel));
+      const item = timeEl('button', 'tv-look', kanbanTimeModel.timeLookText(look, timeTargetLabel));
       item.type = 'button';
       item.dataset.day = look.day;
       item.dataset.keepsSelection = '';

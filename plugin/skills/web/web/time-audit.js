@@ -10,13 +10,14 @@ const timeAuditModule = (() => {
   const durations = node ? require('./durations') : window.kanbanDurations;
   const ids = node ? require('./ids') : window.kanbanIds;
   const count = node ? require('./time-count') : window.kanbanTimeCount;
+  const model = node ? require('./time-model') : window.kanbanTimeModel;
 
   // A note stretched by filling needs a look when its logged and filled time together pass this many minutes.
   const STRETCH_MIN = 120;
   const STRETCH_WHY = `stretched past ${durations.formatDuration(STRETCH_MIN)}`;
 
   const hhmm = durations.hhmm;
-  const hours = (minutes) => durations.formatDuration(Math.max(0, Math.round(minutes)));
+  const hours = model.timeHours;
 
   const keyOf = (raw) => (raw === undefined || raw === null || raw === '' ? '' : ids.idKey(String(raw).trim()) || String(raw).trim());
   const targetOf = (note) => keyOf(note && note.target);
@@ -145,16 +146,9 @@ const timeAuditModule = (() => {
     return entries.concat(left);
   }
 
-  // The hours of a day's counted lines.
-  function timeDayTotal(lines) {
-    const logged = lines.reduce((n, l) => n + l.logged, 0);
-    const filled = lines.reduce((n, l) => n + l.filled, 0);
-    return { logged, filled, total: logged + filled };
-  }
-
   // What the day's total was and would be with `note` marked `audit` (`fine`, `ignored` or null for none).
   function timeAfter(notes, note, audit, o) {
-    const total = (list) => timeDayTotal(count.timeCountDay(list, o)).total;
+    const total = (list) => count.timeDayTotal(count.timeCountDay(list, o)).total;
     return { before: total(notes), after: total(notes.map((n) => (n === note ? { ...n, audit } : n))) };
   }
 
@@ -167,7 +161,7 @@ const timeAuditModule = (() => {
 
   return {
     STRETCH_MIN, timeWhy, timeLooks, timeBadge, timeLoose, timeWarnings, timeLooked, timeAuditDay,
-    timeSource, timeLedger, timeDayTotal, timeAfter, timeSaid,
+    timeSource, timeLedger, timeAfter, timeSaid,
   };
 })();
 

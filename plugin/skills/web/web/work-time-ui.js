@@ -37,11 +37,10 @@ const workTimeEditorEl = () => document.getElementById('work-time-editor');
 // ---------- drawing ----------
 
 const workTimeAttrs = (extra) => `data-keeps-selection data-holds-poll${extra ? ` ${extra}` : ''}`;
-const workTimeHhmm = (min) => kanbanDurations.hhmm(min);
 
 // One time field: typed, saved when it is left or Enter is pressed.
 function workTimeFieldHtml(wk, value, name, dead, extra) {
-  return `<input type="text" class="wt-time" inputmode="numeric" autocomplete="off" spellcheck="false" size="5" maxlength="5" value="${workTimeHhmm(value)}" aria-label="${escapeHtml(name)}" data-wk="${wk}" ${extra || ''} ${dead ? 'disabled' : ''} ${workTimeAttrs()}>`;
+  return `<input type="text" class="wt-time" inputmode="numeric" autocomplete="off" spellcheck="false" size="5" maxlength="5" value="${kanbanDurations.hhmm(value)}" aria-label="${escapeHtml(name)}" data-wk="${wk}" ${extra || ''} ${dead ? 'disabled' : ''} ${workTimeAttrs()}>`;
 }
 
 function workTimeButtonHtml(wt, wk, text, o = {}) {
@@ -105,12 +104,12 @@ function workTimeSetBar(bar, from, to) {
 function workTimeSetGrab(grab, at) {
   grab.style.left = `calc(${workTimePct(at)} - var(--wt-grab-half))`;
   grab.setAttribute('aria-valuenow', String(at));
-  grab.setAttribute('aria-valuetext', workTimeHhmm(at));
+  grab.setAttribute('aria-valuetext', kanbanDurations.hhmm(at));
 }
 
 function workTimeSetTag(tag, from, to) {
   tag.style.left = `clamp(66px, ${workTimePct((from + to) / 2)}, calc(100% - 66px))`;
-  tag.firstChild.textContent = `${workTimeHhmm(from)} to ${workTimeHhmm(to)}`;
+  tag.firstChild.textContent = `${kanbanDurations.hhmm(from)} to ${kanbanDurations.hhmm(to)}`;
 }
 
 function workTimePlace(root) {
@@ -128,11 +127,11 @@ function workTimePlace(root) {
 function workTimeBarHtml(edit, key, ranges, i, dead) {
   const [r0, r1] = ranges[i];
   const name = edit.hoursLabel(key);
-  const said = `${workTimeHhmm(r0)} to ${workTimeHhmm(r1)}`;
+  const said = `${kanbanDurations.hhmm(r0)} to ${kanbanDurations.hhmm(r1)}`;
   const id = `${key}:${i}`;
   const on = workTimeUi.picked === id;
   const last = ranges.length === 1;
-  const grabs = [0, 1].map((end) => `<div class="wt-grab" role="slider" tabindex="0" aria-label="${name} range ${i + 1} ${end ? 'end' : 'start'}" aria-valuemin="0" aria-valuemax="1440" aria-valuenow="${ranges[i][end]}" aria-valuetext="${workTimeHhmm(ranges[i][end])}" data-wk="g:${id}:${end}" data-key="${key}" data-i="${i}" data-end="${end}" data-pl="grab:${ranges[i][end]}" ${dead ? 'aria-disabled="true"' : ''} ${workTimeAttrs()}></div>`).join('');
+  const grabs = [0, 1].map((end) => `<div class="wt-grab" role="slider" tabindex="0" aria-label="${name} range ${i + 1} ${end ? 'end' : 'start'}" aria-valuemin="0" aria-valuemax="1440" aria-valuenow="${ranges[i][end]}" aria-valuetext="${kanbanDurations.hhmm(ranges[i][end])}" data-wk="g:${id}:${end}" data-key="${key}" data-i="${i}" data-end="${end}" data-pl="grab:${ranges[i][end]}" ${dead ? 'aria-disabled="true"' : ''} ${workTimeAttrs()}></div>`).join('');
   const tag = on ? `<span class="wt-tag" data-pl="tag:${r0}:${r1}">${said}${key === 'usual' && last ? '' : workTimeButtonHtml('drop', `x:${id}`, '&times;', { data: { key, i }, label: `Remove ${name} ${said}`, dead, cls: 'wt-x-tag' })}</span>` : '';
   return `<div class="wt-bar${on ? ' on' : ''}" role="button" tabindex="0" aria-pressed="${on}" aria-label="${name} ${said}" data-wt="pick" data-wk="bar:${id}" data-key="${key}" data-i="${i}" data-pl="bar:${r0}:${r1}" ${workTimeAttrs()}></div>${grabs}${tag}`;
 }

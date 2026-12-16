@@ -105,8 +105,6 @@ const timeCalendarModule = (() => {
     return span.logs ? tcEdgeFields(line, span.edge, min) : null;
   }
 
-  const tcDayMinutes = (lines) => (Array.isArray(lines) ? lines : []).reduce((n, l) => n + l.logged + l.filled, 0);
-
   // A card's colour: one slot of the page's palette (--hash-a to --hash-h), the same every time; none for a note
   // about nothing.
   function tcColorSlot(target) {
@@ -183,7 +181,7 @@ const timeCalendarModule = (() => {
   }
 
   return {
-    tcSize, tcWindow, tcWindowStart, tcScale, tcLayout, tcUntimed, tcEdges, tcEdgeTarget, tcEdgeFields, tcSpans, tcSpanFields, tcDayMinutes, tcColorSlot,
+    tcSize, tcWindow, tcWindowStart, tcScale, tcLayout, tcUntimed, tcEdges, tcEdgeTarget, tcEdgeFields, tcSpans, tcSpanFields, tcColorSlot,
     tcDayChanged, tcWorkLines, tcLineDrag, tcLineDrop, tcLineKey, tcUsualHours, tcSayDay, tcSayBack, tcSayAdd, tcSayNote,
     TC_HOUR_PX: HOUR_PX, TC_STEP: STEP,
   };

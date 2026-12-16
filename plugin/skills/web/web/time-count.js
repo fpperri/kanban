@@ -147,7 +147,15 @@ const timeCountModule = (() => {
     return out;
   }
 
-  return { timeCountDay, timeRows, timeSplit };
+  // A day's counted lines in minutes: what was logged, what was filled, and both together.
+  function timeDayTotal(lines) {
+    const list = Array.isArray(lines) ? lines : [];
+    const logged = list.reduce((n, l) => n + l.logged, 0);
+    const filled = list.reduce((n, l) => n + l.filled, 0);
+    return { logged, filled, total: logged + filled };
+  }
+
+  return { timeCountDay, timeRows, timeSplit, timeDayTotal };
 })();
 
 if (typeof module !== 'undefined' && module.exports) {

@@ -263,3 +263,9 @@ test('split: ids are read as the board reads them, from a list or a set, and an 
   const none = t.timeSplit(rows, []);
   assert.deepStrictEqual([none.shown.length, none.outside], [0, { logged: 90, filled: 0 }]);
 });
+
+test('a day total adds the logged and the filled time of the counted lines', () => {
+  assert.deepStrictEqual(t.timeDayTotal([L('7', 30, 0), L('3', 15, 60), L('5', 0, 0)]), { logged: 45, filled: 60, total: 105 });
+  assert.deepStrictEqual(t.timeDayTotal([]), { logged: 0, filled: 0, total: 0 });
+  assert.deepStrictEqual(t.timeDayTotal(null), { logged: 0, filled: 0, total: 0 });
+});

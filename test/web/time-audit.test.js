@@ -173,17 +173,12 @@ test('a ledger entry carries what made the note need a look, for the tag beside 
   assert.deepStrictEqual(out.map((e) => e.why), [['no card', 'outside work time'], []]);
 });
 
-test('the day total adds what the counted lines say', () => {
-  const l = lines([note('7', '10:00', '30m'), note('3', '11:00'), note('5', '12:30', '15m')], { fill: 'open' });
-  assert.deepStrictEqual(audit.timeDayTotal(l), { logged: 45, filled: 60, total: 105 });
-});
-
 // ---------- what a save did to the day ----------
 
 test('a day goes from one total to another when a note is not counted, and keeps it when a note is fine', () => {
   const notes = [note('7', '09:00'), note('3', '10:00', '15m'), note('5', '11:00')];
   const o = opts({ fill: 'open', ranges: [[9 * 60, 12 * 60]] });
-  const before = audit.timeDayTotal(count.timeCountDay(notes, o));
+  const before = count.timeDayTotal(count.timeCountDay(notes, o));
   assert.strictEqual(before.total, 60 + 15 + 60);
   const ignored = audit.timeAfter(notes, notes[1], 'ignored', o);
   assert.deepStrictEqual([ignored.before, ignored.after], [135, 120 + 60]);

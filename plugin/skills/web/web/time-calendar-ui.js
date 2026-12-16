@@ -10,7 +10,7 @@
 //
 // This script reads app.js's and the other page scripts' globals at the moment it runs, never when it loads: $,
 // state, onPhoneLayout, isDragging, pendingDrops, openNotes, noteStartMin, noteChipRequest, noteUntimedRequest,
-// hourLinesCss, timeTargetLabel, timeUi, renderTimeView, and the time-*.js modules.
+// hourLinesCss, timeTargetLabel, timeUi, renderTimeView, and time-view.js's timeEl and the time-*.js modules.
 
 // What the part holds in this page: the board and range its window was made for, the first day showing, the day a
 // part was sent to that the window has gone to, the grid's scroll, the context of the last draw, the drag in
@@ -19,15 +19,6 @@
 const tcUi = { key: '', from: 0, seenDay: null, scrollTop: null, ctx: null, root: null, phone: null, drag: null, refocus: null, chain: Promise.resolve(), suppress: false };
 
 const TC_SCALE = kanbanTimeCalendar.tcScale();
-
-const tcEl = (tag, className, text) => {
-  const el = document.createElement(tag);
-  if (className) el.className = className;
-  if (text !== undefined) el.textContent = text;
-  return el;
-};
-
-const tcHhmm = (min) => kanbanDurations.hhmm(min);
 
 function tcTargetKey(note) {
   return note.target ? (kanbanIds.idKey(note.target) || String(note.target)) : '';
@@ -60,7 +51,7 @@ function tcOpenNote(note) {
 
 function tcLineEl(day, l, long) {
   const side = l.end ? 'end' : 'start';
-  const el = tcEl('div', `tc-line${l.end ? ' up' : ''}${l.moved ? ' moved' : ''}`);
+  const el = timeEl('div', `tc-line${l.end ? ' up' : ''}${l.moved ? ' moved' : ''}`);
   el.tabIndex = 0;
   el.dataset.line = `${day}:${l.i}:${l.end}`;
   el.dataset.holdsPoll = '';
@@ -70,16 +61,16 @@ function tcLineEl(day, l, long) {
   el.setAttribute('aria-valuemin', '0');
   el.setAttribute('aria-valuemax', '1440');
   el.setAttribute('aria-valuenow', String(l.min));
-  el.setAttribute('aria-valuetext', tcHhmm(l.min));
-  el.title = `Work time ${side} ${tcHhmm(l.min)}: drag it, or use the arrow keys, to change this day only`;
+  el.setAttribute('aria-valuetext', kanbanDurations.hhmm(l.min));
+  el.title = `Work time ${side} ${kanbanDurations.hhmm(l.min)}: drag it, or use the arrow keys, to change this day only`;
   el.style.top = `${TC_SCALE.yOf(l.min)}px`;
-  el.append(tcEl('span', 'tc-line-time', tcHhmm(l.min)));
+  el.append(timeEl('span', 'tc-line-time', kanbanDurations.hhmm(l.min)));
   return el;
 }
 
 function tcOffEls(off) {
   return off.map(([from, to]) => {
-    const el = tcEl('div', 'tc-off');
+    const el = timeEl('div', 'tc-off');
     el.style.top = `${TC_SCALE.yOf(from)}px`;
     el.style.height = `${TC_SCALE.span(from, to)}px`;
     return el;
@@ -87,9 +78,9 @@ function tcOffEls(off) {
 }
 
 function tcGhostEl(g) {
-  const el = tcEl('div', 'tc-ghost');
+  const el = timeEl('div', 'tc-ghost');
   el.style.top = `${TC_SCALE.yOf(g.min)}px`;
-  el.append(tcEl('span', 'tc-ghost-time', `usual ${tcHhmm(g.min)}`));
+  el.append(timeEl('span', 'tc-ghost-time', `usual ${kanbanDurations.hhmm(g.min)}`));
   return el;
 }
 
@@ -113,17 +104,17 @@ function tcFilledLabel(line, span, height) {
 
 function tcSpanEl(line, index, span, spanIndex, color) {
   const under = span.side === 'after' && span.from === line.start;
-  const el = tcEl('div', `tc-span ${span.side}${under ? ' tc-under' : ''}`);
+  const el = timeEl('div', `tc-span ${span.side}${under ? ' tc-under' : ''}`);
   const height = TC_SCALE.span(span.from, span.to);
   el.style.setProperty('--c', color);
   el.style.top = `${TC_SCALE.yOf(span.from)}px`;
   el.style.height = `${height}px`;
   el.dataset.tie = String(index);
-  el.title = `${tcNoteName(line.note)}, filled ${tcHhmm(span.from)} to ${tcHhmm(span.to)}${span.logs ? ': drag its far edge to log it' : ''}`;
+  el.title = `${tcNoteName(line.note)}, filled ${kanbanDurations.hhmm(span.from)} to ${kanbanDurations.hhmm(span.to)}${span.logs ? ': drag its far edge to log it' : ''}`;
   const label = tcFilledLabel(line, span, height - (under ? 20 : 0));
-  if (label) el.append(tcEl('span', 'tc-span-label', label));
+  if (label) el.append(timeEl('span', 'tc-span-label', label));
   if (span.logs) {
-    const handle = tcEl('span', `tc-span-handle ${span.side === 'before' ? 'top' : 'bottom'}`);
+    const handle = timeEl('span', `tc-span-handle ${span.side === 'before' ? 'top' : 'bottom'}`);
     handle.dataset.lineIndex = String(index);
     handle.dataset.span = String(spanIndex);
     el.append(handle);
@@ -134,7 +125,7 @@ function tcSpanEl(line, index, span, spanIndex, color) {
 function tcNoteEl(item, index, work) {
   const { line } = item;
   const note = line.note;
-  const el = tcEl('div', `tc-note np-trigger${item.mark ? ' tc-mark' : ''}${work && line.outside ? ' tc-out' : ''}`);
+  const el = timeEl('div', `tc-note np-trigger${item.mark ? ' tc-mark' : ''}${work && line.outside ? ' tc-out' : ''}`);
   el.tabIndex = 0;
   el.setAttribute('role', 'button');
   if (item.height < 30) el.classList.add('tc-chip');
@@ -150,17 +141,17 @@ function tcNoteEl(item, index, work) {
   el.style.width = `calc(100% / ${item.lanes} - 4px)`;
   const from = line.start;
   const to = from + (item.mark ? 0 : line.logged);
-  const when = item.mark || !line.logged ? tcHhmm(from) : `${tcHhmm(from)}–${tcHhmm(to)}`;
+  const when = item.mark || !line.logged ? kanbanDurations.hhmm(from) : `${kanbanDurations.hhmm(from)}–${kanbanDurations.hhmm(to)}`;
   el.title = `${when} · ${tcNoteName(note)}${item.mark ? ' (marks the card: no time of its own)' : ''}${work && line.outside ? '. Outside work time.' : ''}\n${note.note}`;
   el.setAttribute('aria-label', `${when}, ${tcNoteName(note)}: ${note.note}`);
-  const words = tcEl('span', 'tc-words');
-  if (item.mark) words.append(tcEl('span', 'tc-glyph', '◆'), ' ');
-  words.append(tcEl('span', 'tc-time', tcHhmm(from)), ' ', tcEl('span', 'tc-name', tcNoteName(note)));
-  if (!item.mark && line.logged) words.append(' ', tcEl('span', 'tc-len', kanbanDurations.formatDuration(line.logged)));
+  const words = timeEl('span', 'tc-words');
+  if (item.mark) words.append(timeEl('span', 'tc-glyph', '◆'), ' ');
+  words.append(timeEl('span', 'tc-time', kanbanDurations.hhmm(from)), ' ', timeEl('span', 'tc-name', tcNoteName(note)));
+  if (!item.mark && line.logged) words.append(' ', timeEl('span', 'tc-len', kanbanDurations.formatDuration(line.logged)));
   el.append(words);
   if (kanbanTimeCalendar.tcEdges(line)) {
     for (const edge of ['top', 'bottom']) {
-      const handle = tcEl('span', `tc-handle ${edge}`);
+      const handle = timeEl('span', `tc-handle ${edge}`);
       handle.dataset.edge = edge === 'top' ? 'start' : 'end';
       el.append(handle);
     }
@@ -170,7 +161,7 @@ function tcNoteEl(item, index, work) {
 
 function tcUntimedEl(line, index) {
   const note = line.note;
-  const el = tcEl('button', 'tc-untimed-note np-trigger', `${note.target ? `#${tcTargetKey(note)}` : 'no card'} ${line.logged ? kanbanDurations.formatDuration(line.logged) : ''}`.trim());
+  const el = timeEl('button', 'tc-untimed-note np-trigger', `${note.target ? `#${tcTargetKey(note)}` : 'no card'} ${line.logged ? kanbanDurations.formatDuration(line.logged) : ''}`.trim());
   el.type = 'button';
   el.dataset.keepsSelection = '';
   el.dataset.noteFile = note.file;
@@ -184,24 +175,24 @@ function tcUntimedEl(line, index) {
 function tcHeadEl(ctx, day, workOn) {
   const parts = kanbanTimeRange.timeDayParts(day);
   const lines = ctx.linesByDay[day] || [];
-  const head = tcEl('div', `tc-dayhead${day === ctx.today ? ' tc-now' : ''}`);
+  const head = timeEl('div', `tc-dayhead${day === ctx.today ? ' tc-now' : ''}`);
   head.dataset.day = day;
-  const open = tcEl('button', 'tc-day');
+  const open = timeEl('button', 'tc-day');
   open.type = 'button';
   open.dataset.day = day;
   open.dataset.keepsSelection = '';
   open.title = `${kanbanTimeRange.timeDayLong(day, true)}: open this day in Audit`;
-  open.append(tcEl('span', 'tc-wd', parts.weekday), tcEl('span', 'tc-dn', parts.date));
+  open.append(timeEl('span', 'tc-wd', parts.weekday), timeEl('span', 'tc-dn', parts.date));
   head.append(open);
-  const minutes = kanbanTimeCalendar.tcDayMinutes(lines);
-  head.append(tcEl('span', 'tc-total', minutes ? kanbanTimeModel.timeHours(minutes) : ''));
+  const minutes = kanbanTimeCount.timeDayTotal(lines).total;
+  head.append(timeEl('span', 'tc-total', minutes ? kanbanTimeModel.timeHours(minutes) : ''));
   if (workOn) {
     const ranges = ctx.rangesOf(day);
     if (kanbanTimeCalendar.tcDayChanged(ctx.workTime, day)) {
-      const tag = tcEl('span', 'tc-changed');
+      const tag = timeEl('span', 'tc-changed');
       tag.title = 'Only this day is changed. Your usual hours are the same.';
-      tag.append(tcEl('span', 'tc-tag', 'changed'), ' ');
-      const undo = tcEl('button', 'tc-undo', 'Undo');
+      tag.append(timeEl('span', 'tc-tag', 'changed'), ' ');
+      const undo = timeEl('button', 'tc-undo', 'Undo');
       undo.type = 'button';
       undo.dataset.day = day;
       undo.dataset.keepsSelection = '';
@@ -209,7 +200,7 @@ function tcHeadEl(ctx, day, workOn) {
       tag.append(undo);
       head.append(tag);
     } else if (!ranges.length) {
-      const add = tcEl('button', 'tc-add', '+ hours');
+      const add = timeEl('button', 'tc-add', '+ hours');
       add.type = 'button';
       add.dataset.day = day;
       add.dataset.keepsSelection = '';
@@ -219,7 +210,7 @@ function tcHeadEl(ctx, day, workOn) {
   }
   const untimed = kanbanTimeCalendar.tcUntimed(lines);
   if (untimed.length) {
-    const box = tcEl('div', 'tc-untimed');
+    const box = timeEl('div', 'tc-untimed');
     for (const line of untimed) box.append(tcUntimedEl(line, lines.indexOf(line)));
     head.append(box);
   }
@@ -227,7 +218,7 @@ function tcHeadEl(ctx, day, workOn) {
 }
 
 function tcColEl(ctx, day, workOn) {
-  const col = tcEl('div', `tc-col${day === ctx.today ? ' tc-today' : ''}`);
+  const col = timeEl('div', `tc-col${day === ctx.today ? ' tc-today' : ''}`);
   col.dataset.day = day;
   col.style.height = `${TC_SCALE.total}px`;
   col.style.backgroundImage = hourLinesCss(TC_SCALE, 'var(--line-soft)');
@@ -241,9 +232,9 @@ function tcColEl(ctx, day, workOn) {
   }
   for (const item of kanbanTimeCalendar.tcLayout(lines, TC_SCALE)) col.append(tcNoteEl(item, lines.indexOf(item.line), workOn));
   if (day === ctx.today && ctx.now !== null) {
-    const now = tcEl('div', 'tc-nowline');
+    const now = timeEl('div', 'tc-nowline');
     now.style.top = `${TC_SCALE.yOf(ctx.now)}px`;
-    now.title = `Now, ${tcHhmm(ctx.now)}`;
+    now.title = `Now, ${kanbanDurations.hhmm(ctx.now)}`;
     col.append(now);
   }
   return col;
@@ -286,13 +277,13 @@ function renderTimeCalendar(container, ctx) {
   const page = tcWindowOf(ctx, phone);
   const workOn = ctx.rangesOf(page.days[0] || ctx.today) !== null;
 
-  const root = tcEl('div', 'tc');
+  const root = timeEl('div', 'tc');
   root.dataset.keepsSelection = '';
   tcUi.root = root;
 
-  const tools = tcEl('div', 'tc-tools');
+  const tools = timeEl('div', 'tc-tools');
   const step = (cls, label, text, to) => {
-    const b = tcEl('button', `cal-nav ${cls}`, text);
+    const b = timeEl('button', `cal-nav ${cls}`, text);
     b.type = 'button';
     b.setAttribute('aria-label', label);
     b.title = label;
@@ -304,28 +295,28 @@ function renderTimeCalendar(container, ctx) {
   tools.append(step('tc-prev', phone ? 'Day before' : 'Earlier days', '‹', page.prev));
   const first = page.days[0];
   const last = page.days[page.days.length - 1];
-  tools.append(tcEl('span', 'tc-range', !first ? 'No days' : first === last ? kanbanTimeRange.timeDayLong(first, true) : `${kanbanTimeRange.timeDayLong(first)} to ${kanbanTimeRange.timeDayLong(last, true)}`));
+  tools.append(timeEl('span', 'tc-range', !first ? 'No days' : first === last ? kanbanTimeRange.timeDayLong(first, true) : `${kanbanTimeRange.timeDayLong(first)} to ${kanbanTimeRange.timeDayLong(last, true)}`));
   tools.append(step('tc-next', phone ? 'Day after' : 'Later days', '›', page.next));
-  const legend = tcEl('span', 'tv-legend');
-  legend.append(tcEl('i', 'tv-swatch tv-bar-logged'), ' logged with a duration ', tcEl('i', 'tv-swatch tv-bar-filled'), ' filled from the gap until the next note');
+  const legend = timeEl('span', 'tv-legend');
+  legend.append(timeEl('i', 'tv-swatch tv-bar-logged'), ' logged with a duration ', timeEl('i', 'tv-swatch tv-bar-filled'), ' filled from the gap until the next note');
   tools.append(legend);
   root.append(tools);
   if (workOn) {
-    const hint = tcEl('p', 'tc-hint');
-    hint.append('Drag a red line to change ', tcEl('b', '', 'that day only'), '. The hours that repeat every week are in Settings.');
+    const hint = timeEl('p', 'tc-hint');
+    hint.append('Drag a red line to change ', timeEl('b', '', 'that day only'), '. The hours that repeat every week are in Settings.');
     root.append(hint);
   }
 
-  const scroll = tcEl('div', 'tc-scroll');
+  const scroll = timeEl('div', 'tc-scroll');
   scroll.style.setProperty('--n', String(page.days.length));
-  const head = tcEl('div', 'tc-head');
-  head.append(tcEl('span', 'tc-corner'));
+  const head = timeEl('div', 'tc-head');
+  head.append(timeEl('span', 'tc-corner'));
   for (const day of page.days) head.append(tcHeadEl(ctx, day, workOn));
-  const body = tcEl('div', 'tc-body');
-  const gutter = tcEl('div', 'tc-gutter');
+  const body = timeEl('div', 'tc-body');
+  const gutter = timeEl('div', 'tc-gutter');
   gutter.style.height = `${TC_SCALE.total}px`;
   for (let h = 1; h < 24; h++) {
-    const label = tcEl('span', 'tc-hour', tcHhmm(h * 60));
+    const label = timeEl('span', 'tc-hour', kanbanDurations.hhmm(h * 60));
     label.style.top = `${TC_SCALE.top(h)}px`;
     gutter.append(label);
   }
@@ -497,9 +488,9 @@ function tcOnDown(e) {
 
 function tcLabelAt(d, min) {
   let label = d.col.querySelector('.tc-drag-label');
-  if (!label) { label = tcEl('div', 'tc-drag-label'); d.col.append(label); }
+  if (!label) { label = timeEl('div', 'tc-drag-label'); d.col.append(label); }
   label.style.top = `${TC_SCALE.yOf(min)}px`;
-  label.textContent = tcHhmm(min);
+  label.textContent = kanbanDurations.hhmm(min);
 }
 
 function tcOnMove(e) {
@@ -518,8 +509,8 @@ function tcMoveLine(d, min) {
   const at = d.now[d.i][d.end];
   d.el.style.top = `${TC_SCALE.yOf(at)}px`;
   d.el.setAttribute('aria-valuenow', String(at));
-  d.el.setAttribute('aria-valuetext', tcHhmm(at));
-  d.el.firstChild.textContent = tcHhmm(at);
+  d.el.setAttribute('aria-valuetext', kanbanDurations.hhmm(at));
+  d.el.firstChild.textContent = kanbanDurations.hhmm(at);
   d.el.classList.add('drag');
   const work = kanbanTimeCalendar.tcWorkLines(d.now, d.usual, true);
   d.el.classList.toggle('moved', !d.usual.flat().includes(at));
