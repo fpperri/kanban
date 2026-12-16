@@ -235,3 +235,20 @@ test('the Time view\'s saves tell the editor, so it is drawn again after an Undo
   await settle(page);
   assert.deepStrictEqual(heard, [['saved', undefined]]);
 });
+
+test('the docs name the browser key of the look and the files of the editor the page loads', () => {
+  const { read } = require('./helpers/doc-text');
+  const time = read('plugin', 'skills', 'web', 'references', 'time.md');
+  const internals = read('plugin', 'skills', 'web', 'references', 'internals.md');
+  const seen = {};
+  const storage = { getItem: (k) => (k in seen ? seen[k] : null), setItem: (k, v) => { seen[k] = v; }, removeItem: (k) => { delete seen[k]; } };
+  require('../../plugin/skills/web/web/work-time-edit').hoursLookSave(storage, 'plan', 'strip');
+  const [key] = Object.keys(seen);
+  assert.ok(time.includes(`\`${key.replace(/^kanban\.plan\./, '')}\``), `time.md names ${key}`);
+  assert.strictEqual(seen[key], 'strip');
+  const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', '..', 'plugin', 'skills', 'web', 'web', 'app.html'), 'utf8');
+  for (const file of ['work-time-edit.js', 'work-time-ui.js']) {
+    assert.ok(internals.includes(`\`${file}\``), `internals.md names ${file}`);
+    assert.ok(html.includes(`<script src="/${file}"></script>`), `app.html loads ${file}`);
+  }
+});

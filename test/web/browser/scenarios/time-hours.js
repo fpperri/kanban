@@ -141,6 +141,7 @@ module.exports = {
     check('+ range on the usual hours adds an hour after the last range, and the form becomes a list of ranges', await waitFile(usualIs('09:00-12:00, 13:00-17:00, 18:00-19:00')) && await waitFor(`${count('.wt-row [data-quick]')}===0&&!!${field('Usual hours range 3 ends')}`, 3000));
     await clickOn(`${EDITOR} button[aria-label="Remove Usual hours range 3"]`);
     check('a range of the list goes with its ×', await waitFile(usualIs('09:00-12:00, 13:00-17:00')) && await waitFor(`!${field('Usual hours range 3 ends')}&&!!${field('Work starts')}`, 3000));
+    await ev(`document.querySelector('${EDITOR} .wt-box').scrollIntoView({block:'start'})`);
     await page.shot('steps');
 
     // --- hours from an earlier week: past weeks stay -----------------------------------------------------------
@@ -173,11 +174,13 @@ module.exports = {
     check('Week strip draws a row for Usual and one for each weekday, a bar for each range', await waitFor(`${count('.wt-track')}===8&&${count('.wt-bar')}===2+5*2`, 3000), await ev(count('.wt-bar')));
     check('the look is kept in the browser', await ev(`localStorage.getItem(${JSON.stringify(KEY)})`) === 'strip');
     check('both looks are the same hours: the strip shows the usual hours the steps wrote', await ev(`document.querySelector('${EDITOR} ${bar('usual', 1)}').getAttribute('aria-label')`) === 'Usual hours 13:00 to 16:30');
+    await ev(`document.querySelector('${EDITOR} .wt-box').scrollIntoView({block:'start'})`);
     await page.shot('strip');
     check('after a reload the gear opens on the strip', await reopen(null) && await ev(pressed('[data-wt="look"][data-v="strip"]')) && await ev(count('.wt-track')) === 8);
     check('Saturday and Sunday are off: a row with no bar', await ev(`[...document.querySelectorAll('${EDITOR} .wt-srow[data-row="6"] .wt-bar, ${EDITOR} .wt-srow[data-row="0"] .wt-bar')].length`) === 0);
 
     await clickOn(`${EDITOR} ${bar(5, 0)}`);
+    await ev(`document.querySelector('${EDITOR} .wt-box').scrollIntoView({block:'start'})`);
     await page.shot('picked');
     check('a click on a bar opens its two times over it, with a ×', await waitFor(`${shown(`${EDITOR} .wt-tag`)}`, 2000) && await ev(`document.querySelector('${EDITOR} .wt-tag').firstChild.textContent`) === '09:00 to 12:00' && await ev(`!!document.querySelector('${EDITOR} .wt-tag .wt-x-tag')`));
     await clickOn(`${EDITOR} .wt-tag .wt-x-tag`);
@@ -200,6 +203,14 @@ module.exports = {
     check('a weekday with hours of its own has Back to usual hours under its row', await ev(count('.wt-back .wt-link')) === 1);
     await clickOn(`${EDITOR} .wt-back .wt-link`);
     check('it puts the weekday back on the usual hours', await waitFile((f) => !f.includes('fri:')) && await waitFor(`${count('.wt-back')}===0`, 3000));
+
+    await ev(`document.querySelector('${EDITOR} ${bar(2, 0)}').focus()`);
+    await key('Enter');
+    check('Enter on a focused bar picks it, like a click', await waitFor(`${count('.wt-tag')}===1`, 2000));
+    await key('Escape');
+    check('Escape lets go of the pick and leaves the gear open', await waitFor(`${count('.wt-tag')}===0`, 2000) && await ev(SHEET_UP));
+    check('a bar is a button with its hours in its name, a red end a slider with its time', await ev(`document.querySelector('${EDITOR} ${bar(2, 0)}').getAttribute('aria-label')`) === 'Every Tuesday 09:00 to 12:00'
+      && await ev(`document.querySelector('${EDITOR} ${grab(2, 0, 0)}').getAttribute('role')`) === 'slider');
 
     // the usual hours keep one range
     await clickOn(`${EDITOR} ${bar('usual', 1)}`);
@@ -260,6 +271,7 @@ module.exports = {
     await touch('.prefs-menu-item[data-page="board:time"]');
     check('phone: the strip is drawn inside the sheet, which does not scroll sideways', await waitFor(`${count('.wt-track')}===8`, 3000) && await ev(`(()=>{const p=document.getElementById('prefs-board-page');return p.scrollWidth<=p.clientWidth+1})()`));
     check('phone: a red end is a finger wide', await ev(`document.querySelector('${EDITOR} ${grab('usual', 0, 1)}').getBoundingClientRect().width`) >= 28);
+    await ev(`document.querySelector('${EDITOR} .wt-box').scrollIntoView({block:'start'})`);
     await page.shot('phone-strip');
     await touch(`${EDITOR} ${bar(2, 0)}`);
     check('phone: a tap on a bar shows its times and ×', await waitFor(`${count('.wt-tag')}===1`, 2000));
@@ -268,6 +280,7 @@ module.exports = {
     await touch(`${EDITOR} [data-wt="look"][data-v="steps"]`);
     check('phone: Steps are drawn too, and the page still does not scroll sideways', await waitFor(`${count('.wt-time')}>=2`, 3000) && await ev(`(()=>{const p=document.getElementById('prefs-board-page');return p.scrollWidth<=p.clientWidth+1})()`));
     check('phone: a time field is a finger tall', await ev(`document.querySelector('${EDITOR} .wt-time').getBoundingClientRect().height`) >= 36);
+    await ev(`document.querySelector('${EDITOR} .wt-box').scrollIntoView({block:'start'})`);
     await page.shot('phone-steps');
   },
 };

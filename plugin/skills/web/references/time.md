@@ -40,6 +40,10 @@ The parts are listed in the order Summary, Calendar, Audit, and any other after 
 
 `ctx.save` has the three saves a part makes, each answering true or false: `note(note, changes, message)` (a `PATCH /api/notes` with the note's reference), `workDay(day, ranges, message)` and `workHours(entry, message)` (`POST /api/work-time`). A save that goes through is drawn again and shows a toast with **Undo**, which sends the opposite request (it puts back `audit: fine` that the change dropped, and the week the entry replaced) and says Undone. A save the server refuses shows its message, reloads the board and offers no Undo.
 
+## The hours editor in the gear
+
+Under the Work time switch the gear draws the usual hours (`web/work-time-ui.js`, rules in `web/work-time-edit.js`). Every change posts `{ from, usual, days, own, version }` with `from` the Monday of the week the page is on, through the same `ctx.save.workHours` a part uses (the page's `timeSaves()`), so it is said with an Undo and refused in the same words. The look, `steps` or `strip`, is kept per board in the browser as the preference `work-time.look` (absent means `steps`).
+
 ## Draws
 
 The poll does not draw over a field of the view that has the focus, or text selected in it; the view is drawn when the field is left. A click inside the view always draws.
