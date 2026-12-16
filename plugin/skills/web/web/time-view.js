@@ -263,7 +263,7 @@ function timeCellEl(tag, cell, extra) {
 
 function timeSummaryMarkdown(ctx) {
   const summary = kanbanTimeModel.timeSummary(ctx.days, ctx.split);
-  const looks = kanbanTimeModel.timeLooks(ctx.days, ctx.linesByDay, ctx.shown);
+  const looks = kanbanTimeAudit.timeLooks(ctx.days, ctx.linesByDay, ctx.shown);
   return kanbanTimeModel.timeMarkdown(summary, {
     title: `Time, ${kanbanTimeRange.timeRangeLabel(timeUi.range, groupsList())}`,
     dayLabel: (day) => kanbanTimeRange.timeDayLong(day),
@@ -353,7 +353,7 @@ function renderTimeSummary(container, ctx) {
   wrap.append(table);
   container.append(wrap);
 
-  const looks = kanbanTimeModel.timeLooks(ctx.days, ctx.linesByDay, ctx.shown);
+  const looks = kanbanTimeAudit.timeLooks(ctx.days, ctx.linesByDay, ctx.shown);
   if (looks.length) {
     const box = timeSumEl('div', 'tv-looks');
     box.append(timeSumEl('div', 'tv-looks-head', `Needs a look · ${looks.length}`));

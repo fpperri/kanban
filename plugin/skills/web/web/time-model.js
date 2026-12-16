@@ -1,6 +1,6 @@
 'use strict';
 // What the Time view's Summary shows, pure: which rows a filter leaves, the totals of the rows left per day
-// and for the range, the notes that need a look, the cell's words and the table as Markdown. The count comes
+// and for the range, the cell's words and the table as Markdown. The count comes
 // first and the filter after it (time-count.js): hiding a row takes its hours with it and hands them to no
 // one, and the hours that go are said as the hours outside the selection. Same dual-environment pattern as
 // ids.js: loaded as a plain <script> in the browser (one global, window.kanbanTimeModel) AND required
@@ -65,28 +65,7 @@ const timeModelModule = (() => {
     return logged && filled ? `${logged} + ${filled}` : logged || filled;
   }
 
-  // The notes that need a look among the lines of the days, in day and time order: one at no card (loose) and
-  // one a work time leaves out (the timed note that does not lie wholly inside its day's ranges). A note
-  // marked fine has had its warnings dismissed and is left out; an ignored note is no line at all. Lines of a
-  // target not in `shown` (a Set of keys, null for every target) are left out as their row is. [{ day, line, why }].
-  function timeLooks(days, linesByDay, shown) {
-    const out = [];
-    for (const day of days) {
-      for (const line of (linesByDay && linesByDay[day]) || []) {
-        if (line.note && line.note.audit === 'fine') continue;
-        const raw = line.note ? line.note.target : '';
-        const target = raw === undefined || raw === null || raw === '' ? '' : keyOf(String(raw).trim());
-        if (shown && !shown.has(target)) continue;
-        const why = [];
-        if (target === '') why.push('no card');
-        if (line.outside) why.push('outside work time');
-        if (why.length) out.push({ day, line, why });
-      }
-    }
-    return out;
-  }
-
-  // One look in words: `Wed 16 Dec 03:45 · #9 Replace the flaky vendor sdk · outside work time`; a note with no card
+  // One look in words (time-audit.js timeLooks): `Wed 16 Dec 03:45 · #9 Replace the flaky vendor sdk · outside work time`; a note with no card
   // shows its first words where the reason would be, as the reason is plain from its row.
   // `targetLabel(target)` names the card or group, '' for the loose notes.
   function timeLookText(look, targetLabel) {
@@ -127,7 +106,7 @@ const timeModelModule = (() => {
     return `${lines.join('\n')}\n`;
   }
 
-  return { timeHours, timeShownTargets, timeFilterSignature, timeSummary, timeCellText, timeLooks, timeLookText, timeMarkdown };
+  return { timeHours, timeShownTargets, timeFilterSignature, timeSummary, timeCellText, timeLookText, timeMarkdown };
 })();
 
 if (typeof module !== 'undefined' && module.exports) {

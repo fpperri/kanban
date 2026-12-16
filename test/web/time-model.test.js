@@ -2,6 +2,7 @@ const { test } = require('node:test');
 const assert = require('node:assert');
 const count = require('../../plugin/skills/web/web/time-count');
 const m = require('../../plugin/skills/web/web/time-model');
+const audit = require('../../plugin/skills/web/web/time-audit');
 
 const kindOf = (t) => (t === 'I2' ? 'group' : 'card');
 const note = (target, at, duration, extra = {}) => ({ target, at, duration: duration || null, by: '@human', audit: null, ...extra });
@@ -100,37 +101,6 @@ test('a cell reads logged time, filled time or both, and nothing for none', () =
   assert.strictEqual(m.timeCellText({ logged: 90, filled: 45 }), '1h30m + 45m filled');
 });
 
-test('the notes that need a look: one about no card and one outside work time, each once, in day order', () => {
-  const l = {
-    '2026-12-14': lines([note('3', '09:00', '1h'), note('', '10:00', '30m'), note('7', '03:45', '15m')]),
-    '2026-12-15': lines([note('9', '18:00', '1h'), note('', '18:30', '15m')]),
-  };
-  const looks = m.timeLooks(DAYS, l, null);
-  assert.deepStrictEqual(looks.map((k) => [k.day, k.line.note.at, k.why]), [
-    ['2026-12-14', '03:45', ['outside work time']],
-    ['2026-12-14', '10:00', ['no card']],
-    ['2026-12-15', '18:00', ['outside work time']],
-    ['2026-12-15', '18:30', ['no card', 'outside work time']],
-  ]);
-});
-
-test('a note marked fine has its warnings dismissed, and an ignored one is no line at all', () => {
-  const l = { '2026-12-14': lines([note('', '10:00', '30m', { audit: 'fine' }), note('', '11:00', '30m', { audit: 'ignored' }), note('7', '03:45', '15m', { audit: 'fine' })]) };
-  assert.deepStrictEqual(m.timeLooks(DAYS, l, null), []);
-});
-
-test('with work time off nothing is outside, so only the loose notes need a look', () => {
-  const l = { '2026-12-14': count.timeCountDay([note('7', '03:45', '15m'), note('', '10:00', '30m')], { ranges: null }) };
-  assert.deepStrictEqual(m.timeLooks(DAYS, l, null).map((k) => k.why), [['no card']]);
-});
-
-test('the looks follow the rows a filter leaves', () => {
-  const l = { '2026-12-14': lines([note('', '10:00', '30m'), note('7', '03:45', '15m')]) };
-  assert.strictEqual(m.timeLooks(DAYS, l, new Set(['7'])).length, 1);
-  assert.strictEqual(m.timeLooks(DAYS, l, new Set(['3'])).length, 0);
-  assert.strictEqual(m.timeLooks(DAYS, l, new Set([''])).length, 1);
-});
-
 function markdownOf(summary, extra = {}) {
   return m.timeMarkdown(summary, {
     title: 'Time, Mon 14 Dec to Sun 20 Dec 2026',
@@ -197,12 +167,12 @@ test('the same filter has the same signature, another has another', () => {
 
 test('a look reads as when, which card and why; a note with no card shows its first words instead of the reason', () => {
   const l = { '2026-12-14': lines([note('9', '03:45', '15m', { note: 'vm patch window confirmed' }), note('', '10:00', '30m', { note: 'standup ran long and then some more words here' })]) };
-  const [outside, loose] = m.timeLooks(DAYS, l, null);
+  const [outside, loose] = audit.timeLooks(DAYS, l, null);
   assert.strictEqual(m.timeLookText(outside, (t) => `#${t} Replace the flaky vendor sdk`), 'Mon 14 Dec 03:45 · #9 Replace the flaky vendor sdk · outside work time');
   assert.strictEqual(m.timeLookText(loose), 'Mon 14 Dec 10:00 · no card · "standup ran long and then some…"');
 });
 
 test('a loose note outside work time says that too', () => {
   const l = { '2026-12-14': lines([note('', '03:45', '15m', { note: 'oops' })]) };
-  assert.strictEqual(m.timeLookText(m.timeLooks(DAYS, l, null)[0]), 'Mon 14 Dec 03:45 · no card · outside work time, "oops"');
+  assert.strictEqual(m.timeLookText(audit.timeLooks(DAYS, l, null)[0]), 'Mon 14 Dec 03:45 · no card · outside work time, "oops"');
 });
