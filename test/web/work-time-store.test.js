@@ -477,3 +477,58 @@ test('only POST reaches the route', () => {
   const b = board();
   for (const method of ['GET', 'PUT', 'PATCH', 'DELETE']) assert.strictEqual(b.route(method, '/api/work-time', {}), null, method);
 });
+
+// --- files written in other styles ------------------------------------------------------
+
+test('changed: and hours: written in flow style are read, and a save keeps what they hold', () => {
+  const b = board({ file: 'changed: {2026-12-17: none, "2026-12-18": "09:00-12:00"}\nhours: [{from: 2026-11-02, usual: "08:00-16:00", days: [mon, tue], tue: "09:00-12:00"}]\n' });
+  assert.deepStrictEqual(hours(b).changed, { '2026-12-17': [], '2026-12-18': AM });
+  assert.deepStrictEqual(hours(b).hours, [{ from: '2026-11-02', usual: [[480, 960]], days: [1, 2], own: { 2: AM } }]);
+  post(b, { day: '2026-12-19', ranges: null });
+  assert.strictEqual(b.file(), 'changed: {2026-12-17: none, "2026-12-18": "09:00-12:00"}\nhours: [{from: 2026-11-02, usual: "08:00-16:00", days: [mon, tue], tue: "09:00-12:00"}]\n', 'a save that changes nothing writes nothing');
+  post(b, { day: '2026-12-19', ranges: [] });
+  assert.deepStrictEqual(hours(b).changed, { '2026-12-17': [], '2026-12-18': AM, '2026-12-19': [] });
+  post(b, { from: '2026-12-14', usual: AM, days: [1], own: {} });
+  assert.deepStrictEqual(hours(b).hours.map((e) => [e.from, e.usual]), [['2026-11-02', [[480, 960]]], ['2026-12-14', AM]]);
+  assert.deepStrictEqual(hours(b).hours[0].own, { 2: AM });
+});
+
+test('a flow-style entry list on several lines is read and kept the same way', () => {
+  const b = board({ file: 'hours: [\n  {from: 2026-11-02, usual: "08:00-16:00"},\n  {from: 2026-12-07, usual: "09:00-17:00"}\n]\n' });
+  assert.deepStrictEqual(hours(b).hours.map((e) => e.from), ['2026-11-02', '2026-12-07']);
+  post(b, { from: '2026-12-14', usual: AM });
+  assert.deepStrictEqual(hours(b).hours.map((e) => e.from), ['2026-11-02', '2026-12-07', '2026-12-14']);
+});
+
+test('a flow value that cannot be read is not rewritten: the save is refused and the file is untouched', () => {
+  const file = 'changed: {2026-12-17: none\nhours: []\n';
+  const b = board({ file });
+  const refused = post(b, { day: '2026-12-18', ranges: AM });
+  assert.strictEqual(refused.status, 409);
+  assert.match(refused.body.error, /changed/);
+  assert.strictEqual(b.file(), file);
+});
+
+test('a file that starts with a byte order mark is read, and a save keeps the mark and adds no second hours:', () => {
+  const file = '\uFEFFhours:\r\n  - from: 2026-11-02\r\n    usual: "07:00-15:00"\r\n';
+  const b = board({ file });
+  assert.deepStrictEqual(hours(b).hours, [{ from: '2026-11-02', usual: [[420, 900]], days: [1, 2, 3, 4, 5], own: {} }]);
+  post(b, { from: '2026-12-14', usual: [[540, 1020]] });
+  const out = b.file();
+  assert.ok(out.startsWith('\uFEFFhours:\r\n'));
+  assert.strictEqual(out.match(/hours:/g).length, 1);
+  assert.deepStrictEqual(hours(b).hours.map((e) => [e.from, e.usual]), [['2026-11-02', [[420, 900]]], ['2026-12-14', [[540, 1020]]]]);
+});
+
+test('a days list in block style is read, and a save for the same week leaves one valid days line', () => {
+  const b = board({ file: 'hours:\n  - from: 2026-12-14\n    usual: "09:00-12:00"\n    days:\n      - mon\n      - tue\n    label: x\n' });
+  assert.deepStrictEqual(hours(b).hours[0].days, [1, 2]);
+  post(b, { from: '2026-12-14', usual: AM, days: [1, 2, 3] });
+  assert.strictEqual(b.file(), 'hours:\n  - from: 2026-12-14\n    usual: "09:00-12:00"\n    days: [mon, tue, wed]\n    label: x\n');
+  assert.deepStrictEqual(hours(b).hours[0].days, [1, 2, 3]);
+});
+
+test('a days list in block style at the key\'s own column, with a comment after the key, is read', () => {
+  const b = board({ file: 'hours:\n- from: 2026-12-14\n  usual: "09:00-12:00"\n  days:   # three\n  - mon\n  - wed\n  - fri\n' });
+  assert.deepStrictEqual(hours(b).hours[0].days, [1, 3, 5]);
+});

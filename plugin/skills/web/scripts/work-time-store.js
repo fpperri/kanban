@@ -110,6 +110,14 @@ function readEntry(span) {
     if (name === 'from' || name === 'usual' || name === 'days' || NAMES.includes(name)) {
       fields[name] = m[2];
       keys.push(k);
+      if (name === 'days' && (m[2].trim() === '' || m[2].trim()[0] === '#')) {
+        const items = [];
+        for (let j = k + 1; j < span.length; j++) {
+          const item = /^\s*-\s+(\S.*)$/.exec(span[j]);
+          if (item) { items.push(scalar(item[1])); keys.push(j); } else if (!/^\s*(#.*)?$/.test(span[j])) break;
+        }
+        fields.days = `[${items.join(', ')}]`;
+      }
     }
   });
   const from = 'from' in fields ? parseDay(scalar(fields.from)) : null;
@@ -132,17 +140,125 @@ function readEntry(span) {
   };
 }
 
+// ---------- flow style ----------
+
+// A flow value (`{a: b}`, `[a, b]`, quoted or plain scalars) read from the start of `text`: { value, used }, null when
+// it does not close or does not read. Scalars stay text.
+function parseFlow(text) {
+  let i = 0;
+  const blank = () => { while (i < text.length && /\s/.test(text[i])) i++; };
+  const quotedText = () => {
+    const q = text[i];
+    let out = '';
+    for (i++; i < text.length; i++) {
+      if (text[i] === '\\' && q === '"' && i + 1 < text.length) { out += text[i + 1]; i++; continue; }
+      if (text[i] === q) { i++; return out; }
+      out += text[i];
+    }
+    throw new Error('open quote');
+  };
+  const plain = (stops) => {
+    const from = i;
+    while (i < text.length && !stops.includes(text[i]) && !(text[i] === ':' && /[\s]/.test(text[i + 1] || ' ')) && text[i] !== '\n') i++;
+    return text.slice(from, i).trim();
+  };
+  const value = () => {
+    blank();
+    if (text[i] === '{') {
+      const map = {};
+      i++;
+      for (;;) {
+        blank();
+        if (text[i] === '}') { i++; return map; }
+        const key = text[i] === '"' || text[i] === "'" ? quotedText() : plain(',}:');
+        blank();
+        if (text[i] === ':') { i++; map[key] = value(); } else map[key] = '';
+        blank();
+        if (text[i] === ',') i++;
+        else if (text[i] !== '}') throw new Error('map');
+      }
+    }
+    if (text[i] === '[') {
+      const list = [];
+      i++;
+      for (;;) {
+        blank();
+        if (text[i] === ']') { i++; return list; }
+        list.push(value());
+        blank();
+        if (text[i] === ',') i++;
+        else if (text[i] !== ']') throw new Error('list');
+      }
+    }
+    if (text[i] === '"' || text[i] === "'") return quotedText();
+    return plain(',}]');
+  };
+  try {
+    const v = value();
+    return typeof v === 'object' ? { value: v, used: i } : null;
+  } catch (_) {
+    return null;
+  }
+}
+
+const flowScalar = (v) => {
+  const text = typeof v === 'string' ? v : String(v);
+  return /^(none|[A-Za-z_][\w-]*|\d{4}-\d{2}-\d{2})$/.test(text) ? text : quote(text);
+};
+function flowText(v) {
+  if (Array.isArray(v)) return `[${v.map(flowText).join(', ')}]`;
+  if (v && typeof v === 'object') return `{${Object.entries(v).map(([k, x]) => `${flowScalar(k)}: ${flowText(x)}`).join(', ')}}`;
+  return flowScalar(v);
+}
+
+// The block lines a flow `changed:` or `hours:` is rewritten as, so what it held is kept when a save rewrites its block.
+function blockOf(key, value) {
+  if (key === 'changed') return Object.entries(value).map(([day, v]) => `  ${flowScalar(day)}: ${flowText(v)}`);
+  return value.flatMap((entry) => {
+    if (!entry || typeof entry !== 'object' || Array.isArray(entry)) return [`  - ${flowText(entry)}`];
+    return Object.entries(entry).map(([k, v], n) => `${n === 0 ? '  - ' : '    '}${flowScalar(k)}: ${flowText(v)}`);
+  });
+}
+
+// Takes the flow-style `hours:` and `changed:` out of the lines, written as blocks: the lines, and the keys whose
+// flow value could not be read (a save to those is refused, as the lines cannot be kept).
+function openFlow(lines) {
+  const bad = {};
+  const out = lines.slice();
+  for (const key of ['hours', 'changed']) {
+    const at = out.findIndex((line) => new RegExp(`^${key}:`).test(line));
+    if (at === -1) continue;
+    const tail = /^[A-Za-z]+:[ \t]*(.*)$/.exec(out[at])[1].trim();
+    if (tail === '' || tail[0] === '#') continue;
+    let stop = out.length;
+    for (let i = at + 1; i < out.length; i++) if (/^[A-Za-z_]\w*\s*:/.test(out[i])) { stop = i; break; }
+    const text = [tail, ...out.slice(at + 1, stop)].join('\n');
+    const flow = parseFlow(text);
+    const rest = flow ? text.slice(flow.used).split('\n')[0].trim() : '';
+    const empty = flow && (Array.isArray(flow.value) ? flow.value.length === 0 : Object.keys(flow.value).length === 0);
+    const fits = flow && (rest === '' || rest[0] === '#') && (empty || Array.isArray(flow.value) === (key === 'hours'));
+    if (!fits) { bad[key] = true; continue; }
+    if (empty) continue;
+    const used = text.slice(0, flow.used).split('\n').length - 1;
+    out.splice(at, used + 1, `${key}:`, ...blockOf(key, flow.value));
+  }
+  return { lines: out, bad };
+}
+
 // The file as its lines and blocks: the line ending, the lines, and for `hours:` and `changed:` where each
-// block sits and what is in it. Reading never throws.
+// block sits and what is in it. Reading never throws. A byte order mark is set aside (`bom`) and written back.
 function scan(raw) {
-  const eol = raw.includes('\r\n') ? '\r\n' : '\n';
-  const lines = raw === '' ? [] : raw.split(/\r?\n/);
+  const bom = raw[0] === '\uFEFF';
+  const text = bom ? raw.slice(1) : raw;
+  const eol = text.includes('\r\n') ? '\r\n' : '\n';
+  const opened = openFlow(text === '' ? [] : text.split(/\r?\n/));
+  const lines = opened.lines;
   const found = {};
   lines.forEach((line, i) => {
     const m = /^(hours|changed):[ \t]*(.*)$/.exec(line);
     if (m && !found[m[1]]) found[m[1]] = { header: i, tail: m[2].trim(), end: blockEnd(lines, i) };
   });
-  const out = { eol, lines, hours: found.hours || null, changed: found.changed || null, entries: [], items: [] };
+  const out = { eol, bom, bad: opened.bad, lines, hours: found.hours || null, changed: found.changed || null, entries: [], items: [] };
   if (out.hours && (out.hours.tail === '' || out.hours.tail[0] === '#')) {
     const starts = [];
     for (let i = out.hours.header + 1; i < out.hours.end; i++) if (isEntryStart(lines[i])) starts.push(i);
@@ -259,6 +375,11 @@ function keptLines(lines, e) {
   });
 }
 
+// A block whose flow value could not be read is not rewritten: the lines it holds could not be kept.
+function refuseUnread(s, key) {
+  if (s.bad[key]) throw new StatusError(`${key}: in ${FILE} is written in a way this page cannot read, so nothing was saved. Edit the file by hand.`, 409);
+}
+
 // `hours:` with nothing under it is not kept.
 function dropEmptyBlock(lines, block) {
   const body = lines.slice(block.header + 1, block.end);
@@ -267,6 +388,7 @@ function dropEmptyBlock(lines, block) {
 
 // The lines of a file after one entry of `hours:` is set. Null when nothing changes.
 function setHours(s, entry) {
+  refuseUnread(s, 'hours');
   const lines = s.lines.slice();
   const model = modelOf(s).hours;
   const later = s.entries.find((e) => e.ok && e.week > entry.week);
@@ -302,6 +424,7 @@ const bodyEnd = (lines) => (lines.length && lines[lines.length - 1] === '' ? lin
 
 // The lines of a file after one day of `changed:` is set (`ranges` an array, [] for none) or put back (null).
 function setDay(s, day, ranges) {
+  refuseUnread(s, 'changed');
   const lines = s.lines.slice();
   const value = ranges === null ? null : (ranges.length ? quoted(ranges) : 'none');
   const block = s.changed;
@@ -346,7 +469,7 @@ function changedLines(s, day) {
 // The lines joined back with the file's own line ending; a file that is new starts with its comment.
 function textOf(s, lines) {
   if (s.lines.length === 0) return [HEAD, ...lines, ''].join(s.eol);
-  return lines.join(s.eol);
+  return (s.bom ? '\uFEFF' : '') + lines.join(s.eol);
 }
 
 function checkVersion(version, raw) {
