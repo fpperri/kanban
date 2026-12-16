@@ -1,9 +1,10 @@
 'use strict';
 // The Statuses section at the top of the search panel, at 1440 on the plan board: on the Gantt a tap on
 // Done in the section changes the view and holds through the 5-second refresh with focus still on the
-// pill; the Calendar, the Map and the Graph each show their own state (Archive on for the Map); a
-// right-click solos; with every status off the section still shows and one tap brings cards back; on
-// the Board the section is hidden; a tap and a right-click leave a selection unchanged.
+// pill; the pills are one set for every view, so the Calendar, the Map and the Graph show the set the
+// Gantt holds and a tap made in one shows in the others; a right-click solos; with every status off the
+// section still shows and one tap brings cards back; on the Board the section is hidden; a tap and a
+// right-click leave a selection unchanged.
 
 const { refreshNow } = require('../../steps');
 
@@ -66,14 +67,24 @@ module.exports = {
     await rightClick(pillSel('backlog'));
     await waitFor(sameJson(pressed, [...COLUMNS, 'archive']), 5000);
 
-    check('the Calendar shows its own state', await showView('calendar')
-      && await waitFor(sameJson(pressed, COLUMNS), 5000), await ev(pressed));
-    check('the Map shows its own state, Archive on', await showView('map')
+    await tapPill('done');
+    const SHARED = ['backlog', 'todo', 'doing', 'archive'];
+    check('the Gantt now holds Done off and Archive on', await waitFor(sameJson(pressed, SHARED), 5000), await ev(pressed));
+    check('the Calendar shows the Gantt\'s set', await showView('calendar')
+      && await waitFor(sameJson(pressed, SHARED), 5000), await ev(pressed));
+    check('the Map shows the same set', await showView('map')
+      && await waitFor(sameJson(pressed, SHARED), 5000), await ev(pressed));
+    check('the Graph shows the same set', await showView('graph')
+      && await waitFor(sameJson(pressed, SHARED), 5000), await ev(pressed));
+    await tapPill('done');
+    check('a tap on Done in the Graph switches it on', await waitFor(sameJson(pressed, [...COLUMNS, 'archive']), 5000), await ev(pressed));
+    check('back on the Gantt the tap made in the Graph shows', await showView('gantt')
       && await waitFor(sameJson(pressed, [...COLUMNS, 'archive']), 5000), await ev(pressed));
-    check('the Graph shows its own state', await showView('graph')
+    await tapPill('archive');
+    check('a tap on Archive in the Gantt shows in the Calendar', await showView('calendar')
       && await waitFor(sameJson(pressed, COLUMNS), 5000), await ev(pressed));
 
-    await ev(`document.getElementById('graph-toggle-btn').click()`);
+    await ev(`document.getElementById('calendar-toggle-btn').click()`);
     check('back on the Board the section is hidden', await waitFor(`${SECTION}.classList.contains('hidden')`, 5000));
   },
 };
