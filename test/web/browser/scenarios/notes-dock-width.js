@@ -84,9 +84,17 @@ module.exports = {
 
     // --- Left ---------------------------------------------------------------------------------------------
     check('left: the palette is still up after the resizes', await waitFor(`${PAL_UP}&&!document.querySelector('#notes-fullscreen-btn').hidden`, 3000));
-    await ev(`document.querySelector('#notes-fullscreen-btn').focus()`);
-    await key('ArrowDown');
-    check('left: ArrowDown on the full screen button opens the Place menu', await waitFor(`!!document.querySelector('.np-place-menu')`, 2500));
+    // The window was just resized: a late resize event closes an open Place menu (notesFullscreenChanged), so wait
+    // for the size to settle and two frames, and open again if a straggler closed it.
+    await waitFor(`innerWidth===${win.w}`, 3000);
+    await ev(`new Promise((r)=>requestAnimationFrame(()=>requestAnimationFrame(()=>r(true))))`);
+    let menuUp = false;
+    for (let i = 0; i < 3 && !menuUp; i++) {
+      await ev(`document.querySelector('#notes-fullscreen-btn').focus()`);
+      await key('ArrowDown');
+      menuUp = await waitFor(`!!document.querySelector('.np-place-menu')`, 800) && await waitFor(`!document.querySelector('.np-place-menu')`, 300) === false;
+    }
+    check('left: ArrowDown on the full screen button opens the Place menu', menuUp);
     const item = await centre('.np-place-menu [data-place="left"]');
     await click(item.x, item.y);
     await waitFor(`${PAL}.classList.contains('np-left')`, 3000);
