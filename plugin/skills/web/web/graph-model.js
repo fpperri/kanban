@@ -1055,7 +1055,7 @@ function graphLayoutHierarchy(model, opts) {
 // other. `layout.flow` holds the columns, the lanes, the strip and the dots' radii.
 
 function graphLayoutFlow(model, opts) {
-  const flow = GRAPH_FLOW.graphFlowPlace(model, { deps: opts && opts.deps, lanes: opts && opts.lanes });
+  const flow = GRAPH_FLOW.graphFlowPlace(model, { deps: opts && opts.deps, lanes: opts && opts.lanes, parents: opts && opts.parents });
   return graphFinish(model, flow.pos, [], [], { boxes: flow.boxes, flow });
 }
 
@@ -1088,7 +1088,7 @@ function graphSignature(model, kind, opts) {
   const links = model.links.map((l) => `${l.from}>${l.to}${l.kind === 'wait' ? 'w' : 'p'}`).join(',');
   const statuses = ((opts && opts.statuses) || []).join(',');
   const key = [kind, statuses, nodes, links];
-  if (kind === 'flow') key.push(GRAPH_FLOW.graphFlowMergeDeps(opts && opts.deps), lanes ? 'lanes' : 'flat');
+  if (kind === 'flow') key.push(GRAPH_FLOW.graphFlowMergeDeps(opts && opts.deps), lanes ? 'lanes' : 'flat', opts && opts.parents === true ? 'parents' : 'bare');
   if (fan || lanes) key.push(model.axis.filter((s) => s.kind === 'tier').map((s) => s.name).join(','));
   if (fan) key.push(mergeGraphFanOptions(opts).unnested);
   return key.join('|');
