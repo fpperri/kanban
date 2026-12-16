@@ -153,6 +153,13 @@ test('a drag or an arrow key moves one end on the fifteen minutes nearest, stopp
   assert.deepStrictEqual(r.entry.own, { 5: [[h(9), h(12)], [h(13), h(16)]] });
 });
 
+test('an arrow key moves an end by a quarter hour from where it is when the change is made', () => {
+  const r = apply(entry(), { do: 'move', key: 'usual', i: 0, end: 1, by: -15 });
+  assert.deepStrictEqual(r.entry.usual, [[h(9), h(11, 45)], [h(13), h(17)]]);
+  assert.deepStrictEqual(apply(r.entry, { do: 'move', key: 'usual', i: 0, end: 1, by: -15 }).entry.usual, [[h(9), h(11, 30)], [h(13), h(17)]]);
+  assert.deepStrictEqual(apply(entry(), { do: 'move', key: 'usual', i: 0, end: 0, by: -15 }).entry.usual, [[h(8, 45), h(12)], [h(13), h(17)]]);
+});
+
 test('a range of the usual hours cannot shrink to nothing: it keeps a quarter hour', () => {
   const r = apply(entry({ usual: [[h(9), h(10)]] }), { do: 'move', key: 'usual', i: 0, end: 1, to: h(8) });
   assert.deepStrictEqual(r.entry.usual, [[h(9), h(9, 15)]]);

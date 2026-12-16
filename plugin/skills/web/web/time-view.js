@@ -99,16 +99,23 @@ function timeCardFilter() {
   };
 }
 
-// The hooks the saves use. A save takes the answer into this page and draws again.
+// What the saves tell the gear's hours editor (work-time-ui.js), which shows the same hours: a save went in, a
+// refusal with its words, the board read again.
+function timeTellGear(what, message) {
+  if (typeof workTimeEditorHeard === 'function') workTimeEditorHeard(what, message);
+}
+
+// The hooks the saves use. A save takes the answer into this page and draws again. The gear's hours editor
+// makes its saves with this one object too, so the Time view and the gear post, say and undo the hours the same way.
 function timeSaves() {
   return kanbanTimeParts.makeTimeSaves({
     api: (method, path, body) => api(method, path, body),
-    reload: () => loadBoard().catch(() => {}),
+    reload: () => loadBoard().catch(() => {}).then(() => timeTellGear('read')),
     noteRef: (note) => noteRef(note),
     workTime: () => state.workTime,
-    take: (workTime) => { state.workTime = workTime; renderTimeView(true); },
+    take: (workTime) => { state.workTime = workTime; renderTimeView(true); timeTellGear('saved'); },
     say: timeSay,
-    fail: (message) => toast(message),
+    fail: (message) => { toast(message); timeTellGear('refused', message); },
   });
 }
 

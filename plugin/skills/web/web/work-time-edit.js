@@ -119,7 +119,7 @@ const workTimeEditModule = (() => {
   //   quick { set: { from, to, lunch, lunchFrom, lunchTo } }  the start, the end and the lunch of the usual hours
   //   day { weekday, on }                                      a weekday worked, or not
   //   time { key, i, end, to }                                 a typed time for one end of one range
-  //   move { key, i, end, to }                                 a drag or an arrow key: the nearest quarter hour
+  //   move { key, i, end, to | by }                            a drag or an arrow key: the nearest quarter hour, `by` minutes from where the end is
   //   add { key }                                              one more range
   //   drop { key, i }                                          one range less
   //   back { weekday }                                         a weekday follows the usual hours again
@@ -165,7 +165,8 @@ const workTimeEditModule = (() => {
 
     if (op.do === 'move') {
       if (!ranges[op.i]) return { same: true };
-      const moved = work.workTidy(work.workMove(ranges, op.i, op.end, op.to));
+      const to = op.by === undefined ? op.to : ranges[op.i][op.end] + op.by;
+      const moved = work.workTidy(work.workMove(ranges, op.i, op.end, to));
       put(next, key, moved);
       return done(says(moved));
     }
