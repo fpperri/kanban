@@ -27,10 +27,11 @@ async function open({ width, height, stored = {} } = {}) {
   p.dockedLeft = () => p.doc.body.classList.contains('notes-dock-left');
   p.has = (cls) => p.pal().classes.includes(cls);
   p.fs = () => p.find('#notes-fullscreen-btn');
-  p.placeBtn = () => p.find('.np-place-btn');
+  p.arrow = (over = {}) => { const e = { key: 'ArrowDown', shiftKey: false, ctrlKey: false, metaKey: false, altKey: false, prevented: false, preventDefault() { this.prevented = true; }, ...over }; p.fs().fire('keydown', e); return e; };
+  p.openMenu = () => p.arrow();
   p.menu = () => p.page.run('notesUi.placeMenu ? notesUi.placeMenu.el : null');
   p.item = (place) => p.menu().querySelector(`.np-place-item[data-place="${place}"]`);
-  p.choose = (place) => { p.placeBtn().click(); p.item(place).click(); };
+  p.choose = (place) => { p.openMenu(); p.item(place).click(); };
   p.resize = () => { for (const fn of p.page.windowListeners.resize || []) fn({}); };
   p.win = (w, h) => { p.page.ctx.innerWidth = w; p.page.ctx.innerHeight = h; };
   p.vars = () => { const s = p.pal().style; return { x: s['--np-fx'], y: s['--np-fy'], w: s['--np-fw'], h: s['--np-fh'] }; };
@@ -46,22 +47,33 @@ const px = (n) => `${n}px`;
 
 // --- the place button and its menu -----------------------------------------------------------------------
 
-test('the head has a place button just left of the full screen button, and its icon follows the place', async () => {
+test('the head has no place button: the full screen button is the menu button, and says so', async () => {
   const p = await open();
   p.openOn();
-  const kids = p.head().children;
-  assert.strictEqual(kids.indexOf(p.placeBtn()), kids.indexOf(p.fs()) - 1);
-  assert.ok(p.placeBtn().classes.includes('icon-btn'));
-  assert.strictEqual(p.placeBtn().tag, 'button');
-  assert.strictEqual(p.placeBtn().getAttribute('aria-haspopup'), 'menu');
-  assert.match(p.placeBtn().innerHTML, /<svg/);
-  const icons = new Set();
-  for (const place of ['right', 'left', 'float']) {
-    p.choose(place);
-    assert.strictEqual(p.placeBtn().dataset.place, place);
-    icons.add(p.placeBtn().innerHTML);
-  }
-  assert.strictEqual(icons.size, 3, 'one icon for each place');
+  assert.strictEqual(p.find('.np-place-btn'), null);
+  assert.strictEqual(p.fs().getAttribute('aria-haspopup'), 'menu');
+  assert.strictEqual(p.fs().getAttribute('aria-expanded'), 'false');
+  assert.match(p.fs().title, /rest or .* for placement/);
+  p.openMenu();
+  assert.strictEqual(p.fs().getAttribute('aria-expanded'), 'true');
+});
+
+test('a right-click, or the long press a touch browser turns into one, on the full screen button opens the Place menu, the way touch reaches it', async () => {
+  const p = await open();
+  p.openOn();
+  const e = { prevented: false, preventDefault() { this.prevented = true; } };
+  p.fs().fire('contextmenu', e);
+  assert.strictEqual(e.prevented, true);
+  assert.ok(p.menu(), 'the menu is open');
+  assert.strictEqual(p.fs().getAttribute('aria-expanded'), 'true');
+});
+
+test('on a screen that cannot hover the tooltip says hold, not rest', async () => {
+  const p = await open();
+  p.page.ctx.matchMedia = (q) => ({ matches: q === '(any-hover: none) and (any-pointer: coarse)', addEventListener() {} });
+  p.openOn();
+  assert.match(p.fs().title, /hold for placement/);
+  assert.doesNotMatch(p.fs().title, /rest|↓/);
 });
 
 test('the head ends with a close button, after full screen, that closes the palette from every place and from full screen', async () => {
@@ -88,24 +100,39 @@ test('the head ends with a close button, after full screen, that closes the pale
   assert.strictEqual(p.isOpen(), false, 'closed from full screen');
 });
 
-test('the place button says the place it is on, and the menu is closed until it is pressed', async () => {
+test('the menu is closed until ArrowDown on the full screen button opens it, with or without Alt', async () => {
   const p = await open();
   p.openOn();
   assert.strictEqual(p.menu(), null);
-  assert.strictEqual(p.placeBtn().title, 'Place: Dock right');
-  assert.strictEqual(p.placeBtn().getAttribute('aria-expanded'), 'false');
-  p.choose('float');
-  assert.strictEqual(p.placeBtn().title, 'Place: Floating');
+  assert.strictEqual(p.arrow().prevented, true);
+  assert.ok(p.menu());
+  p.page.run('notesPlaceMenuClose(false)');
+  p.arrow({ altKey: true });
+  assert.ok(p.menu());
+  assert.strictEqual(p.doc.activeElement.uid, p.item('right').uid, 'the focus is on the current place');
 });
 
-test('pressing it opens the Place menu: Dock right, Dock left and Floating as radio items with the current one checked, then a divider and Full screen with its Alt+Enter hint', async () => {
+test('Enter and Space on the full screen button only toggle full screen, with no menu', async () => {
   const p = await open();
   p.openOn();
-  p.placeBtn().click();
+  for (const key of ['Enter', ' ']) {
+    const e = p.arrow({ key });
+    assert.strictEqual(e.prevented, false);
+    assert.strictEqual(p.menu(), null);
+  }
+  p.fs().click();
+  assert.ok(p.has('fullscreen'));
+  assert.strictEqual(p.menu(), null);
+});
+
+test('the Place menu has Dock right, Dock left and Floating as radio items with the current one checked, then a divider and Full screen with its Alt+Enter hint', async () => {
+  const p = await open();
+  p.openOn();
+  p.openMenu();
   const menu = p.menu();
   assert.ok(menu, 'the menu is open');
   assert.strictEqual(menu.getAttribute('role'), 'menu');
-  assert.strictEqual(p.placeBtn().getAttribute('aria-expanded'), 'true');
+  assert.strictEqual(p.fs().getAttribute('aria-expanded'), 'true');
   const kids = menu.children;
   assert.strictEqual(kids[0].textContent, 'Place');
   const radios = kids.filter((k) => k.getAttribute('role') === 'menuitemradio');
@@ -122,13 +149,10 @@ test('pressing it opens the Place menu: Dock right, Dock left and Floating as ra
   assert.match(full.innerHTML, /<svg/);
 });
 
-test('pressing the button again, or a press elsewhere, closes the menu', async () => {
+test('a press elsewhere closes the menu', async () => {
   const p = await open();
   p.openOn();
-  p.placeBtn().click();
-  p.placeBtn().click();
-  assert.strictEqual(p.menu(), null);
-  p.placeBtn().click();
+  p.openMenu();
   p.page.fireDocument('mousedown', { target: p.doc.createElement('div') });
   assert.strictEqual(p.menu(), null);
   assert.ok(p.isOpen(), 'the palette stays');
@@ -137,7 +161,7 @@ test('pressing the button again, or a press elsewhere, closes the menu', async (
 test('closing the palette closes its menu', async () => {
   const p = await open();
   p.openOn();
-  p.placeBtn().click();
+  p.openMenu();
   p.page.run('notesClose()');
   assert.strictEqual(p.menu(), null);
 });
@@ -282,7 +306,7 @@ test('a press that starts a drag is cancelled, so the browser starts no text sel
     p.pointer('pointerup', at, 400);
   }
   let left = 0;
-  p.down(p.placeBtn(), 1300, 400, { preventDefault() { left++; } });
+  p.down(p.fs(), 1300, 400, { preventDefault() { left++; } });
   assert.strictEqual(left, 0);
 });
 
@@ -290,7 +314,7 @@ test('a press on a button or a tab of the head does not drag', async () => {
   const p = await open();
   p.openOn();
   p.choose('float');
-  for (const el of [p.placeBtn(), p.fs(), p.ui().tabsEl.children[0]]) {
+  for (const el of [p.fs(), p.ui().tabsEl.children[0]]) {
     p.down(el, 1300, 400);
     p.pointer('pointermove', 1200, 300);
     p.pointer('pointerup', 1200, 300);
@@ -398,7 +422,7 @@ for (const place of ['right', 'left', 'float']) {
 test('the Full screen item of the menu toggles full screen, as the button does', async () => {
   const p = await open();
   p.openOn();
-  p.placeBtn().click();
+  p.openMenu();
   p.menu().querySelector('.np-place-full').click();
   assert.ok(p.has('fullscreen'));
   assert.strictEqual(p.menu(), null);
@@ -408,20 +432,20 @@ test('the Full screen item of the menu toggles full screen, as the button does',
 test('Alt+Enter with the Place menu open toggles full screen and takes the menu away, so it is never left at a stale position', async () => {
   const p = await open();
   p.openOn();
-  p.placeBtn().click();
+  p.openMenu();
   assert.ok(p.menu());
   p.page.run("document.addEventListener('keydown', (e) => { if (e.key === 'Enter' && e.altKey) toggleModalFullscreen('notes'); })"); // the page's own Alt+Enter listener (app.js), which this page does not load
   p.page.fireDocument('keydown', { key: 'Enter', altKey: true, shiftKey: false, ctrlKey: false, metaKey: false, target: p.menu().querySelector('.np-place-item') }, { honorStop: true });
   assert.ok(p.has('fullscreen'));
   assert.strictEqual(p.menu(), null);
-  assert.strictEqual(p.placeBtn().getAttribute('aria-expanded'), 'false');
+  assert.strictEqual(p.fs().getAttribute('aria-expanded'), 'false');
 });
 
 test('a press on the floating palette head or grip closes the open Place menu, though the drag cancels the press', async () => {
   for (const which of ['head', 'grip']) {
     const p = await open({ stored: { [PLACE]: 'float' } });
     p.openOn();
-    p.placeBtn().click();
+    p.openMenu();
     assert.ok(p.menu());
     p.down(p[which](), 1300, 400);
     assert.strictEqual(p.menu(), null, `the menu closes on a ${which} press`);
@@ -431,7 +455,7 @@ test('a press on the floating palette head or grip closes the open Place menu, t
 test('a place set while the menu is open takes the menu away', async () => {
   const p = await open();
   p.openOn();
-  p.placeBtn().click();
+  p.openMenu();
   p.page.run("notesSetPlace('left')");
   assert.strictEqual(p.menu(), null);
   assert.strictEqual(p.dockedLeft(), true);
@@ -456,13 +480,15 @@ test('a board that saved full screen opens full screen whatever its place', asyn
 
 // --- a phone -----------------------------------------------------------------------------------------------
 
-test('under 760 px the palette is full screen whatever place is saved, and the place button is not shown', async () => {
+test('under 760 px the palette is full screen whatever place is saved, and the full screen button opens no menu', async () => {
   for (const place of ['right', 'left', 'float']) {
     const p = await open({ width: 500, height: 800, stored: { [PLACE]: place } });
     p.openOn();
     assert.ok(p.has('fullscreen'), place);
     assert.strictEqual(p.docked(), false, place);
-    assert.strictEqual(p.placeBtn().hidden, true, `${place}: no place button`);
+    assert.strictEqual(p.fs().hidden, true, `${place}: no button`);
+    p.arrow();
+    assert.strictEqual(p.menu(), null, `${place}: no menu`);
     p.down(p.head(), 300, 300);
     p.pointer('pointermove', 100, 100);
     p.pointer('pointerup', 100, 100);
@@ -470,16 +496,16 @@ test('under 760 px the palette is full screen whatever place is saved, and the p
   }
 });
 
-test('a window that crosses 760 px brings the place button and the saved place back, and takes them away again', async () => {
+test('a window that crosses 760 px brings the full screen button and the saved place back, and takes them away again', async () => {
   const p = await open({ width: 500, height: 800, stored: { [PLACE]: 'left' } });
   p.openOn();
   p.win(1200, 800);
   p.resize();
-  assert.strictEqual(p.placeBtn().hidden, false);
+  assert.strictEqual(p.fs().hidden, false);
   assert.strictEqual(p.dockedLeft(), true);
   p.win(500, 800);
   p.resize();
-  assert.strictEqual(p.placeBtn().hidden, true);
+  assert.strictEqual(p.fs().hidden, true);
   assert.strictEqual(p.docked(), false);
 });
 
@@ -512,7 +538,7 @@ for (const place of ['right', 'left', 'float']) {
 test('the menu opens with the focus on the current place, and the arrows move it', async () => {
   const p = await open({ stored: { [PLACE]: 'left' } });
   p.openOn();
-  p.placeBtn().click();
+  p.openMenu();
   assert.strictEqual(p.doc.activeElement.uid, p.item('left').uid);
   p.key('ArrowDown', p.item('left'));
   assert.strictEqual(p.doc.activeElement.uid, p.item('float').uid);
@@ -527,7 +553,7 @@ test('the menu opens with the focus on the current place, and the arrows move it
 test('Enter and Space on an item are the item\'s own press, and choose it', async () => {
   const p = await open();
   p.openOn();
-  p.placeBtn().click();
+  p.openMenu();
   p.item('float').focus();
   const enter = p.key('Enter', p.item('float'));
   assert.strictEqual(enter.defaultPrevented, false, 'the key is left to press the focused button');
@@ -540,20 +566,20 @@ test('Enter and Space on an item are the item\'s own press, and choose it', asyn
 test('Esc closes the menu and not the palette, and the focus goes back to the button; the next Esc closes the palette', async () => {
   const p = await open();
   p.openOn();
-  p.placeBtn().click();
+  p.openMenu();
   const esc = p.key('Escape', p.item('right'));
   assert.strictEqual(p.menu(), null);
   assert.ok(p.isOpen(), 'the palette stays');
   assert.strictEqual(esc.defaultPrevented, true);
-  assert.strictEqual(p.doc.activeElement.uid, p.placeBtn().uid);
+  assert.strictEqual(p.doc.activeElement.uid, p.fs().uid);
 });
 
 test('a choice by keyboard puts the focus back on the button', async () => {
   const p = await open();
   p.openOn();
-  p.placeBtn().click();
+  p.openMenu();
   p.item('left').click();
-  assert.strictEqual(p.doc.activeElement.uid, p.placeBtn().uid);
+  assert.strictEqual(p.doc.activeElement.uid, p.fs().uid);
 });
 
 // --- the stylesheet ----------------------------------------------------------------------------------------

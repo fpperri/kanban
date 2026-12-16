@@ -2274,6 +2274,10 @@ body.notes-docked.notes-dock-left main#board, body.notes-docked.notes-dock-left 
 .notes-palette.np-float:not(.fullscreen) { top: var(--np-fy); left: var(--np-fx); right: auto; bottom: auto; width: var(--np-fw); height: var(--np-fh); border-width: 1px; border-radius: .2rem; box-shadow: var(--shadow-pop); }
 .np-grip { display: none; position: absolute; user-select: none; right: 0; bottom: 0; z-index: 1; width: 14px; height: 14px; cursor: nwse-resize; touch-action: none; background: linear-gradient(135deg, transparent 0 50%, var(--mut) 50% 62%, transparent 62% 76%, var(--mut) 76% 88%, transparent 88%); }
 .notes-palette.np-float:not(.fullscreen) .np-grip { display: block; }
+.np-edge { display: none; position: absolute; top: 0; bottom: 0; left: 0; z-index: 2; width: 6px; cursor: col-resize; user-select: none; touch-action: none; }
+.np-edge:hover { background: var(--accent-soft); }
+.notes-palette:not(.np-float):not(.fullscreen) .np-edge { display: block; }
+.notes-palette.np-left:not(.fullscreen) .np-edge { left: auto; right: 0; }
 .notes-palette.np-float:not(.fullscreen) .np-head { cursor: move; user-select: none; touch-action: none; }
 .notes-palette.np-float:not(.fullscreen) .np-head button { cursor: pointer; }
 .np-bar { display: flex; flex-direction: column; gap: 4px; padding: 6px 10px; border-top: 1px solid var(--line); }
@@ -2422,8 +2426,6 @@ button.np-note-card:hover { color: var(--accent); }
 .np-head { display: flex; align-items: flex-end; gap: 8px; padding-right: 8px; container-type: inline-size; }
 .np-head .np-tabs { flex: 1 1 auto; min-width: 0; }
 .np-fs-btn { margin: 6px 0 0 auto; }
-.np-place-btn { margin: 6px 0 0 auto; }
-.np-place-btn + .np-fs-btn { margin-left: -4px; }
 .np-fs-btn + .np-close-btn { margin: 6px 0 0 -4px; }
 /* The Place menu is the card menu's look with an icon before each item; the check and the key sit at the right. */
 .context-menu.np-place-menu { min-width: 190px; }
