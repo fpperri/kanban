@@ -181,8 +181,8 @@ test('the filter\'s signature changes with a pill, so Got it holds only until th
   assert.notStrictEqual(sign(), first);
 });
 
-test('the Time view draws on a page with its switch on without an error, and has no part but Summary yet', async () => {
+test('the Time view draws on a page with its switch on without an error, and has the Summary part', async () => {
   const page = await pageOn({ stored: { 'kanban.plan.view.mode': 'time' } });
   assert.deepStrictEqual(page.failures, []);
-  assert.deepStrictEqual(run(page, 'kanbanTimeParts.list().map((p) => p.key)'), ['summary']);
+  assert.ok(run(page, 'kanbanTimeParts.list().map((p) => p.key)').includes('summary'));
 });

@@ -71,6 +71,12 @@ const timeCalendarModule = (() => {
   // Whether a line has edges to drag: a timed note that is not a mark.
   const tcEdges = (line) => line.start !== null && !line.marksOnly;
 
+  // The minute a dragged edge lands on (the drag's quarter hour, kept inside the rules of the regular Calendar's
+  // edges), null for a line with no edges.
+  function tcEdgeTarget(line, edge, min) {
+    return tcEdges(line) ? noteRules.noteResizeTarget(line.note, edge, min) : null;
+  }
+
   // The fields one PATCH writes for a drag of a note's top ('start') or bottom ('end') edge to `min`, on the
   // regular Calendar's rules (a quarter hour at least, inside the day); null for no change.
   function tcEdgeFields(line, edge, min) {
@@ -177,7 +183,7 @@ const timeCalendarModule = (() => {
   }
 
   return {
-    tcSize, tcWindow, tcWindowStart, tcScale, tcLayout, tcUntimed, tcEdges, tcEdgeFields, tcSpans, tcSpanFields, tcDayMinutes, tcColorSlot,
+    tcSize, tcWindow, tcWindowStart, tcScale, tcLayout, tcUntimed, tcEdges, tcEdgeTarget, tcEdgeFields, tcSpans, tcSpanFields, tcDayMinutes, tcColorSlot,
     tcDayChanged, tcWorkLines, tcLineDrag, tcLineDrop, tcLineKey, tcUsualHours, tcSayDay, tcSayBack, tcSayAdd, tcSayNote,
     TC_HOUR_PX: HOUR_PX, TC_STEP: STEP,
   };

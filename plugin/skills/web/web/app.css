@@ -2231,6 +2231,78 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
   .tv-table .tv-rowhead { max-width: 9em; }
   .tv-card { max-width: 9em; }
 }
+/* --- The Time view's Calendar (time-calendar-ui.js): a column for each day of up to seven, one on the phone. A note is a
+   chip or a block in its card's colour (--c, one of the --hash tokens); the time filled behind it is the same colour,
+   dashed and fainter, and lights with it. The red lines are the day's work time: dragged, they change that day only,
+   and the usual line a change left stays as a dashed line. */
+.tc-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.tc-range { font-weight: 700; color: var(--ink); margin: 0 4px; }
+.tc-hint { margin: 0 0 8px; color: var(--mut); font-size: 0.85em; }
+.tc-hint b { color: var(--ink); font-weight: 600; }
+.tc-scroll { --tc-gutter: 46px; position: relative; overflow: auto; max-height: max(360px, calc(100dvh - 300px)); border: 1px solid var(--line-soft); border-radius: .2rem; background: var(--paper); }
+.tc-head, .tc-body { display: grid; grid-template-columns: var(--tc-gutter) repeat(var(--n), minmax(0, 1fr)); }
+.tc-head { position: sticky; top: 0; z-index: 8; background: var(--surface); border-bottom: 1px solid var(--line); }
+.tc-dayhead { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 4em; padding: 5px 4px 6px; border-left: 1px solid var(--line-soft); font-size: 0.8em; cursor: pointer; min-width: 0; }
+.tc-dayhead.tc-now { background: var(--today-wash); }
+.tc-day { display: flex; flex-direction: column; align-items: center; padding: 0 4px; background: transparent; border: 0; color: inherit; font: inherit; line-height: 1.15; }
+.tc-day:hover { color: var(--accent); background: transparent; }
+.tc-wd { font-size: 0.8em; text-transform: uppercase; letter-spacing: 0.08em; color: var(--mut); }
+.tc-dn { font-weight: 700; color: var(--ink); }
+.tc-total { font-variant-numeric: tabular-nums; color: var(--mut); min-height: 1.2em; }
+.tc-changed { display: inline-flex; align-items: center; gap: 4px; }
+.tc-tag { color: var(--crit); font-weight: 600; }
+.tc-undo, .tc-add { padding: 0 2px; background: none; border: 0; border-bottom: 1px dotted currentColor; border-radius: 0; color: var(--accent); font: inherit; }
+.tc-untimed { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; max-width: 100%; }
+.tc-untimed-note { padding: 0 5px; background: var(--surface); border: 1px solid var(--line-strong); border-left: 3px solid var(--c, var(--accent)); border-radius: .15rem; color: var(--ink); font: inherit; font-size: 0.9em; }
+.tc-gutter { position: relative; }
+.tc-hour { position: absolute; right: 6px; transform: translateY(-50%); color: var(--mut); font-size: 0.7rem; font-variant-numeric: tabular-nums; }
+.tc-col { position: relative; overflow: hidden; border-left: 1px solid var(--line-soft); min-width: 0; }
+.tc-col.tc-today { background-color: var(--today-wash); }
+.tc-off { position: absolute; left: 0; right: 0; background: var(--raised); pointer-events: none; }
+.tc-nowline { position: absolute; left: 0; right: 0; height: 2px; background: var(--accent); z-index: 4; pointer-events: none; }
+.tc-span { position: absolute; left: 2px; right: 2px; z-index: 1; box-sizing: border-box; overflow: visible; border: 1px dashed var(--c); border-left: 3px dashed var(--c); border-radius: .15rem; background: repeating-linear-gradient(135deg, var(--c) 0 1px, transparent 1px 8px); font-size: 0.7rem; line-height: 1.3; }
+.tc-span-label { display: block; overflow: hidden; padding: 1px 4px; color: var(--mut); white-space: nowrap; text-overflow: ellipsis; }
+.tc-span-handle { position: absolute; left: 0; right: 0; height: 8px; cursor: ns-resize; touch-action: none; z-index: 2; }
+.tc-span-handle.top { top: -4px; }
+.tc-span-handle.bottom { bottom: -4px; }
+.tc-span-handle:hover { background: var(--handle-wash); }
+.tc-span.tc-tied { background: repeating-linear-gradient(135deg, var(--c) 0 1px, transparent 1px 4px); }
+.tc-note { position: absolute; z-index: 3; box-sizing: border-box; overflow: hidden; padding: 1px 5px; background: var(--surface); border: 1px solid var(--line-strong); border-left: 3px solid var(--c); border-radius: .15rem; box-shadow: var(--shadow); color: var(--ink); font-size: 0.75rem; line-height: 1.3; cursor: pointer; touch-action: none; user-select: none; }
+.tc-note:hover, .tc-note:focus-visible { background: var(--hover-wash); border-color: var(--line-strong); border-left-color: var(--c); }
+.tc-note:focus-visible { outline: 2px solid var(--accent); }
+.tc-note.tc-tied { box-shadow: 0 0 0 2px var(--c); }
+.tc-note.tc-chip .tc-words { white-space: nowrap; text-overflow: ellipsis; }
+.tc-words { display: block; overflow: hidden; }
+.tc-time { font-variant-numeric: tabular-nums; color: var(--mut); }
+.tc-len { color: var(--mut); }
+.tc-mark { background: transparent; box-shadow: none; border-color: var(--c); border-left-width: 3px; }
+.tc-glyph { color: var(--c); }
+.tc-out { outline: 1px dotted var(--warn); outline-offset: 1px; }
+.tc-note.dragging, .tc-span.dragging { z-index: 6; box-shadow: 0 0 0 1px var(--accent); }
+.tc-handle { position: absolute; left: 0; right: 0; height: 6px; cursor: ns-resize; touch-action: none; z-index: 2; }
+.tc-handle.top { top: 0; }
+.tc-handle.bottom { bottom: 0; }
+.tc-note.tc-chip .tc-handle { height: 4px; }
+.tc-note:hover .tc-handle { background: var(--handle-wash); }
+.tc-line { position: absolute; left: 0; right: 0; height: 14px; margin-top: -7px; z-index: 5; cursor: ns-resize; touch-action: none; }
+.tc-line:focus { outline: none; }
+.tc-line::after { content: ""; position: absolute; left: 0; right: 0; top: 6px; height: 2px; background: var(--crit); }
+.tc-line:hover::after, .tc-line:focus-visible::after, .tc-line.drag::after { height: 4px; margin-top: -1px; }
+.tc-line-time { position: absolute; right: 2px; top: -8px; padding: 0 3px; border-radius: .15rem; background: var(--paper); color: var(--crit); font-size: 0.7rem; line-height: 1.3; font-variant-numeric: tabular-nums; visibility: hidden; }
+.tc-line.up .tc-line-time { top: 9px; }
+.tc-line:hover .tc-line-time, .tc-line:focus-visible .tc-line-time, .tc-line.drag .tc-line-time, .tc-line.moved .tc-line-time { visibility: visible; }
+.tc-ghost { position: absolute; left: 0; right: 0; z-index: 4; height: 2px; background: repeating-linear-gradient(to right, var(--mut) 0 6px, transparent 6px 10px); pointer-events: none; }
+.tc-ghost-time { position: absolute; left: 3px; top: 1px; color: var(--mut); font-size: 0.7rem; line-height: 1.3; }
+.tc-drag-label { position: absolute; right: 2px; z-index: 9; transform: translateY(-100%); padding: 0 5px; background: var(--surface); border: 1px solid var(--accent); border-radius: .15rem; color: var(--ink); font-size: 0.75rem; font-variant-numeric: tabular-nums; pointer-events: none; }
+@media (max-width: 759.98px) {
+  .tc-scroll { --tc-gutter: 38px; max-height: max(320px, calc(100dvh - 330px)); }
+  .tc-line { height: 30px; margin-top: -15px; }
+  .tc-line::after { top: 14px; }
+  .tc-line-time { top: 0; visibility: visible; }
+  .tc-line.up .tc-line-time { top: 16px; }
+  .tc-handle { height: 8px; }
+  .tc-span-handle { height: 16px; }
+}
 body.notes-docked main#board, body.notes-docked .map-view, body.notes-docked .calendar-view, body.notes-docked .gantt-view, body.notes-docked .graph-view, body.notes-docked .time-view { margin-right: var(--np-dock-w); }
 /* The palette's place (notes-palette.js notesDockSync, notes-place.js): Right is the dock above; Left is the same dock on the
    left edge, and body.notes-dock-left gives the views their room on that side; Floating is a panel over the board

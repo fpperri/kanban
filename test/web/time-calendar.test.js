@@ -116,6 +116,15 @@ test('a note with no length gets one from its bottom edge, and from its top edge
   assert.strictEqual(cal.tcEdgeFields(line, 'start', h(10, 30)), null);
 });
 
+test('a dragged edge lands where the regular Calendar would put it', () => {
+  const [line] = linesOf([note('3', '10:00', '1h')]);
+  assert.strictEqual(cal.tcEdgeTarget(line, 'end', h(12)), h(12));
+  assert.strictEqual(cal.tcEdgeTarget(line, 'end', h(10)), h(10, 15), 'a quarter hour at least');
+  assert.strictEqual(cal.tcEdgeTarget(line, 'start', h(11)), h(10, 45), 'its top edge stops a quarter hour above its end');
+  const [mark] = linesOf([note('3', '10:00', null, { by: '@afk' })], { marks: ['@afk'] });
+  assert.strictEqual(cal.tcEdgeTarget(mark, 'end', h(12)), null);
+});
+
 test('a mark and a note with no time have no edges', () => {
   const [mark] = linesOf([note('3', '10:00', null, { by: '@afk' })], { marks: ['@afk'] });
   assert.strictEqual(cal.tcEdgeFields(mark, 'end', h(11)), null);
