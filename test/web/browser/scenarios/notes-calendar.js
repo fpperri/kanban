@@ -140,7 +140,7 @@ module.exports = {
     const lit = await hourPoint('2026-10-16', 13, 35);
     await ev(`document.querySelector('#calendar-view .cal-tg-col[data-day="2026-10-16"]').dispatchEvent(new MouseEvent('mousemove',{bubbles:true,clientX:${lit.x},clientY:${lit.y}}))`);
     check('calnotes: the quarter under the pointer is lit, one quarter tall', await ev(`(()=>{const q=document.querySelectorAll('#calendar-view .cal-quarter-hover');return q.length===1&&q[0].offsetHeight===10&&q[0].offsetTop===(13*40+20)})()`), await ev(`JSON.stringify([...document.querySelectorAll('#calendar-view .cal-quarter-hover')].map(q=>[q.offsetHeight,q.offsetTop,q.style.top]))`));
-    check('calnotes: each hour row draws its quarter lines', await ev(`document.querySelector('#calendar-view .cal-tg-col').style.backgroundImage.split('var(--quarter-line)').length-1===72`));
+    check('calnotes: the hour rows draw no quarter lines, only the hour lines as before', await ev(`(()=>{const c=document.querySelector('#calendar-view .cal-tg-col');return !/quarter/.test(c.style.backgroundImage)&&!/quarter/.test(getComputedStyle(c).backgroundImage)})()`));
 
     // --- a duration made in the palette is a block on the week ------------------------------------------------------
     // The duration menu: focus the field and choose a row, as the combobox's own rows are chosen (on mousedown).
@@ -350,7 +350,6 @@ module.exports = {
     // --- the Notes switch ------------------------------------------------------------------------------------------
     await press('#cal-notes-btn');
     check('calnotes: the Notes switch hides every chip, bubble and box', await waitFor(`${layerCount}===0`, 3000) && await ev(`document.getElementById('cal-notes-btn').getAttribute('aria-pressed')==='false'`));
-    check('calnotes: with Notes off the columns draw no quarter lines', await ev(`document.querySelector('#calendar-view .cal-tg-col').style.backgroundImage.indexOf('var(--quarter-line)')===-1`));
     check('calnotes: and the card blocks have the whole column again', await ev(`document.querySelectorAll('#calendar-view .cal-tg-col.has-notes').length===0`));
     const quiet = await hourPoint('2026-10-16', 10);
     await click(quiet.x, quiet.y);
