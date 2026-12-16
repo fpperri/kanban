@@ -2897,3 +2897,54 @@ main#board::-webkit-scrollbar-thumb:hover,
 }
 .wt-editor:empty { display: none; }
 .wt-editor { display: flex; flex-direction: column; gap: .5rem; }
+/* The gear's hours editor (work-time-ui.js): Steps and the Week strip. */
+.wt-box { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.wt-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.wt-title { color: var(--ink-strong); font-size: 0.9em; font-weight: 600; }
+.wt-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.wt-time { width: 5.2em; padding: 5px 7px; background: var(--paper); border: 1px solid var(--line); border-radius: .15rem; color: var(--ink); font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-size: 0.85em; text-align: center; }
+.wt-time:focus { outline: none; border-color: var(--accent); }
+.wt-time:disabled { opacity: .6; }
+.wt-check { display: flex; align-items: center; gap: 6px; color: var(--ink); font-size: 0.9em; cursor: pointer; }
+.wt-btn { font-size: 0.8em; }
+.wt-btn:disabled, .wt-chip:disabled { cursor: default; opacity: .6; }
+.wt-x { padding: 4px 9px; color: var(--crit); }
+.wt-link { background: none; border: 0; border-bottom: 1px dotted var(--accent); border-radius: 0; padding: 2px 0; color: var(--accent); font-size: 0.8em; }
+.wt-link:hover { background: none; border-bottom-style: solid; color: var(--accent-strong); }
+.wt-step { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line-soft); padding-top: 8px; }
+.wt-fold { background: none; border: 0; padding: 2px 0; font-size: 0.9em; font-weight: 600; text-align: left; }
+.wt-fold:hover { background: none; color: var(--accent); }
+.wt-days { display: flex; flex-wrap: wrap; gap: 6px; }
+.wt-chip { min-width: 3em; padding: 6px 8px; font-size: 0.8em; }
+.wt-chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.wt-wd { display: flex; flex-direction: column; gap: 6px; padding: 6px 0; border-bottom: 1px solid var(--line-soft); }
+.wt-wd:last-child { border-bottom: 0; }
+.wt-wdname { min-width: 6.5em; font-size: 0.9em; }
+.wt-strip { --wt-grab-half: 8px; display: grid; gap: 6px; }
+.wt-srow { display: grid; grid-template-columns: 3.6em minmax(0, 1fr) 2em; gap: 6px; align-items: center; }
+b.wt-sname { font-size: 0.85em; }
+.wt-chip.wt-sname { min-width: 0; padding: 4px 0; }
+.wt-scale { position: relative; height: 14px; font-size: 10px; color: var(--mut); }
+.wt-scale span { position: absolute; transform: translateX(-50%); }
+.wt-track { position: relative; height: 30px; background: var(--raised); border-radius: .15rem; }
+.wt-usual .wt-track { outline: 1px solid var(--line-strong); }
+.wt-off .wt-track { background: transparent; outline: 1px dashed var(--line-strong); outline-offset: -1px; }
+.wt-bar { position: absolute; top: 4px; bottom: 4px; background: var(--accent-soft); border: 1px solid var(--accent); border-radius: .15rem; cursor: pointer; }
+.wt-same .wt-bar { background: var(--btn-hover); border-color: var(--line-strong); }
+.wt-bar.on, .wt-same .wt-bar.on { background: var(--accent); border-color: var(--accent); }
+.wt-grab { position: absolute; top: -4px; bottom: -4px; width: calc(var(--wt-grab-half) * 2); cursor: ew-resize; touch-action: none; z-index: 2; }
+.wt-grab::after { content: ""; position: absolute; left: calc(var(--wt-grab-half) - 1px); top: 5px; bottom: 5px; width: 2px; background: var(--crit); }
+.wt-grab:focus-visible { outline: none; }
+.wt-grab:focus-visible::after { width: 4px; left: calc(var(--wt-grab-half) - 2px); }
+.wt-plus { padding: 4px 0; font-weight: 600; }
+.wt-tag { position: absolute; bottom: calc(100% + 1px); transform: translateX(-50%); z-index: 5; display: inline-flex; align-items: center; white-space: nowrap; background: var(--surface); border: 1px solid var(--accent); border-radius: .15rem; padding: 0 7px; font-size: 12px; line-height: 22px; font-variant-numeric: tabular-nums; box-shadow: var(--shadow); }
+.wt-x-tag { margin-left: 4px; padding: 0 6px; border: 0; background: none; color: var(--crit); font-size: 14px; font-weight: 600; }
+.wt-back { padding-left: calc(3.6em + 6px); }
+@media (max-width: 759.98px) {
+  .wt-strip { --wt-grab-half: 14px; }
+  .wt-track { height: 38px; }
+  .wt-time, .wt-btn, .wt-chip { min-height: 38px; }
+  .wt-link { min-height: 32px; }
+}
+/* A message with an Undo made in the gear shows above the open sheet, not behind its backdrop. */
+body:has(#prefs-sheet:not(.hidden)) .toast { z-index: 35; }

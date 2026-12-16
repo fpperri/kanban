@@ -17,10 +17,13 @@ const sources = fs.readdirSync(WEB).filter((f) => f.endsWith('.js')).sort()
 // Keys the page reads that are not hotkeys, and why: a key of one control's own list, and a
 // modifier that is only noted as held.
 const NOT_HOTKEYS = {
-  ArrowDown: 'moves the highlight in the search box\'s list of suggestions',
-  ArrowUp: 'moves the highlight in the search box\'s list of suggestions',
+  ArrowDown: 'moves the highlight in the search box\'s list of suggestions, and a red end of the gear\'s week strip by a quarter hour',
+  ArrowUp: 'moves the highlight in the search box\'s list of suggestions, and a red end of the gear\'s week strip by a quarter hour',
+  ArrowLeft: 'moves a red end of the gear\'s week strip by a quarter hour',
+  ArrowRight: 'moves a red end of the gear\'s week strip by a quarter hour',
   Shift: 'noted as held, so a card shows what a Shift click would add',
-  Backspace: 'clears the notes palette\'s subject chip when its note box is empty',
+  Backspace: 'clears the notes palette\'s subject chip when its note box is empty, and removes the range a red end of the gear\'s week strip belongs to',
+  Delete: 'removes the range a red end or a bar of the gear\'s week strip belongs to',
 };
 
 // --- the scan reads the forms the page's handlers are written in ----------------------------------

@@ -308,6 +308,7 @@ function settingsTimeNodes() {
   }));
   const editor = settingsEl('div', 'wt-editor');
   editor.id = 'work-time-editor';
+  if (time.workTime && typeof workTimeEditorFill === 'function') workTimeEditorFill(editor);
   nodes.push(editor);
   return nodes;
 }
