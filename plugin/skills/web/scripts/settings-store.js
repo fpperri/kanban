@@ -35,7 +35,9 @@ const FOLDER_KEYS = {
   groups: { label: 'groups' },
 };
 
-const WRITABLE = ['iterations', 'typesOn', 'noteDuration', 'idDigits', 'snapshotQuery', 'snapshotArchive', ...Object.keys(FOLDER_KEYS)];
+const TIME_KEYS = ['timeTracking', 'timeBy', 'timeMarks', 'timeFill', 'timeFillMode', 'workTime'];
+
+const WRITABLE = ['iterations', 'typesOn', 'noteDuration', ...TIME_KEYS, 'idDigits', 'snapshotQuery', 'snapshotArchive', ...Object.keys(FOLDER_KEYS)];
 
 const MAX_ID_DIGITS = 15;
 
@@ -139,6 +141,19 @@ function folderToday(dir, config, key) {
   return [base, ...segs.slice(at)].join(path.sep);
 }
 
+// The Time view's lines with the defaults filled in. The view is on only with its line and a logbook to
+// count notes from: `on` is false while the logbook is off, whatever the line says.
+function timeSettings(config) {
+  return {
+    on: config.timeTracking && config.paths.logbook !== '',
+    by: config.timeBy,
+    marks: [...config.timeMarks],
+    fill: config.timeFill,
+    mode: config.timeFillMode,
+    workTime: config.workTime,
+  };
+}
+
 // `cards` is the board's cards, active and archived, when the caller has read them already.
 function readSettings(dir, cards) {
   const config = cfg.readConfig(dir);
@@ -154,6 +169,7 @@ function readSettings(dir, cards) {
     counters: { ...config.counters },
     typesOn: config.typesOn,
     noteDuration: config.noteDuration,
+    time: timeSettings(config),
     snapshotQuery: config.snapshotQuery,
     snapshotArchive: config.snapshotArchive,
     types: config.types.map((t) => ({ ...t })),
@@ -280,6 +296,44 @@ function writeBlock(dir, name, value) {
   cfg.writeConfigBlock(dir, name, lines);
 }
 
+// The one-line value of a handle in the time lines: trimmed, and it has to read as a handle.
+function checkHandle(value, what) {
+  const handle = typeof value === 'string' ? value.trim() : null;
+  if (handle === null || !cfg.isHandle(handle)) throw new StatusError(`${what} is a handle: @ and a name, like @human.`, 400);
+  return handle;
+}
+
+// One of the six time lines. A default removes its line, so the file says only what differs.
+function writeTimeLine(dir, key, value, before) {
+  const flag = (name) => {
+    if (value !== true && value !== false && value !== null) throw new StatusError(`${name} is on or off.`, 400);
+    return value === true;
+  };
+  if (key === 'timeTracking') {
+    const on = flag('Time tracking');
+    if (on && !before.logbook.on) throw new StatusError('Turn the logbook on first: the Time view counts the logbook\'s notes.', 409);
+    writeLine(dir, key, on ? 'true' : null);
+  } else if (key === 'workTime') {
+    writeLine(dir, key, flag('Work time') ? 'true' : null);
+  } else if (key === 'timeBy') {
+    const typed = typeof value === 'string' ? value.trim() : value;
+    if (typed === null || typed === '') writeLine(dir, key, null);
+    else writeLine(dir, key, yaml.quote(checkHandle(typed, 'The handle whose notes count')));
+  } else if (key === 'timeMarks') {
+    if (value === null || (Array.isArray(value) && value.length === 0)) {
+      writeLine(dir, key, null);
+    } else {
+      if (!Array.isArray(value)) throw new StatusError('The handles that only mark the card are a list.', 400);
+      const handles = [...new Set(value.map((h) => checkHandle(h, 'A handle that only marks the card')))];
+      writeLine(dir, key, `[${handles.map(yaml.quote).join(', ')}]`);
+    }
+  } else {
+    const words = key === 'timeFill' ? ['never', ...cfg.TIME_FILLS] : ['after', ...cfg.TIME_FILL_MODES];
+    if (value !== null && !words.includes(value)) throw new StatusError(`${key} is ${words.slice(0, -1).join(', ')} or ${words[words.length - 1]}.`, 400);
+    writeLine(dir, key, value === null || value === words[0] ? null : value);
+  }
+}
+
 // A save that read the file at `version` and finds it changed since is refused, whatever it writes.
 function checkVersion(dir, version) {
   if (version === undefined) return;
@@ -296,6 +350,9 @@ const queryLine = (query) => (yaml.scalar(query) === query && !/^["'#\[{&*!%>|@`
 // `version` the page read. A folder key takes a path (on, or a new folder) or null (off); iterations
 // true or false; typesOn true (removes the line) or false; snapshotArchive true (false removes the line);
 // noteDuration a duration (empty removes the line);
+// timeTracking true (false removes the line, true needs the logbook on), timeBy a handle, timeMarks a list of
+// handles, timeFill never, open or all, timeFillMode after, before or both, workTime true (false removes
+// the line); a time line that is none of these or is its default is removed (the default) or refused (400);
 // snapshotQuery search words (empty removes the line); idDigits a whole number. Returns the
 // settings after the write.
 function writeSetting(dir, body) {
@@ -328,6 +385,8 @@ function writeSetting(dir, body) {
     const written = typed === '' ? '' : cfg.noteDurationValue(typed);
     if (typed !== '' && written === '') throw new StatusError(`${JSON.stringify(typed)} is not a duration; a duration reads like 15m, 1h or 1h30m, from 1 minute to 24h.`, 400);
     writeLine(dir, 'noteDuration', written === '' ? null : written);
+  } else if (TIME_KEYS.includes(key)) {
+    writeTimeLine(dir, key, value, before);
   } else if (key === 'snapshotArchive') {
     if (value !== true && value !== false) throw new StatusError('The archive is carried or not.', 400);
     writeLine(dir, 'snapshotArchive', value ? 'true' : null);

@@ -38,6 +38,15 @@
 //                         # typed or picked (a duration as the notes palette's field reads one:
 //                         # 5m, 15m, 1h, 1h30m, up to 24h); absent, or a value that is not a
 //                         # duration = none. The web's write bar is the only reader.
+//   timeTracking: true    # the Time view: hours per card from the notes' durations; needs logbook:,
+//                         # absent = off. The other time lines below are read only with it.
+//   timeBy: "@human"      # the handle whose notes count as hours; absent = every note counts
+//   timeMarks: ["@afk"]   # handles whose notes mark the card but add no hours of their own; absent = none
+//   timeFill: open        # what fills time no duration covers: open (notes with no duration) or all;
+//                         # absent, or any other value = never
+//   timeFillMode: both    # which way a note grows into a gap: before or both; absent, or any other = after
+//   workTime: true        # the Time view stops filling at the hours of work-time.yaml's ranges;
+//                         # absent = off. The hours themselves live in work-time.yaml beside this file.
 //   scratchpad: .scratchpad  # the folder of the cards' and groups' scratchpads
 //                         # (docs/adr/0016), the same way; absent = no scratchpads
 //   todos: .scratchpad    # the folder of the cards' and groups' todo lists (docs/adr/0021),
@@ -196,6 +205,12 @@ const LIST_KEYS = ['priorities', 'tags', 'statuses', 'hierarchy'];
 
 const DEFAULT_ID_DIGITS = 4;
 
+// A handle as the time lines take one: `@` and the plain word after it (`@human`, `@claude-afk`).
+const HANDLE = /^@[\p{L}\p{N}_.-]+$/u;
+const isHandle = (text) => HANDLE.test(text);
+const TIME_FILLS = ['open', 'all'];
+const TIME_FILL_MODES = ['before', 'both'];
+
 // A noteDuration line's text in the written form of a duration (`1h30m`), '' for none: text that is
 // not a duration, or one a note could never take (under a minute, over 24h).
 function noteDurationValue(text) {
@@ -205,7 +220,7 @@ function noteDurationValue(text) {
 
 function parseConfig(text) {
   const varEntries = [];
-  const config = { name: '', nextId: null, idDigits: DEFAULT_ID_DIGITS, logbook: '', noteDuration: '', scratchpad: '', todos: '', groups: '', iterations: false, typesOn: true, snapshotQuery: '', snapshotArchive: false, prefixes: {}, prefixClashes: [], counters: {}, port: null, portInvalid: null, assignees: [], priorities: [], tags: [], statuses: [], hierarchy: [], types: [], pills: [], vars: {}, varNotices: [] };
+  const config = { name: '', nextId: null, idDigits: DEFAULT_ID_DIGITS, logbook: '', noteDuration: '', timeTracking: false, timeBy: '', timeMarks: [], timeFill: 'never', timeFillMode: 'after', workTime: false, scratchpad: '', todos: '', groups: '', iterations: false, typesOn: true, snapshotQuery: '', snapshotArchive: false, prefixes: {}, prefixClashes: [], counters: {}, port: null, portInvalid: null, assignees: [], priorities: [], tags: [], statuses: [], hierarchy: [], types: [], pills: [], vars: {}, varNotices: [] };
   let section = null; // 'assignees' | 'types' | one of LIST_KEYS | null
   let cur = null;
   let curType = null;
@@ -261,6 +276,27 @@ function parseConfig(text) {
         section = null;
       } else if (top[1] === 'noteDuration') {
         config.noteDuration = noteDurationValue(scalar(top[2]));
+        section = null;
+      } else if (top[1] === 'timeTracking') {
+        config.timeTracking = scalar(top[2]) === 'true';
+        section = null;
+      } else if (top[1] === 'timeBy') {
+        const handle = scalar(top[2]);
+        config.timeBy = isHandle(handle) ? handle : '';
+        section = null;
+      } else if (top[1] === 'timeMarks') {
+        config.timeMarks = [...new Set(parseFlowList(top[2]).filter(isHandle))];
+        section = null;
+      } else if (top[1] === 'timeFill') {
+        const word = scalar(top[2]);
+        config.timeFill = TIME_FILLS.includes(word) ? word : 'never';
+        section = null;
+      } else if (top[1] === 'timeFillMode') {
+        const word = scalar(top[2]);
+        config.timeFillMode = TIME_FILL_MODES.includes(word) ? word : 'after';
+        section = null;
+      } else if (top[1] === 'workTime') {
+        config.workTime = scalar(top[2]) === 'true';
         section = null;
       } else if (top[1] === 'scratchpad') {
         config.scratchpad = top[2].trim()[0] === '#' ? '' : scalar(top[2]);
@@ -492,7 +528,7 @@ function writeConfigLine(dir, key, value, after = null) {
 // when the file does not have it yet: below the nearest key before it in this order that the file
 // has, else at the top. keyBefore answers that key: the gear hands it to writeConfigLine as `after`,
 // and writeConfigBlock uses it itself.
-const KEY_ORDER = ['name', 'port', 'nextId', 'idDigits', 'prefixes', 'counters', 'logbook', 'noteDuration', 'scratchpad', 'todos', 'groups', 'iterations', 'typesOn', 'snapshotQuery', 'snapshotArchive', 'assignees', 'types', 'hierarchy', 'pills'];
+const KEY_ORDER = ['name', 'port', 'nextId', 'idDigits', 'prefixes', 'counters', 'logbook', 'noteDuration', 'timeTracking', 'timeBy', 'timeMarks', 'timeFill', 'timeFillMode', 'workTime', 'scratchpad', 'todos', 'groups', 'iterations', 'typesOn', 'snapshotQuery', 'snapshotArchive', 'assignees', 'types', 'hierarchy', 'pills'];
 // The keys whose whole block the web rewrites (docs/adr/0018).
 const BLOCK_KEYS = ['types', 'hierarchy', 'prefixes'];
 
@@ -622,4 +658,4 @@ function prefixForGroupFolder(config, folder) {
   return '_';
 }
 
-module.exports = { noteDurationValue, parseConfig, serializeConfig, readConfig, writeConfig, readAssignees, allocateId, writeConfigLine, writeConfigBlock, keyBefore, KEY_ORDER, BLOCK_KEYS, isPrefix, prefixForType, groupFolderOf, prefixForGroupFolder, splitPillEntry, ICON_NAMES };
+module.exports = { isHandle, TIME_FILLS, TIME_FILL_MODES, noteDurationValue, parseConfig, serializeConfig, readConfig, writeConfig, readAssignees, allocateId, writeConfigLine, writeConfigBlock, keyBefore, KEY_ORDER, BLOCK_KEYS, isPrefix, prefixForType, groupFolderOf, prefixForGroupFolder, splitPillEntry, ICON_NAMES };
