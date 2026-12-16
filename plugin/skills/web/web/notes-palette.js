@@ -474,6 +474,10 @@ function notesBuild() {
   u.head = notesEl('div', 'np-head');
   u.head.append(u.tabsEl, u.placeBtn, u.fsBtn, u.closeBtn);
   u.head.addEventListener('pointerdown', (e) => notesDragStart(e, 'move', u.head));
+  u.edge = notesEl('div', 'np-edge');
+  u.edge.setAttribute('aria-hidden', 'true');
+  u.edge.addEventListener('pointerdown', notesEdgeStart);
+  u.edge.addEventListener('dblclick', notesEdgeReset);
   u.grip = notesEl('div', 'np-grip');
   u.grip.setAttribute('aria-hidden', 'true');
   u.grip.addEventListener('pointerdown', (e) => notesDragStart(e, 'size', u.grip));
@@ -482,7 +486,7 @@ function notesBuild() {
   u.el.setAttribute('role', 'dialog');
   u.el.setAttribute('aria-label', 'Notes');
   u.el.dataset.keepsSelection = '';
-  u.el.append(u.head, filterRow, u.body, bar, u.prev, u.foot, u.grip);
+  u.el.append(u.head, filterRow, u.body, bar, u.prev, u.foot, u.grip, u.edge);
   document.body.append(u.el);
 
   u.input.addEventListener('input', () => {
@@ -605,6 +609,8 @@ function notesDockSync() {
   const full = open && u.el.classList.contains('fullscreen');
   document.body.classList.toggle('notes-docked', open && !full && place !== 'float');
   document.body.classList.toggle('notes-dock-left', open && !full && place === 'left');
+  if (!open || full || place === 'float') document.documentElement.style.removeProperty('--np-dock-w');
+  else notesPaintDockWidth();
   if (!open) return;
   u.el.classList.toggle('np-left', place === 'left');
   u.el.classList.toggle('np-float', place === 'float');
@@ -645,6 +651,7 @@ function notesPlace() {
     const storage = prefsStorage();
     u.place = storage ? notePlaceLoad(storage, state.projectName) : 'right';
     u.box = storage ? notePlaceBoxLoad(storage, state.projectName) : null;
+    u.dockW = storage ? notePlaceWidthLoad(storage, state.projectName) : null;
     u.placeFor = state.projectName;
   }
   return u.place;
@@ -662,6 +669,51 @@ function notesPaintBox() {
   }
   const box = notesBox();
   for (const [name, key] of NOTES_BOX_VARS) style.setProperty(name, `${box[key]}px`);
+}
+
+// The dock's width as it is drawn: the kept one held inside the window as it is now (what is kept stays as it was
+// saved, so a window that grows again gives the width back), or app.css's default where none is kept.
+function notesPaintDockWidth() {
+  const root = document.documentElement.style;
+  const kept = notesUi.dockW;
+  if (kept) root.setProperty('--np-dock-w', `${notePlaceDockClamp(kept, notesWindow())}px`);
+  else root.removeProperty('--np-dock-w');
+}
+
+// A drag of the docked palette's inner edge sets the dock's width; a double-click on it goes back to the default.
+function notesEdgeStart(e) {
+  const u = notesUi;
+  const place = notesPlace();
+  if (!u.sub || e.button || place === 'float' || u.el.classList.contains('fullscreen') || notesFullscreenLocked() !== null) return;
+  notesPlaceMenuClose(false);
+  const from = { x: e.clientX, w: u.el.getBoundingClientRect().width };
+  if (e.preventDefault) e.preventDefault();
+  try { u.edge.setPointerCapture(e.pointerId); } catch (err) { /* a synthetic pointer can't be captured */ }
+  const move = (ev) => {
+    if (ev.buttons === 0) { end(); return; }
+    u.dockW = notePlaceDockResize(from.w, ev.clientX - from.x, place, notesWindow());
+    notesPaintDockWidth();
+  };
+  const end = () => {
+    window.removeEventListener('pointermove', move);
+    window.removeEventListener('pointerup', end);
+    window.removeEventListener('pointercancel', end);
+    try { u.edge.releasePointerCapture(e.pointerId); } catch (err) { /* it was let go already */ }
+    const storage = prefsStorage();
+    if (storage && u.dockW) notePlaceWidthSave(storage, state.projectName, u.dockW);
+  };
+  window.addEventListener('pointermove', move);
+  window.addEventListener('pointerup', end);
+  window.addEventListener('pointercancel', end);
+}
+
+function notesEdgeReset() {
+  const u = notesUi;
+  notesPlace();
+  u.dockW = null;
+  const storage = prefsStorage();
+  if (storage) notePlaceWidthSave(storage, state.projectName, null);
+  notesPaintDockWidth();
 }
 
 function notesSetPlace(place) {

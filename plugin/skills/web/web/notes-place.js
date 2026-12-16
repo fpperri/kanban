@@ -13,6 +13,8 @@ const NPLACE_FEATURE = 'notes.place';
 const NPLACE_BOX_FEATURE = 'notes.box';
 const NPLACE_MIN = { w: 300, h: 260 };
 const NPLACE_FIRST = { w: 480, share: 0.7, margin: 16 };
+const NPLACE_WIDTH_FEATURE = 'notes.dockw';
+const NPLACE_DOCK = { min: 300, share: 0.7 };
 
 // The saved place; anything but one of the three is Right, the dock as it always was.
 function notePlaceLoad(storage, projectName) {
@@ -72,8 +74,34 @@ function notePlaceBoxResize(box, dw, dh, win) {
   }, win);
 }
 
+// The dock's width: kept per board in this browser, null where there is none (the default, app.css --np-dock-w).
+function notePlaceWidthLoad(storage, projectName) {
+  const saved = NPLACE_COLUMN_STATE.boardPrefLoad(storage, projectName, NPLACE_WIDTH_FEATURE);
+  if (saved === null) return null;
+  const w = Number(saved);
+  return nPlaceSize(w) ? Math.round(w) : null;
+}
+
+// Null puts the default width back: nothing is kept.
+function notePlaceWidthSave(storage, projectName, width) {
+  if (width === null) NPLACE_COLUMN_STATE.boardPrefSave(storage, projectName, NPLACE_WIDTH_FEATURE, null);
+  else if (nPlaceSize(width)) NPLACE_COLUMN_STATE.boardPrefSave(storage, projectName, NPLACE_WIDTH_FEATURE, String(Math.round(width)));
+}
+
+// A dock width held between the least (300 px) and what leaves the board room: 70% of the window.
+function notePlaceDockClamp(width, win) {
+  return Math.round(Math.max(NPLACE_DOCK.min, Math.min(width, win.w * NPLACE_DOCK.share)));
+}
+
+// The edge drag: `from` is the width at the press, `dx` the pointer's move since. The right dock's edge is on
+// its left, so moving left widens it; the left dock's edge is on its right, so moving right does.
+function notePlaceDockResize(from, dx, place, win) {
+  return notePlaceDockClamp(place === 'left' ? from + dx : from - dx, win);
+}
+
 const NOTES_PLACE_EXPORTS = {
   NOTE_PLACES, notePlaceLoad, notePlaceSave, notePlaceBoxLoad, notePlaceBoxSave, notePlaceBoxClamp, notePlaceBoxFirst, notePlaceBoxMove, notePlaceBoxResize,
+  notePlaceWidthLoad, notePlaceWidthSave, notePlaceDockClamp, notePlaceDockResize,
 };
 
 if (typeof module !== 'undefined' && module.exports) {
