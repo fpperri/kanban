@@ -252,15 +252,26 @@ test('the untimed box opens the palette on the day\'s untimed notes', () => {
   assert.deepStrictEqual(c.noteUntimedRequest('2026-10-15'), { kind: 'untimed', day: '2026-10-15' });
 });
 
-test('an empty hour opens the palette on that hour, and the time field starts at its first minute', () => {
-  assert.deepStrictEqual(c.noteHourRequest('2026-10-15', 613), { kind: 'slot', day: '2026-10-15', fromMin: 600, toMin: 660, keepsAim: true });
-  const sub = n.noteSubjectFrom(c.noteHourRequest('2026-10-15', 659), { today: '2026-10-19', isGroup: () => false });
-  assert.strictEqual(sub.at, '10:00');
+test('an empty column opens the palette on the quarter hour the pointer is in', () => {
+  assert.deepStrictEqual(c.noteHourRequest('2026-10-15', 613), { kind: 'slot', day: '2026-10-15', fromMin: 600, toMin: 660, atMin: 600, keepsAim: true });
+  const at = (m) => n.noteSubjectFrom(c.noteHourRequest('2026-10-15', m), { today: '2026-10-19', isGroup: () => false }).at;
+  assert.strictEqual(at(620), '10:15');
+  assert.strictEqual(at(630), '10:30');
+  assert.strictEqual(at(659), '10:45');
+  assert.strictEqual(at(23 * 60 + 55), '23:45');
 });
 
-test('a click past the ends of the grid lands on the first and last hour', () => {
-  assert.strictEqual(c.noteHourRequest('2026-10-15', -5).fromMin, 0);
-  assert.strictEqual(c.noteHourRequest('2026-10-15', 99999).fromMin, 1380);
+test('a palette opened on a quarter still lists the notes of the whole hour', () => {
+  const sub = n.noteSubjectFrom(c.noteHourRequest('2026-10-15', 620), { today: '2026-10-19', isGroup: () => false });
+  assert.strictEqual(sub.at, '10:15');
+  const notes = [{ id: 1, day: '2026-10-15', at: '10:40', note: 'x' }, { id: 2, day: '2026-10-15', at: '11:00', note: 'y' }];
+  assert.deepStrictEqual(n.noteSubjectNotes(notes, sub).map((x) => x.id), [1]);
+});
+
+test('a click past the ends of the grid lands on the first and last quarter', () => {
+  assert.strictEqual(c.noteHourRequest('2026-10-15', -5).atMin, 0);
+  assert.strictEqual(c.noteHourRequest('2026-10-15', 99999).atMin, 1425);
+  assert.strictEqual(c.noteQuarterMin(1440), 1425);
 });
 
 test('#22 then Enter from an hour keeps the hour\'s time: the card is aimed at and the write plan reads the slot\'s time', () => {
@@ -415,7 +426,7 @@ test('an edge of a range that is already under 15 minutes can still be dragged l
 test('an empty hour keeps the card the open palette is on and moves only the time', () => {
   const o = { today: '2026-10-19', isGroup: () => false };
   const was = n.noteSubjectAimed(n.noteSubjectFrom(c.noteHourRequest('2026-10-15', 601), o), '22');
-  const req = c.noteHourRequest('2026-10-15', 670);
+  const req = c.noteHourRequest('2026-10-15', 660);
   const kept = n.noteSubjectKept(was, n.noteSubjectFrom(req, o), req);
   assert.strictEqual(kept.kind, 'card');
   assert.strictEqual(kept.id, '22');

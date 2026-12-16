@@ -62,7 +62,7 @@ module.exports = {
       return true;
     };
     // The page point of an hour in a day's column, scrolled into the grid's view first.
-    const hourPoint = async (day, hour, minute = 30) => ev(`(()=>{const col=document.querySelector('#calendar-view .cal-tg-col[data-day="${day}"]');const sc=document.querySelector('#calendar-view .cal-tg-scroll');const want=${hour}*40+${minute}*40/60;sc.scrollTop=Math.max(0,want-120);const r=col.getBoundingClientRect();return {x:r.left+r.width*0.25,y:r.top+want}})()`);
+    const hourPoint = async (day, hour, minute = 5) => ev(`(()=>{const col=document.querySelector('#calendar-view .cal-tg-col[data-day="${day}"]');const sc=document.querySelector('#calendar-view .cal-tg-scroll');const want=${hour}*40+${minute}*40/60;sc.scrollTop=Math.max(0,want-120);const r=col.getBoundingClientRect();return {x:r.left+r.width*0.25,y:r.top+want}})()`);
 
     // --- the plan board keeps no logbook: no switch, no note -------------------------------------------------
     await open('/?view=calendar', 'plan');
@@ -132,6 +132,15 @@ module.exports = {
     const next = await hourPoint('2026-10-16', 13);
     await click(next.x, next.y);
     check('calnotes: the next empty hour clicked keeps card 22 and moves the time to that hour', await waitFor(`${CHIP}==='#22 Cut over the data layer'&&${q('.np-time')}.value==='13:00'`, 2500), await ev(CHIP));
+    for (const [minute, want] of [[20, '13:15'], [35, '13:30'], [50, '13:45']]) {
+      const quarter = await hourPoint('2026-10-16', 13, minute);
+      await click(quarter.x, quarter.y);
+      check(`calnotes: a click at 13:${minute} lands on the quarter ${want}`, await waitFor(`${q('.np-time')}.value==='${want}'`, 2500), await ev(`${q('.np-time')}.value`));
+    }
+    const lit = await hourPoint('2026-10-16', 13, 35);
+    await ev(`document.querySelector('#calendar-view .cal-tg-col[data-day="2026-10-16"]').dispatchEvent(new MouseEvent('mousemove',{bubbles:true,clientX:${lit.x},clientY:${lit.y}}))`);
+    check('calnotes: the quarter under the pointer is lit, one quarter tall', await ev(`(()=>{const q=document.querySelectorAll('#calendar-view .cal-quarter-hover');return q.length===1&&q[0].offsetHeight===10&&q[0].offsetTop===(13*40+20)})()`), await ev(`JSON.stringify([...document.querySelectorAll('#calendar-view .cal-quarter-hover')].map(q=>[q.offsetHeight,q.offsetTop,q.style.top]))`));
+    check('calnotes: the hour rows draw no quarter lines, only the hour lines as before', await ev(`(()=>{const c=document.querySelector('#calendar-view .cal-tg-col');return !/quarter/.test(c.style.backgroundImage)&&!/quarter/.test(getComputedStyle(c).backgroundImage)})()`));
 
     // --- a duration made in the palette is a block on the week ------------------------------------------------------
     // The duration menu: focus the field and choose a row, as the combobox's own rows are chosen (on mousedown).
