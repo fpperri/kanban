@@ -284,9 +284,9 @@ test('the marks are a frame and a heading with the count for each column, and th
 // --- the address -----------------------------------------------------------------------------
 
 test('the address names the Flow\'s Dependencies switch, and anything else reads as nothing', () => {
-  assert.deepStrictEqual(graphFlowLink('?view=graph&graph=flow&deps=all'), { deps: 'all', lanes: null });
-  assert.deepStrictEqual(graphFlowLink('?graph=hierarchy'), { deps: null, lanes: null });
-  assert.deepStrictEqual(graphFlowLink('?graph=force&deps=open'), { deps: null, lanes: null });
-  assert.deepStrictEqual(graphFlowLink(''), { deps: null, lanes: null });
-  assert.deepStrictEqual(graphFlowLink(undefined), { deps: null, lanes: null });
+  assert.deepStrictEqual(graphFlowLink('?view=graph&graph=flow&deps=all'), { deps: 'all', lanes: null, parents: null });
+  assert.deepStrictEqual(graphFlowLink('?graph=hierarchy'), { deps: null, lanes: null, parents: null });
+  assert.deepStrictEqual(graphFlowLink('?graph=force&deps=open'), { deps: null, lanes: null, parents: null });
+  assert.deepStrictEqual(graphFlowLink(''), { deps: null, lanes: null, parents: null });
+  assert.deepStrictEqual(graphFlowLink(undefined), { deps: null, lanes: null, parents: null });
 });

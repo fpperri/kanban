@@ -25,12 +25,13 @@
 // l key steps the setting through the shared key guard while the Graph shows the Hierarchy.
 // The Graph draws one of two graphs, chosen at the top of the option panel: Hierarchy (the tier
 // fan above) and Flow (graph-flow.js: the cards in columns by their dependencies, with the Dependencies
-// switch, frontier or all). Flow draws no parent line and keeps every other gesture of the dots: its
-// column headings and strip are marks behind the dots that take no pointer. Its second switch, Lanes,
-// puts the cards in a lane for each tier card, each lane under a header that leads with that card's
-// type mark. A header is that card's node (a .graph-node, graphDrawPlan): the dot's handlers act on it,
-// and it is lit and selected with the dot. The choice and the switches are kept per
-// board and in the address (graph=, deps=, lanes=), the address winning on a load.
+// switch, frontier or all). Flow draws no parent line unless its third switch, Parents, is on, and keeps every
+// other gesture of the dots: its column headings and strip are marks behind the dots that take no pointer. Its
+// second switch, Lanes, puts the cards in a lane for each tier card, each lane under a header that leads with
+// that card's type mark. A header is that card's node (a .graph-node, graphDrawPlan): the dot's handlers act on it,
+// and it is lit and selected with the dot. Parents draws an arrow from each last child to its parent, in the grey
+// of the Hierarchy's parent line, dashed finer than a dependency, with an arrowhead of its own. The choice and the
+// switches are kept per board and in the address (graph=, deps=, lanes=, parents=), the address winning on a load.
 
 const GRAPH_SVG_NS = 'http://www.w3.org/2000/svg';
 const GRAPH_PAN_THRESHOLD = 4;
@@ -70,7 +71,7 @@ const GRAPH_FAN_OPTION_LABELS = {
 };
 const GRAPH_KIND_TITLES = {
   hierarchy: 'Hierarchy: the cards by their parent tree, as the tier fan, all the way round the centre, a band for each tier that holds a drawn card, with its name (hover or focus it for its count), tier 1 nearest the centre, then a ring for each depth of the cards without a tier (a tier or a depth with no drawn card has no ring); a sector for each tree; cards with no parent, children or tier sit on one ring outside the rest (the Unnested option of the option row moves them: off, depth 0 or the Unnested block outside the rim, a column for each status)',
-  flow: 'Flow: the cards in columns by their dependencies, left to right; an arrow runs from the card waited for to the card that waits',
+  flow: 'Flow: the cards in columns by their dependencies, left to right; an arrow runs from the card waited for to the card that waits (with Parents on, from each last child to its parent)',
 };
 const GRAPH_3D_TITLE = 'The Hierarchy in 3D: the same graph on a disc, a half sphere or a sphere (g steps the shape). Left drag pans, right drag looks round, the wheel flies; f frames the selection, h everything';
 const GRAPH_FLOW_DEPS_LABEL = {
@@ -80,6 +81,10 @@ const GRAPH_FLOW_DEPS_LABEL = {
 const GRAPH_FLOW_LANES_LABEL = {
   label: 'Lanes',
   hint: 'Off: the cards in columns alone. On: each card in the lane of its nearest parent with a tier, else its root, under a header with the type mark of that card, its tier, title, cards and ready cards. Frontier puts the lanes with ready cards first, the most ready first, and folds a lane into the strip when none of its cards with a dependency is open; all keeps the outline order and folds none. A card with no dependency stays in the strip.',
+};
+const GRAPH_FLOW_PARENTS_LABEL = {
+  label: 'Parents',
+  hint: 'Off: no parent line. On: an arrow in the parents\' grey runs from each last child to its parent, which stands right of its children: a child that waits, directly or through others, for a sibling that has an arrow gets none of its own. A parent link whose child waits for its own parent is left out. Drawing and placing only: what is ready, the lanes\' ready counts and the doing gate read dependencies alone. With Lanes on, a lane\'s card stands as a dot at the right end of its own lane.',
 };
 const GRAPH_HOVER_LABEL = {
   label: 'On hover',
@@ -98,10 +103,11 @@ const GRAPH_SIDE_LABELS = {
 const GRAPH_KEY = 'solid line: parent, dashed arrow: points at the card that waits, red ring: blocked, amber ring: waiting, gold ring: review';
 
 let graphLayoutKind = null;
-// The Flow's Dependencies and Lanes switches as the Graph holds them: 'frontier' or 'all', and a
-// boolean (graph-flow.js spells the boolean as text only in storage and the address).
+// The Flow's Dependencies, Lanes and Parents switches as the Graph holds them: 'frontier' or 'all', and two
+// booleans (graph-flow.js spells a boolean as text only in storage and the address).
 let graphDepsSwitch = null;
 let graphLanesSwitch = null;
+let graphParentsSwitch = null;
 let graphStatusFilter = null;
 let graphFanOptions = null;
 // Set when the option panel opened or closed: the next draw frames the cards again in the
@@ -180,8 +186,25 @@ function graphSaveLanes() {
   catch (e) { /* storage unavailable — the switch just won't persist this session */ }
 }
 
+// The Flow's Parents switch: the address's parents= when it says one, else the one kept for the board, else off.
+function graphLoadParents() {
+  if (graphParentsSwitch !== null) return graphParentsSwitch;
+  let saved = null;
+  try { saved = localStorage.getItem(storageKey(state.projectName, 'graph.parents')); }
+  catch (e) { saved = null; }
+  const link = graphFlowLink(location.search).parents;
+  const kept = graphFlowParentsFromText(saved);
+  graphParentsSwitch = link !== null ? link : kept !== null ? kept : GRAPH_FLOW_DEFAULT_PARENTS;
+  return graphParentsSwitch;
+}
+
+function graphSaveParents() {
+  try { localStorage.setItem(storageKey(state.projectName, 'graph.parents'), graphFlowParentsText(graphParentsSwitch)); }
+  catch (e) { /* storage unavailable — the switch just won't persist this session */ }
+}
+
 // What an address says of the Graph: graph=hierarchy|flow, null when absent or not one of those.
-// The Flow's own parameters, deps and lanes, are read by graphFlowLink (graph-flow.js).
+// The Flow's own parameters, deps, lanes and parents, are read by graphFlowLink (graph-flow.js).
 function graphAddressKind(search) {
   let params;
   try { params = new URLSearchParams(search || ''); } catch (e) { return null; }
@@ -189,28 +212,28 @@ function graphAddressKind(search) {
   return GRAPH_KINDS.includes(kind) ? kind : null;
 }
 
-// What the address should become once the Graph shows `kind` (with `deps` and `laned` while it is the
-// Flow): every other parameter stays as it was, and deps and lanes go with the Flow. The search string
+// What the address should become once the Graph shows `kind` (with `deps`, `laned` and `parents` while it is the
+// Flow): every other parameter stays as it was, and deps, lanes and parents go with the Flow. The search string
 // to replace the entry with (leading "?", or "" when nothing is left), or null when the address
 // already says it.
-function graphAddressFor(search, kind, deps, laned) {
+function graphAddressFor(search, kind, deps, laned, parents) {
   const params = new URLSearchParams(search || '');
   const want = mergeGraphLayout(kind);
   let changed = false;
   if (params.get('graph') !== want) { params.set('graph', want); changed = true; }
-  if (want === 'flow') changed = graphFlowSetParams(params, deps, laned) || changed;
+  if (want === 'flow') changed = graphFlowSetParams(params, deps, laned, parents) || changed;
   else changed = graphFlowDropParams(params) || changed;
   if (!changed) return null;
   const qs = params.toString();
   return qs ? `?${qs}` : '';
 }
 
-// The address says which graph the Graph draws, and the Dependencies and Lanes switches while it is the
+// The address says which graph the Graph draws, and the Dependencies, Lanes and Parents switches while it is the
 // Flow, so a reload or a link opens the same picture. It is written on a press and on every draw, so a
 // Graph that opened from the board's memory says so too; it REPLACES the entry the page is on, adds
 // nothing to Back, and does nothing once the address says it.
 function graphWriteAddress() {
-  const search = graphAddressFor(location.search, graphLoadLayout(), graphLoadDeps(), graphLoadLanes());
+  const search = graphAddressFor(location.search, graphLoadLayout(), graphLoadDeps(), graphLoadLanes(), graphLoadParents());
   if (search == null) return;
   try { history.replaceState(history.state, '', location.pathname + search); } catch (e) { /* the address lags until the next press */ }
 }
@@ -244,6 +267,15 @@ function graphSetLanes(to) {
   if (next === graphLoadLanes()) return;
   graphLanesSwitch = next;
   graphSaveLanes();
+  graphWriteAddress();
+  renderGraphView();
+}
+
+function graphSetParents(to) {
+  const next = to === 'on';
+  if (next === graphLoadParents()) return;
+  graphParentsSwitch = next;
+  graphSaveParents();
   graphWriteAddress();
   renderGraphView();
 }
@@ -342,6 +374,7 @@ function resetGraphViewState() {
   graphLayoutKind = null;
   graphDepsSwitch = null;
   graphLanesSwitch = null;
+  graphParentsSwitch = null;
   graphStatusFilter = null;
   graphFanOptions = null;
   graphRefitNext = false;
@@ -423,7 +456,7 @@ function graphPlural(n, word) {
 // One segmented control: an option's label, then a button for each of its values, in the markup the
 // fan's options and the Flow's switches share. A button names its option (`key`) and value as the
 // fan's do, so a press hands focus back to the button the redraw builds (keepControlFocus); the
-// click handler tells the options apart by the key (deps, lanes, or one of the fan's).
+// click handler tells the options apart by the key (deps, lanes, parents, or one of the fan's).
 function graphBuildSwitch(def, key, values, current) {
   const group = document.createElement('span');
   group.className = 'graph-option';
@@ -466,13 +499,14 @@ function graphBuildOptionsRow(options) {
   return row;
 }
 
-// The Flow's option row: the Dependencies and Lanes switches, kept per board.
-function graphBuildFlowRow(deps, lanes) {
+// The Flow's option row: the Dependencies, Lanes and Parents switches, kept per board.
+function graphBuildFlowRow(deps, lanes, parents) {
   const row = document.createElement('div');
   row.className = 'graph-options graph-flow-options';
   row.dataset.keepsSelection = '';
   row.appendChild(graphBuildSwitch(GRAPH_FLOW_DEPS_LABEL, 'deps', GRAPH_FLOW_DEPS, deps));
   row.appendChild(graphBuildSwitch(GRAPH_FLOW_LANES_LABEL, 'lanes', ['off', 'on'], lanes ? 'on' : 'off'));
+  row.appendChild(graphBuildSwitch(GRAPH_FLOW_PARENTS_LABEL, 'parents', ['off', 'on'], parents ? 'on' : 'off'));
   return row;
 }
 
@@ -539,7 +573,7 @@ function graphBuildKinds(kind) {
 // The option panel's contents (app.js builds the panel itself): the zoom, then for Hierarchy the option row
 // of the tier fan and for Flow the Flow's switches, then On hover for both. The zoom and the options stood in
 // the top row of the view before; the Hierarchy | Flow choice moved out to the toolbar (graphBuildKinds).
-function graphBuildPanel(kind, fan, deps, lanes) {
+function graphBuildPanel(kind, fan, deps, lanes, parents) {
   const panel = buildViewPanel('graph', 'Graph options');
   const zoom = document.createElement('div');
   zoom.className = 'graph-zoom';
@@ -549,7 +583,7 @@ function graphBuildPanel(kind, fan, deps, lanes) {
   panel.appendChild(zoom);
   if (fan) panel.appendChild(graphBuildOptionsRow(fan.options));
   if (kind === 'hierarchy' && graph3dWanted()) panel.appendChild(graph3dBuildOptions());
-  if (kind === 'flow') panel.appendChild(graphBuildFlowRow(deps, lanes));
+  if (kind === 'flow') panel.appendChild(graphBuildFlowRow(deps, lanes, parents));
   panel.appendChild(graphBuildHoverRow());
   return panel;
 }
@@ -786,9 +820,11 @@ function graphHoverLineTerms() {
   return line ? graphLineCards(line).map((id) => `#${id}`).join(' | ') : '';
 }
 
-// The Flow draws the dependencies alone, so a lone card picked there lights with the cards those join to it.
+// The Flow draws the dependencies, and with Parents on the parent links too, so a lone card picked there lights
+// with the cards those join to it.
 function graphLinkKind() {
-  return graphCur && graphCur.kind === 'flow' ? 'wait' : undefined;
+  if (!graphCur || graphCur.kind !== 'flow') return undefined;
+  return graphLoadParents() ? ['wait', 'parent'] : 'wait';
 }
 
 // The lone card the selection holds, or null: only a card picked on its own,
@@ -949,6 +985,13 @@ function graphDrawPlan(plan) {
   });
   arrow.appendChild(graphEl('path', { d: 'M0 0L10 5L0 10z' }, 'graph-arrow'));
   defs.appendChild(arrow);
+  // The Flow's parent arrows wear a head of their own, in the grey of the parent lines.
+  const parentArrow = graphEl('marker', {
+    id: 'graph-arrow-head-parent', viewBox: '0 0 10 10', refX: 10, refY: 5, orient: 'auto', markerUnits: 'userSpaceOnUse',
+    markerWidth: 9, markerHeight: 9,
+  });
+  parentArrow.appendChild(graphEl('path', { d: 'M0 0L10 5L0 10z' }, 'graph-arrow-parent'));
+  defs.appendChild(parentArrow);
   svg.appendChild(defs);
   const world = graphEl('g', {}, 'graph-world');
   svg.appendChild(world);
@@ -987,7 +1030,7 @@ function graphDrawPlan(plan) {
   const countEls = [];
   const linkEls = plan.links.map((l) => {
     const p = fixed(graphEl('path', { d: l.d }, l.cls));
-    if (l.arrow) p.setAttribute('marker-end', 'url(#graph-arrow-head)');
+    if (l.arrow) p.setAttribute('marker-end', l.kind === 'parent' ? 'url(#graph-arrow-head-parent)' : 'url(#graph-arrow-head)');
     world.appendChild(p);
     let count = null;
     if (l.label) {
@@ -1083,7 +1126,7 @@ function graphDrawPlan(plan) {
 
 function renderGraphView() {
   const host = document.getElementById('graph-view');
-  let kind, filter, fanOptions, deps, lanes, model, layout, layoutOpts, plan, sig;
+  let kind, filter, fanOptions, deps, lanes, parents, model, layout, layoutOpts, plan, sig;
   const panelMoved = graphRefitNext;
   graphRefitNext = false;
   try {
@@ -1097,7 +1140,8 @@ function renderGraphView() {
     });
     deps = kind === 'flow' ? graphLoadDeps() : null;
     lanes = kind === 'flow' ? graphLoadLanes() : null;
-    layoutOpts = { statuses: boardStatuses(), order: fanOptions && fanOptions.order, unnested: fanOptions && fanOptions.unnested, deps, lanes };
+    parents = kind === 'flow' ? graphLoadParents() : null;
+    layoutOpts = { statuses: boardStatuses(), order: fanOptions && fanOptions.order, unnested: fanOptions && fanOptions.unnested, deps, lanes, parents };
     layout = graphLayout(model, kind, layoutOpts);
     sig = graphSignature(model, kind, layoutOpts);
     plan = graphPlan(model, layout, {
@@ -1120,7 +1164,7 @@ function renderGraphView() {
   const main = document.createElement('div');
   main.className = 'graph-main';
   host.appendChild(main);
-  if (panelOpen) host.appendChild(graphBuildPanel(kind, fan, deps, lanes));
+  if (panelOpen) host.appendChild(graphBuildPanel(kind, fan, deps, lanes, parents));
   main.appendChild(graphBuildControls(kind, model.nodes.length, model.links.length, fan, panelOpen));
   const in3d = kind === 'hierarchy' && graph3dWanted() && plan.nodes.length > 0;
   if (!in3d) graph3dRelease();
@@ -1347,7 +1391,7 @@ function wireGraphView(host) {
     }
     if (option && option.dataset.key === 'hover-side') { hoverShowStepSide(option.dataset.val); return; }
     if (option) {
-      keepControlFocus(option, () => (option.dataset.key === 'deps' ? graphSetDeps(option.dataset.val) : option.dataset.key === 'lanes' ? graphSetLanes(option.dataset.val) : graphSetOption(option.dataset.key, option.dataset.val)));
+      keepControlFocus(option, () => (option.dataset.key === 'deps' ? graphSetDeps(option.dataset.val) : option.dataset.key === 'lanes' ? graphSetLanes(option.dataset.val) : option.dataset.key === 'parents' ? graphSetParents(option.dataset.val) : graphSetOption(option.dataset.key, option.dataset.val)));
       return;
     }
     const kindBtn = e.target.closest('.graph-kind-btn[data-graph-kind]');

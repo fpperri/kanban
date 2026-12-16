@@ -1,7 +1,7 @@
 const { test } = require('node:test');
 const assert = require('node:assert');
 
-const { graphBuild, graphLayout, graphLayoutCacheClear, graphSignature } = require('../../plugin/skills/web/web/graph-model');
+const { graphBuild, graphLayout, graphLayoutCacheClear, graphSignature, graphPlan, graphNeighbours, graphLit } = require('../../plugin/skills/web/web/graph-model');
 const { graphFlowPlace, graphFlowMarks } = require('../../plugin/skills/web/web/graph-flow');
 
 // The Flow's Parents switch at its own seam: with it on a parent link joins a child to its parent
@@ -427,4 +427,32 @@ test('the Graph model hands the switch to the Flow, and keeps a layout with it a
   assert.notStrictEqual(graphSignature(m, 'flow', { parents: true }), graphSignature(m, 'flow', {}));
   assert.strictEqual(graphSignature(m, 'flow', { parents: false }), graphSignature(m, 'flow', {}));
   assert.strictEqual(graphSignature(m, 'hierarchy', { parents: true }), graphSignature(m, 'hierarchy', {}));
+});
+
+// --- the plan ------------------------------------------------------------------------
+
+test('the plan draws a parent arrow from each last child to its parent, after the dependencies\' own, and none with the switch off', () => {
+  const m = build([card(1), kid(2, 1), waits(3, 2, { parent: '1' }), kid(4, 1), waits(5, 9), card(9)]);
+  const plan = (parents) => graphPlan(m, graphLayout(m, 'flow', { deps: 'all', parents }), { kind: 'flow' });
+  assert.deepStrictEqual(plan(false).links.map((l) => l.kind), ['wait', 'wait']);
+  const on = plan(true);
+  const arrows = on.links.filter((l) => l.kind === 'parent');
+  assert.deepStrictEqual(arrows.map((l) => `${l.from}>${l.to}`).sort(), ['3>1', '4>1']);
+  assert.ok(arrows.every((l) => l.arrow && l.cls === 'graph-link graph-link-parent graph-link-flow-parent'));
+  assert.ok(on.links.filter((l) => l.kind === 'wait').every((l) => l.cls === 'graph-link graph-link-wait' && l.arrow));
+  const flow = graphLayout(m, 'flow', { deps: 'all', parents: true }).flow;
+  const a = arrows.find((l) => l.from === '3');
+  const from = flow.pos.get('3');
+  assert.ok(a.d.startsWith(`M${Math.round(from.x * 100) / 100} ${Math.round(from.y * 100) / 100}C`), 'it leaves the child to the right');
+  assert.strictEqual(new Set(on.links.map((l) => l.d)).size, on.links.length, 'each line has a path of its own');
+});
+
+test('a lone card lights with its parent links too when the Graph asks for both kinds, and a line lights with its two cards', () => {
+  const m = build([card(1), kid(2, 1), waits(3, 2, { parent: '1' })]);
+  assert.deepStrictEqual([...graphNeighbours(m, '1', 'wait')].sort(), ['1']);
+  assert.deepStrictEqual([...graphNeighbours(m, '1', ['wait', 'parent'])].sort(), ['1', '2', '3']);
+  assert.deepStrictEqual([...graphNeighbours(m, '2', ['wait', 'parent'])].sort(), ['1', '2', '3']);
+  const plan = graphPlan(m, graphLayout(m, 'flow', { deps: 'all', parents: true }), { kind: 'flow' });
+  const lit = graphLit(m, ['1', '3'], plan.links);
+  assert.deepStrictEqual([...lit.links].map((i) => `${plan.links[i].from}>${plan.links[i].to}`), ['3>1']);
 });

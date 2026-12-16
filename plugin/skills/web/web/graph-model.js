@@ -274,11 +274,12 @@ function graphRadius(node) {
 }
 
 // The card and the cards one relation away. With `linkKind` only the relations of that kind count:
-// the Flow draws no parent line, so it lights a card with the dependencies it draws.
+// the Flow draws no parent line unless its Parents switch is on, so it lights a card with the kinds it draws
+// (`linkKind` is one kind, or a list of them).
 function graphNeighbours(model, id, linkKind) {
   const out = new Set([id]);
   for (const l of model.links) {
-    if (linkKind && l.kind !== linkKind) continue;
+    if (linkKind && !(Array.isArray(linkKind) ? linkKind.includes(l.kind) : l.kind === linkKind)) continue;
     if (l.from === id) out.add(l.to);
     if (l.to === id) out.add(l.from);
   }
@@ -1181,6 +1182,8 @@ function graphLinkPaths(model, layout) {
     const pb = layout.pos.get(l.to);
     const head = `M${graphRound(pa.x)} ${graphRound(pa.y)}`;
     if (l.kind === 'wait' && layout.flow) return GRAPH_FLOW.graphFlowPath(layout.flow, l.from, l.to);
+    // A parent arrow of the Flow runs child to parent: the link is written parent to child.
+    if (l.kind === 'parent' && layout.flow && layout.flow.parents) return GRAPH_FLOW.graphFlowPath(layout.flow, l.to, l.from);
     if (l.kind === 'wait') {
       const dx = pb.x - pa.x;
       const dy = pb.y - pa.y;
@@ -1465,9 +1468,10 @@ function graphPlan(model, layout, opts) {
   // ask for (graphFanLines); the Flow, and a fan given no options, draw each relation.
   const fan = kind === 'hierarchy' && layout.bands ? layout : null;
   const paths = graphLinkPaths(model, layout);
+  const parentArrows = new Set(((layout.flow && layout.flow.parentArrows) || []).map((l) => `${l.from}>${l.to}`));
   const drawn = fan && o.fan
     ? graphFanLines(model, fan.places, o.fan)
-    : model.links.map((l, i) => ({ from: l.from, to: l.to, kind: l.kind, link: i })).filter((line) => kind !== 'flow' || line.kind === 'wait');
+    : model.links.map((l, i) => ({ from: l.from, to: l.to, kind: l.kind, link: i })).filter((line) => kind !== 'flow' || line.kind === 'wait' || (line.kind === 'parent' && parentArrows.has(`${line.to}>${line.from}`)));
   const nears = fan ? graphBracketNears(fan, drawn) : new Set();
   const marks = fan && drawn.some((line) => line.kids) ? graphFanMarks(model, fan) : [];
   const links = drawn.map((line) => {
@@ -1478,6 +1482,9 @@ function graphPlan(model, layout, opts) {
       };
     }
     const l = model.links[line.link];
+    if (kind === 'flow' && l.kind === 'parent') {
+      return { from: l.to, to: l.from, kind: 'parent', d: paths[line.link], cls: 'graph-link graph-link-parent graph-link-flow-parent', arrow: true };
+    }
     return { from: l.from, to: l.to, kind: l.kind, d: paths[line.link], cls: `graph-link graph-link-${l.kind}`, arrow: l.kind === 'wait' };
   });
 

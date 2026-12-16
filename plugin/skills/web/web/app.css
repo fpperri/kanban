@@ -1637,6 +1637,9 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
 .graph-link-count { fill: var(--mut); font-size: calc(11px / var(--graph-k, 1)); stroke: var(--paper); stroke-width: calc(4px / var(--graph-k, 1)); stroke-linejoin: round; paint-order: stroke; pointer-events: none; }
 .graph-link-hit { fill: none; stroke: transparent; stroke-width: 8px; pointer-events: stroke; }
 .graph-arrow { fill: var(--id-waiting); }
+/* The Flow's parent arrows: the parent lines' grey, dashed finer than a dependency's 5 3, with a head of their own */
+.graph-link-flow-parent { stroke-dasharray: 2 2.5; opacity: 0.8; }
+.graph-arrow-parent { fill: var(--mut); }
 
 /* The Flow: a shaded frame and a heading for each column, the strip of the cards with no dependency */
 .graph-flow-col { fill: var(--line); opacity: 0.18; stroke: none; pointer-events: none; }

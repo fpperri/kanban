@@ -48,6 +48,8 @@ const GRAPH_FLOW_DEPS = ['frontier', 'all'];
 // What the Flow opens on with nothing stored and nothing in the address: every dependency counted, and the lanes on.
 const GRAPH_FLOW_DEFAULT_DEPS = 'all';
 const GRAPH_FLOW_DEFAULT_LANES = true;
+// The Parents switch opens off: the Flow draws dependencies alone until it is turned on.
+const GRAPH_FLOW_DEFAULT_PARENTS = false;
 // The Flow's sizes, in the Graph's world units.
 //   PITCH        a row of dots: the height one dot is given
 //   SUBW         the width of one stack of dots in a column (a tall column wraps into several stacks)
@@ -81,8 +83,18 @@ function graphFlowLanesText(laned) {
   return laned === true ? '1' : '0';
 }
 
-// What a link's query string says of the Flow: `deps=frontier|all` and `lanes=0|1` (as a boolean),
-// each null when absent or not one of those.
+// The Parents switch is spelled the way the Lanes switch is: a boolean in the code, `1` or `0` in storage and the
+// address, null for any other text, which the Graph reads as the default, off (GRAPH_FLOW_DEFAULT_PARENTS).
+function graphFlowParentsFromText(text) {
+  return text === '1' ? true : text === '0' ? false : null;
+}
+
+function graphFlowParentsText(parents) {
+  return parents === true ? '1' : '0';
+}
+
+// What a link's query string says of the Flow: `deps=frontier|all`, `lanes=0|1` and `parents=0|1` (the
+// last two as booleans), each null when absent or not one of those.
 function graphFlowLink(search) {
   let params;
   try { params = new URLSearchParams(search || ''); } catch (e) { params = new URLSearchParams(''); }
@@ -90,24 +102,27 @@ function graphFlowLink(search) {
   return {
     deps: GRAPH_FLOW_DEPS.includes(deps) ? deps : null,
     lanes: graphFlowLanesFromText(params.get('lanes')),
+    parents: graphFlowParentsFromText(params.get('parents')),
   };
 }
 
 // Make `params` (a URLSearchParams) say the Flow's switches, leaving every other parameter as it
 // was. True when that changed anything.
-function graphFlowSetParams(params, deps, laned) {
+function graphFlowSetParams(params, deps, laned, parents) {
   let changed = false;
   const d = graphFlowMergeDeps(deps);
   if (params.get('deps') !== d) { params.set('deps', d); changed = true; }
   const l = graphFlowLanesText(laned);
   if (params.get('lanes') !== l) { params.set('lanes', l); changed = true; }
+  const p = graphFlowParentsText(parents);
+  if (params.get('parents') !== p) { params.set('parents', p); changed = true; }
   return changed;
 }
 
 // Take the Flow's switches out of `params`. True when that changed anything.
 function graphFlowDropParams(params) {
   let changed = false;
-  for (const key of ['deps', 'lanes']) {
+  for (const key of ['deps', 'lanes', 'parents']) {
     if (params.has(key)) { params.delete(key); changed = true; }
   }
   return changed;
@@ -600,7 +615,7 @@ function graphFlowMarks(flow, look) {
 if (typeof module !== 'undefined' && module.exports) {
   module.exports = {
     GRAPH_FLOW_DEPS, GRAPH_FLOW_GEO,
-    GRAPH_FLOW_DEFAULT_DEPS, GRAPH_FLOW_DEFAULT_LANES, graphFlowMergeDeps, graphFlowLanesFromText, graphFlowLanesText, graphFlowLink, graphFlowSetParams, graphFlowDropParams,
+    GRAPH_FLOW_DEFAULT_DEPS, GRAPH_FLOW_DEFAULT_LANES, GRAPH_FLOW_DEFAULT_PARENTS, graphFlowMergeDeps, graphFlowLanesFromText, graphFlowLanesText, graphFlowParentsFromText, graphFlowParentsText, graphFlowLink, graphFlowSetParams, graphFlowDropParams,
     graphFlowPlace, graphFlowPath, graphFlowMarks,
   };
 } else {
@@ -611,6 +626,9 @@ if (typeof module !== 'undefined' && module.exports) {
   window.graphFlowMergeDeps = graphFlowMergeDeps;
   window.graphFlowLanesFromText = graphFlowLanesFromText;
   window.graphFlowLanesText = graphFlowLanesText;
+  window.GRAPH_FLOW_DEFAULT_PARENTS = GRAPH_FLOW_DEFAULT_PARENTS;
+  window.graphFlowParentsFromText = graphFlowParentsFromText;
+  window.graphFlowParentsText = graphFlowParentsText;
   window.graphFlowLink = graphFlowLink;
   window.graphFlowSetParams = graphFlowSetParams;
   window.graphFlowDropParams = graphFlowDropParams;
