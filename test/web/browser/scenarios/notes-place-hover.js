@@ -91,7 +91,7 @@ module.exports = {
     check('refocus: Alt+Enter closes the menu', await menuGone());
     check('refocus: and the focus is still in the note box', await ev(`document.activeElement===${q('.np-input')}`));
     await away();
-    await ev(`toggleModalFullscreen('notes')`);
+    await key('Enter', { alt: true });
     await waitFor(`!(${FS_ON})`, 3000);
 
     // --- touch: a tap only toggles ---------------------------------------------------------------------------
@@ -103,7 +103,7 @@ module.exports = {
     await sleep(900);
     check('touch: and opens no menu', !(await hasMenu()));
     await send('Emulation.setTouchEmulationEnabled', { enabled: false });
-    await ev(`toggleModalFullscreen('notes')`);
+    await key('Enter', { alt: true });
     await waitFor(`!(${FS_ON})`, 3000);
     const fs6 = await fsBtn();
     await move(fs6.x, fs6.y);
