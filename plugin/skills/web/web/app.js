@@ -1675,12 +1675,12 @@ function buildMapZoomControls() {
 const MAP_OPTION_LABELS = {
   parentLines: {
     label: 'Parent lines',
-    hint: 'A dashed line joins a parent to its children. Chain ends: only the children where their dependency chain meets the parent (parent below: the children no sibling waits for; parent above: the children that wait for no sibling), plus every child with no dependency to a sibling. All: every child. Off: none.',
+    hint: 'A fine grey dotted line joins a parent to its children, with its head on the parent. Chain ends: only the children where their dependency chain meets the parent (parent below: the children no sibling waits for; parent above: the children that wait for no sibling), plus every child with no dependency to a sibling. All: every child. Off: none.',
     values: { chain: 'chain ends', all: 'all', off: 'off' },
   },
   depLines: {
     label: 'Dependency lines',
-    hint: 'The solid arrows for waiting_for.',
+    hint: 'Dashed orange arrows for waiting_for; the line that closes a loop is solid red.',
     values: { on: 'on', off: 'off' },
   },
   group: {
@@ -1910,36 +1910,25 @@ function buildMapSvg(graph, layer, draw) {
   }
   const { pos, bottom } = mapRowPositions(layers, heights, draw.align, MAP_DIMS);
 
-  const BACK_EDGE_BOW = MAP_NODE_W * 0.9;
   // Canvas width is the true rightmost extent in play, not just the widest
-  // row of nodes — a back-edge's sideways bow (see below) can reach past
-  // every node's right edge when its row has only one member (e.g. an
-  // isolated 2-cycle, filtered down to just itself), and a width that only
-  // accounted for node columns would clip that curve at the edge.
+  // row of nodes: a back edge or a backward parent line bows out to the right
+  // of every card (see mapBackPath), and a width that only accounted for
+  // node columns would clip that curve at the edge.
   let maxX = MAP_PAD;
   for (const p of pos.values()) maxX = Math.max(maxX, p.x + MAP_NODE_W);
 
+  // Both kinds of line share `heads`, the count of arrowheads already on each
+  // card's right side, so a loop's head and a parent line's never lie on each other.
+  const heads = new Map();
   let edgesSvg = '';
-  graph.edges.forEach((e) => {
-    // A dependency between two cards under one parent draws like any other.
-    const from = pos.get(e.from);
-    const to = pos.get(e.to);
-    if (!from || !to) return; // defensive: every edge endpoint is always laid out, but never let a mismatch crash the render
-    const backEdge = (layer.get(e.to) || 0) <= (layer.get(e.from) || 0);
-    const x1 = from.cx, y1 = from.y + from.h, x2 = to.cx, y2 = to.y;
-    let d;
-    if (backEdge) {
-      maxX = Math.max(maxX, x1 + BACK_EDGE_BOW, x2 + BACK_EDGE_BOW);
-      d = `M${x1},${y1} C${x1 + BACK_EDGE_BOW},${y1} ${x2 + BACK_EDGE_BOW},${y2} ${x2},${y2}`;
-    } else {
-      const midY = (y1 + y2) / 2;
-      d = `M${x1},${y1} C${x1},${midY} ${x2},${midY} ${x2},${y2}`;
-    }
-    edgesSvg += `<path class="map-edge${backEdge ? ' back-edge' : ''}" d="${d}" marker-end="url(#map-arrow)"></path>`;
+  const dependencies = mapDependencyPaths(graph, pos, layer, MAP_DIMS, heads);
+  maxX = Math.max(maxX, dependencies.maxX);
+  dependencies.paths.forEach((p) => {
+    edgesSvg += `<path class="map-edge${p.back ? ' back-edge' : ''}" d="${p.d}" marker-end="url(#map-arrow${p.back ? '-loop' : ''})"></path>`;
   });
 
   if (graph.lines.length) {
-    const drawn = buildParentLinesSvg(graph, pos, layer, draw.parent);
+    const drawn = buildParentLinesSvg(graph, pos, layer, draw.parent, heads);
     edgesSvg += drawn.svg;
     maxX = Math.max(maxX, drawn.maxX);
   }
@@ -1960,7 +1949,7 @@ function buildMapSvg(graph, layer, draw) {
     // that single stroke channel with archive.
     // `archived` still rides the group class: its neutral-grey
     // border mute is the one exception, same as selection glow
-    // / the back-edge amber all keeping their own treatments.
+    // / the loop line's red all keeping their own treatments.
     // priority/waiting join that same channel — same board-tile
     // parity `priorityBadge`+`isWaiting` gives cardEl (app.js), reused
     // straight off the node's own `priority`/`waiting` fields (computed once
@@ -2048,22 +2037,20 @@ function buildMapSvg(graph, layer, draw) {
   svg.setAttribute('height', String(height));
   svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
   svg.innerHTML =
-    `<defs><marker id="map-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse">` +
-      `<path d="M0,0 L10,5 L0,10 z"></path></marker>` +
-      `<marker id="map-parent-dot" class="map-parent-dot" viewBox="0 0 10 10" refX="5" refY="5" markerWidth="5" markerHeight="5">` +
-      `<circle cx="5" cy="5" r="4"></circle></marker></defs>` +
+    `<defs>${['map-arrow', 'map-arrow-loop', 'map-arrow-parent'].map((id) =>
+      `<marker id="${id}" viewBox="0 0 10 10" refX="10" refY="5" markerUnits="userSpaceOnUse" markerWidth="${MAP_HEAD}" markerHeight="${MAP_HEAD}" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z"></path></marker>`).join('')}</defs>` +
     edgesSvg + nodesSvg;
   paintRollupBars(svg);
   paintTypeColors(svg);
   return svg;
 }
 
-// The dot is on the parent's end, which has no arrowhead: the start when the
-// parent sits above its children, the end when below.
-function buildParentLinesSvg(graph, pos, layer, parentSits) {
-  const { paths, maxX } = mapParentLinePaths(graph, pos, layer, parentSits, MAP_DIMS);
-  const dot = parentSits === 'above' ? 'marker-start' : 'marker-end';
-  const svg = paths.map((p) => `<path class="map-edge map-parent-line${p.dimmed ? ' external-edge' : ''}" d="${p.d}" ${dot}="url(#map-parent-dot)"></path>`).join('');
+// The head is on the parent's end: the start when the parent sits above its
+// children, the end when below.
+function buildParentLinesSvg(graph, pos, layer, parentSits, heads = new Map()) {
+  const { paths, maxX } = mapParentLinePaths(graph, pos, layer, parentSits, MAP_DIMS, heads);
+  const head = parentSits === 'above' ? 'marker-start' : 'marker-end';
+  const svg = paths.map((p) => `<path class="map-edge map-parent-line${p.dimmed ? ' external-edge' : ''}" d="${p.d}" ${head}="url(#map-arrow-parent)"></path>`).join('');
   return { svg, maxX };
 }
 

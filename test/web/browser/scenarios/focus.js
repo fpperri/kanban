@@ -210,7 +210,7 @@ module.exports = {
       const p = JSON.parse(await ev(PROBES));
       const at = (what) => `${theme}: ${what}`;
       check(at('the node for a parent on another board is dashed, in muted ink, a mark'), p.plain === p.mut && p.plainDashed, p);
-      check(at('a live edge is not dimmed or dashed'), p.liveEdgeOpacity === '1' && p.liveEdgeDash === 'none', p);
+      check(at('a live edge is not dimmed, and is dashed'), p.liveEdgeOpacity === '1' && p.liveEdgeDash !== 'none', p);
       check(at('the gantt today line is not dimmed'), p.today === '1', p.today);
       check(at('an archived Graph dot is not dimmed, keeps its status fill, and wears a dashed ring'), p.archivedOpacity === '1' && p.archivedDash !== 'none' && p.archivedFill === p.todoTok, p);
       check(at('an archived done dot keeps its hollow solid-colour ring, dashed'), p.doneDash !== 'none' && p.doneStroke === p.todoTok, p);

@@ -184,7 +184,7 @@ function layerNodes(nodeIds, edges) {
   const inDegree = new Map(nodeIds.map((id) => [id, 0]));
   const successors = new Map(nodeIds.map((id) => [id, []]));
   for (const { from, to } of edges) {
-    if (from === to) continue; // self-loop: no layering constraint, drawn separately as a back-edge
+    if (from === to) continue; // self-loop: no layering constraint, drawn as a back edge
     if (!remaining.has(from) || !remaining.has(to)) continue;
     successors.get(from).push(to);
     inDegree.set(to, inDegree.get(to) + 1);

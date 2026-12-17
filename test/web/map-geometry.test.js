@@ -70,7 +70,7 @@ test('a parent above its child: the line runs from the parent\'s foot to the chi
 
 test('a line that would lie on a dependency arrow is nudged aside, so both stay visible', () => {
   const { paths } = lines({ lines: [{ child: 1, parent: 2 }], edges: [{ from: 1, to: 2 }] }, place({ 1: [24, 24], 2: [24, 130] }), layers({ 1: 0, 2: 1 }));
-  assert.strictEqual(paths[0].d, 'M121,70 C121,100 121,100 121,130', 'both ends move 9px right of the arrow');
+  assert.strictEqual(paths[0].d, 'M124,70 C124,100 124,100 124,130', 'both ends move a head and a little over right of the arrow');
 });
 
 test('a parent with three or more lines spreads where they meet it, left to right in the order of the children', () => {
@@ -86,7 +86,7 @@ test('a parent with three or more lines spreads where they meet it, left to righ
 
 test('a line that runs against the layout bows out to the side and widens the canvas, like a back edge', () => {
   const { paths, maxX } = lines({ lines: [{ child: 1, parent: 2 }] }, place({ 1: [24, 130], 2: [24, 24] }), layers({ 1: 1, 2: 0 }));
-  assert.match(paths[0].d, /^M112,176 C\d+(?:\.\d+)?,176 \d+(?:\.\d+)?,24 112,24$/);
+  assert.match(paths[0].d, /^M200,153 L214,153 .* L200,47$/);
   assert.ok(maxX > 112 + W / 2, 'the bow reaches past the cards');
 });
 

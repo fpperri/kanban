@@ -69,6 +69,8 @@ function drawing(cards, { mode = 'collapsed' } = {}) {
     mapOrderRow: relations.mapOrderRow,
     mapRowPositions: relations.mapRowPositions,
     mapParentLinePaths: relations.mapParentLinePaths,
+    mapDependencyPaths: relations.mapDependencyPaths,
+    MAP_HEAD: relations.MAP_HEAD,
     mapRichBox: relations.mapRichBox,
   };
   vm.createContext(sandbox);
@@ -101,7 +103,7 @@ test('a family searched by its parent shows the parent below its children with e
   const { html, svgs } = draw(familyChainingToOneEnd(), {}, 10);
   assert.strictEqual(svgs.length, 1);
   assert.strictEqual(count(html, 'map-parent-line'), 1);
-  assert.strictEqual(count(html, 'marker-end="url(#map-parent-dot)"'), 1, 'the dot is on the parent');
+  assert.strictEqual(count(html, 'marker-end="url(#map-arrow-parent)"'), 1, 'the head is on the parent');
   const lowest = Math.max(...[10, 11, 12, 13, 14, 15, 16, 17, 18, 19].map((id) => placed(html, id)[1]));
   assert.strictEqual(placed(html, 10)[1], lowest, '10 is in the last row');
   assert.ok([11, 12, 13, 14, 15, 16, 17, 18, 19].every((id) => placed(html, id)[1] < placed(html, 10)[1]));
@@ -110,7 +112,7 @@ test('a family searched by its parent shows the parent below its children with e
 test('with the parent above, two dashed lines, and the parent is in the first row', () => {
   const { html } = draw(familyChainingToOneEnd(), { parent: 'above' }, 10);
   assert.strictEqual(count(html, 'map-parent-line'), 2);
-  assert.strictEqual(count(html, 'marker-start="url(#map-parent-dot)"'), 2);
+  assert.strictEqual(count(html, 'marker-start="url(#map-arrow-parent)"'), 2);
   assert.strictEqual(placed(html, 10)[1], 24);
 });
 
@@ -119,7 +121,7 @@ test('parent lines all draws one for each of the nine children, off draws none',
   assert.strictEqual(count(draw(familyChainingToOneEnd(), { parentLines: 'off' }, 10).html, 'map-parent-line'), 0);
 });
 
-test('dependency lines off leaves the solid arrows out and the dashed lines in', () => {
+test('dependency lines off leaves the dependency arrows out and the parent lines in', () => {
   const on = draw(familyChainingToOneEnd(), {}, 10).html;
   const off = draw(familyChainingToOneEnd(), { depLines: 'off' }, 10).html;
   assert.strictEqual(count(on, 'class="map-edge"'), 12);

@@ -1602,7 +1602,7 @@ test('the map draws no orange — parent edges are not drawn at all, and a depen
     const svg = js.match(/function buildMapSvg\([\s\S]*?\nfunction /)[0];
     // The arrows come from graph.edges, which holds dependencies only: a parent
     // edge lives in layoutEdges, which places cards and is never drawn.
-    assert.match(svg, /graph\.edges\.forEach/, 'the arrows are drawn from the dependency edges');
+    assert.match(svg, /mapDependencyPaths\(graph, /, 'the arrows are drawn from the dependency edges');
     assert.doesNotMatch(svg, /layoutEdges|e\.kind === 'parent'/,
       'a parent edge never reaches the <path> it used to draw dashed orange');
     // No trace of the old orange-only vocabulary is left in the drawing code:
@@ -1613,9 +1613,9 @@ test('the map draws no orange — parent edges are not drawn at all, and a depen
     // back-edge is the only remaining class modifier, and
     // every edge (including one between two cards under the same parent) uses the one
     // plain arrowhead.
-    assert.match(svg, /class="map-edge\$\{backEdge \? ' back-edge' : ''\}"/,
+    assert.match(svg, /class="map-edge\$\{p\.back \? ' back-edge' : ''\}"/,
       'the path carries only map-edge plus the back-edge modifier — no epic-flavored class');
-    assert.match(svg, /marker-end="url\(#map-arrow\)"/, 'every drawn edge uses the one plain arrowhead marker');
+    assert.match(svg, /marker-end="url\(#map-arrow\$\{p\.back \? '-loop' : ''\}\)"/, 'a dependency takes the plain arrowhead, the line that closes a loop its red one');
     // The dedicated epic arrowhead <marker> definition is gone from defs too.
     assert.doesNotMatch(svg, /<marker id="map-arrow-epic"/, 'the epic-only marker definition is removed');
   });

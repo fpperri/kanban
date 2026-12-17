@@ -117,13 +117,14 @@ The phone leaves out per-column sorting, collapsing and the AI-prompt add; they 
 
 ![Dependency map](images/web-map.png)
 
-The **Map view** draws every relation between your cards: solid arrows for
+The **Map view** draws every relation between your cards: dashed orange arrows for
 `waiting_for`, pointing from the card you depend on to the card that's waiting, and
-dashed lines from a **parent** to its children. A parent sits *below* its children,
+fine grey dotted lines from a **parent** to its children, with a grey head on the parent.
+The line that closes a dependency loop is solid red. A parent sits *below* its children,
 as the end of the work under it; its status stays your call, and marking it done
 with leaves still open only warns. By default a parent is joined only to the
 children where their dependency chain ends, so a family with one long chain shows
-one dashed line rather than one per child.
+one dotted line rather than one per child.
 Each tree, the cards joined by any dependency or parent, is its own small graph under
 a heading with its roots, the biggest first. Cards with no relation at all drop into a
 **No relations** row below. Within each row the cards in play come first: doing, todo,
