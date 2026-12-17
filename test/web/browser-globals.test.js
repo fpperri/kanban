@@ -45,7 +45,7 @@ const PAGE_GLOBALS = [
   'openNotes',
   'pinnedLitId',
   'noteClock',
-  'noteQuarterMin',
+  'noteQuarterMin', 'noteRef',
   'notesOnBoard',
   'notesUi',
   'renderBoard',

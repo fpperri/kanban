@@ -158,3 +158,23 @@ test('a storage that refuses reads and writes nothing, and never throws', () => 
   assert.deepStrictEqual(r.timePrefsLoad(broken, 'demo'), { part: null, kind: null });
   assert.doesNotThrow(() => r.timePrefsSave(broken, 'demo', { part: 'summary', kind: 'week' }));
 });
+
+test('the view opens on the iteration the header has picked, and Iteration goes to it', () => {
+  assert.strictEqual(r.timeRangeStart(null, '2026-12-16', GROUPS, 'I1').id, 'I1');
+  assert.strictEqual(r.timeRangeStart('iteration', '2026-12-16', GROUPS, '').id, 'I2', 'All cards: the one that holds today');
+  assert.strictEqual(r.timeRangeStart('week', '2026-12-16', GROUPS, 'I1').from, '2026-12-14', 'Week stays this week');
+  assert.strictEqual(r.timeRangeOfKind('iteration', r.timeWeekOf('2026-12-16'), '2026-12-16', GROUPS, 'I1').id, 'I1');
+  assert.strictEqual(r.timeRangeStart(null, '2026-12-16', GROUPS, 'I99').id, 'I2', 'a pick that is gone moves nothing');
+});
+
+test('an iteration picked in the header takes the range to its days, the kind kept', () => {
+  const one = r.timeRangeStart(null, '2026-12-16', GROUPS, 'I1');
+  const two = r.timeRangeStart(null, '2026-12-16', GROUPS, 'I2');
+  assert.deepStrictEqual(r.timeRangeFollow(two, 'I1', GROUPS), one);
+  assert.strictEqual(r.timeRangeFollow(two, '', GROUPS), two, 'All cards moves nothing');
+  assert.strictEqual(r.timeRangeFollow(null, 'I1', GROUPS), null);
+  const week = r.timeWeekOf('2026-12-16');
+  assert.strictEqual(r.timeRangeFollow(week, 'I2', GROUPS), week, 'a week with a day of it stays');
+  assert.deepStrictEqual(r.timeRangeFollow(r.timeWeekOf('2027-02-03'), 'I1', GROUPS), r.timeWeekOf(one.from));
+  assert.deepStrictEqual(r.timeRangeFollow(r.timeDatesRange('2027-02-01', '2027-02-03'), 'I1', GROUPS), { kind: 'dates', from: one.from, to: one.to });
+});

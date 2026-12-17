@@ -111,3 +111,10 @@ test('Escape before the drag moved leaves the click alone, and a later press for
   page.run('tcOnUp({ pointerId: 1 }, true)');
   assert.strictEqual(swallowed(page), false);
 });
+
+test('the words on filled time name its card, or say No card for a loose note', async () => {
+  const page = await pageOn();
+  const words = (target) => page.run(`tcFilledLabel({ note: { target: ${JSON.stringify(target)} }, start: 600, logged: 0, marksOnly: false }, { side: 'after', from: 780, to: 1020 }, 100)`);
+  assert.strictEqual(words('7'), '#7 goes on · 4h filled');
+  assert.strictEqual(words(''), 'No card goes on · 4h filled');
+});

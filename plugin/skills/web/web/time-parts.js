@@ -105,8 +105,10 @@ const timePartsModule = (() => {
   // noteRef(note), workTime() (the hours the page holds now, with their version), take(workTime) (put the answer in
   // the page and redraw), say(message, undo) (the page's toast; `undo` null for none), fail(message). Each
   // answers true once saved. A refusal says its reason in words and reads the board again, so what is on the
-  // screen is what is on disk.
+  // screen is what is on disk. inTurn(run), when given, runs an Undo of the hours after the changes made before it
+  // and ahead of the ones made after, so each starts from the hours the last one left.
   function makeTimeSaves(deps) {
+    const inTurn = deps.inTurn || ((run) => run());
     const refused = async (e) => {
       deps.fail(e && e.message ? e.message : 'That was not saved.');
       await deps.reload();
@@ -125,15 +127,15 @@ const timePartsModule = (() => {
       return answer && answer.workTime ? answer.workTime : null;
     }
 
-    function undoable(run, message) {
-      deps.say(message, async () => {
+    function undoable(run, message, turn = (f) => f()) {
+      deps.say(message, () => turn(async () => {
         try {
           await run();
           deps.say('Undone.', null);
         } catch (e) {
           await refused(e);
         }
-      });
+      }));
     }
 
     return {
@@ -151,7 +153,7 @@ const timePartsModule = (() => {
         const held = deps.workTime();
         const previous = held && held.changed && Object.prototype.hasOwnProperty.call(held.changed, day) ? held.changed[day] : null;
         try { await sendWork({ day, ranges }); } catch (e) { return refused(e); }
-        undoable(() => sendWork({ day, ranges: previous }), message);
+        undoable(() => sendWork({ day, ranges: previous }), message, inTurn);
         return true;
       },
 
@@ -160,7 +162,7 @@ const timePartsModule = (() => {
         const body = { from: entry.from, usual: entry.usual, days: entry.days, own: entry.own || {} };
         const back = hoursBefore(deps.workTime(), entry);
         try { await sendWork(body); } catch (e) { return refused(e); }
-        undoable(() => sendWork(back), message);
+        undoable(() => sendWork(back), message, inTurn);
         return true;
       },
     };

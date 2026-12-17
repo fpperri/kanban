@@ -211,3 +211,9 @@ test('the range heading and the Needs a look list paste a title as its literal t
   assert.match(text, /^## Time, &lt;i&gt;sprint&lt;\/i&gt; \| a$/m);
   assert.match(text, /^- #7 Fix &lt;b&gt;bold&lt;\/b&gt; & &lt;script&gt;x&lt;\/script&gt;$/m);
 });
+
+test('the warning names the iteration that hides hours, and says when another filter hides some too', () => {
+  assert.strictEqual(m.timeWarnText('2h', '', true), 'A filter is on, so these totals are a part of the whole: 2h is outside the selection.');
+  assert.strictEqual(m.timeWarnText('2h', '#I1 zephyr-1', false), 'Only the cards of #I1 zephyr-1 are shown: 2h is outside the selection.');
+  assert.strictEqual(m.timeWarnText('2h', '#I1 zephyr-1', true), 'Only the cards of #I1 zephyr-1 are shown, and another filter is on too: 2h is outside the selection.');
+});

@@ -17,7 +17,8 @@
 // drags a red line, a swipe on a note scrolls, and a finger held on a note moves it or opens its menu.
 //
 // Page globals this scenario reads (listed in test/web/browser-globals.test.js):
-// state, localTodayStr, renderBoard, timeUi, tcUi, isDragging, autoRefreshTick, notesUi, iterationSaveChoice, noteQuarterMin.
+// state, localTodayStr, renderBoard, timeUi, tcUi, isDragging, autoRefreshTick, notesUi, iterationSaveChoice, noteQuarterMin,
+// api, loadBoard, noteRef.
 
 const { holdDown, moveHeld, liftUp, longPress } = require('../steps');
 
@@ -315,6 +316,25 @@ module.exports = {
     await mouse('mouseReleased', at.x + colShift, at.y + hour, { buttons: 0 });
     await sleep(300);
     check('time-calendar: ... and nothing is saved', await ev(madeNow) === '16 11:15', await ev(madeNow));
+
+    // A note over a red line is the one the pointer takes; the line is taken by the grip at its right end.
+    const putNote = (time) => ev(`(async()=>{await api('PATCH','/api/notes',{ref:noteRef(${madeAll}[0]),at:'${time}'});await loadBoard();return true})()`);
+    await putNote('11:52');
+    const covered = `#time-view .tc-line${lineAt(W, 0, 1)}.covered`;
+    check('time-calendar: the end line with a note over it has a grip', await waitFor(`${madeNow}==='16 11:52'&&!!document.querySelector(${JSON.stringify(covered)}+' .tc-line-grip')`, 8000), await ev(madeNow));
+    at = await grabNote();
+    await drag(at, { x: at.x, y: at.y + hour });
+    check('time-calendar: the note over the line moves', await waitFor(`${madeNow}!=='16 11:52'`, 8000), await ev(madeNow));
+    check('time-calendar: ... and the day\'s work time does not', await ev(changedOf(W)) === 'null', await ev(changedOf(W)));
+    await putNote('11:52');
+    await waitFor(`!!document.querySelector(${JSON.stringify(covered)})`, 8000);
+    const grip = await centreOf(`${covered} .tc-line-grip`);
+    await drag(grip, { x: grip.x, y: grip.y - hour });
+    check('time-calendar: the grip drags the line', await waitFor(`${changedOf(W)}==='[[540,660],[780,1020]]'`, 8000), await ev(changedOf(W)));
+    await clickOn(`#time-view .tc-dayhead[data-day="${W}"] .tc-undo`);
+    await waitFor(`${changedOf(W)}==='null'`, 8000);
+    await putNote('11:15');
+    await waitFor(`${madeNow}==='16 11:15'&&!!${madeEl()}`, 8000);
 
     const menu = async (act) => {
       const m = await grabNote();

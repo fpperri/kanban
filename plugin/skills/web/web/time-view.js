@@ -38,7 +38,7 @@ function timeEnsure() {
   timeUi.project = state.projectName;
   timeUi.prefs = kanbanTimeRange.timePrefsLoad(prefsStorage(), state.projectName);
   timeUi.part = timeUi.prefs.part || 'summary';
-  timeUi.range = kanbanTimeRange.timeRangeStart(timeUi.prefs.kind, localTodayStr(), groupsList());
+  timeUi.range = kanbanTimeRange.timeRangeStart(timeUi.prefs.kind, localTodayStr(), groupsList(), iterationPickNow());
   timeUi.focusDay = null;
   timeUi.acknowledged = '';
   timeUi.dateNote = '';
@@ -87,13 +87,14 @@ function timeFilterNow() {
 }
 
 // The cards the pills, the iteration and the box leave, and the cards the box alone leaves (null where it
-// narrows nothing); what timeShownTargets turns into the targets of the rows.
-function timeCardFilter() {
+// narrows nothing); what timeShownTargets turns into the targets of the rows. `allIterations` leaves the
+// iteration's cut out.
+function timeCardFilter(allIterations) {
   const pool = state.active.concat(state.archived);
   const match = currentSearchMatch();
   const statusIds = mapFilterVisibleIds(pool, loadStatusFilter(), state.statuses);
   return {
-    cardIds: withIterationCut(intersectVisibleIds(match.ids, statusIds)),
+    cardIds: allIterations ? intersectVisibleIds(match.ids, statusIds) : withIterationCut(intersectVisibleIds(match.ids, statusIds)),
     searchIds: match.ids,
     cardsOf: (target) => { const group = timeGroupOf(target); return group ? group.cards : []; },
   };
@@ -116,6 +117,7 @@ function timeSaves() {
     take: (workTime) => { state.workTime = workTime; renderTimeView(true); timeTellGear('saved'); },
     say: timeSay,
     fail: (message) => { toast(message); timeTellGear('refused', message); },
+    inTurn: (run) => workTimeInTurn(run),
   });
 }
 
@@ -195,10 +197,24 @@ function timeBarHtml(ctx, outside) {
     `<div class="tv-date-note${timeUi.dateNote ? '' : ' hidden'}" role="alert">${escapeHtml(timeUi.dateNote)}</div>`;
 }
 
-function timeWarnHtml(summary, hidden) {
+// The iteration that hides some of the hours outside the selection, and whether the pills or the box hide some
+// too: what the split says once more without the iteration's cut. `name` is '' when the iteration hides none.
+function timeIterationHides(ctx, summary) {
+  const group = timeGroupOf(iterationPickNow());
+  if (!group || !summary.filtered) return { name: '', others: summary.filtered };
+  const shown = kanbanTimeModel.timeShownTargets(ctx.rows, timeCardFilter(true));
+  const rest = kanbanTimeCount.timeSplit(ctx.rows, shown).outside;
+  const left = rest.logged + rest.filled;
+  const hides = summary.outside.logged + summary.outside.filled > left;
+  return { name: hides ? groupLabel(group) : '', others: left > 0 };
+}
+
+function timeWarnHtml(ctx, summary, hidden) {
   if (!summary.filtered || hidden) return '';
   const hours = kanbanTimeModel.timeHours(summary.outside.logged + summary.outside.filled);
-  return `<div class="tv-warn" role="status"><span>A filter is on, so these totals are a part of the whole: ${escapeHtml(hours)} is outside the selection.</span> <button type="button" class="cal-nav tv-got-it" data-keeps-selection data-holds-poll>Got it</button></div>`;
+  const by = timeIterationHides(ctx, summary);
+  const all = by.name ? '<button type="button" class="cal-nav tv-all-cards" title="Set the iteration in the header to All cards, in every view" data-keeps-selection data-holds-poll>Show all cards</button> ' : '';
+  return `<div class="tv-warn" role="status"><span>${escapeHtml(kanbanTimeModel.timeWarnText(hours, by.name, by.others))}</span> ${all}<button type="button" class="cal-nav tv-got-it" data-keeps-selection data-holds-poll>Got it</button></div>`;
 }
 
 function timePartsHtml(ctx, parts, active) {
@@ -233,7 +249,7 @@ function renderTimeView(force) {
   const outside = summary.filtered ? `${kanbanTimeModel.timeHours(summary.outside.logged + summary.outside.filled)} outside the selection` : '';
   const kept = container.querySelector('.tv-scroll');
   const keep = kept ? { left: kept.scrollLeft, top: kept.scrollTop } : null;
-  container.innerHTML = timeBarHtml(ctx, outside) + timeWarnHtml(summary, timeUi.acknowledged === signature) + timePartsHtml(ctx, parts, part ? part.key : '') + '<div class="tv-body"></div>';
+  container.innerHTML = timeBarHtml(ctx, outside) + timeWarnHtml(ctx, summary, timeUi.acknowledged === signature) + timePartsHtml(ctx, parts, part ? part.key : '') + '<div class="tv-body"></div>';
   const body = container.querySelector('.tv-body');
   if (part) {
     try { part.render(body, { ...ctx, focusDay: timeUi.focusDay }); }
@@ -401,6 +417,24 @@ function timeSetRange(range) {
   renderTimeView(true);
 }
 
+// An iteration picked in the header takes the range to its days, as it takes the regular Calendar there. The
+// picker draws the views after it.
+function timeFollowIteration(picked) {
+  if (!timeTrackingOn() || !timeUi.range || timeUi.project !== state.projectName) return;
+  const range = kanbanTimeRange.timeRangeFollow(timeUi.range, picked, groupsList());
+  if (range === timeUi.range) return;
+  timeUi.range = range;
+  timeUi.focusDay = null;
+  timeUi.dateNote = '';
+}
+
+// All cards, by the header's own picker, so every view and the picker itself follow.
+function timeShowAllCards() {
+  const pick = $('#iter-select');
+  pick.value = '';
+  pick.dispatchEvent(new Event('change', { bubbles: true }));
+}
+
 function timeOnDates() {
   const box = $('#time-view');
   const [from, to] = ['from', 'to'].map((end) => box.querySelector(`.tv-date[data-end="${end}"]`).value.trim());
@@ -421,7 +455,7 @@ function onTimeViewClick(e) {
   if (!target) return;
   const kind = target.closest('.tv-kind');
   if (kind) {
-    timeSetRange(kanbanTimeRange.timeRangeOfKind(kind.dataset.kind, timeUi.range, localTodayStr(), groupsList()));
+    timeSetRange(kanbanTimeRange.timeRangeOfKind(kind.dataset.kind, timeUi.range, localTodayStr(), groupsList(), iterationPickNow()));
     return;
   }
   if (target.closest('.tv-prev')) { timeSetRange(kanbanTimeRange.timeRangeStep(timeUi.range, -1, groupsList())); return; }
@@ -429,6 +463,7 @@ function onTimeViewClick(e) {
   if (target.closest('.tv-today-btn')) { timeSetRange(kanbanTimeRange.timeRangeToday(timeUi.range, localTodayStr(), groupsList())); return; }
   const part = target.closest('.tv-part');
   if (part) { timeGoTo(part.dataset.part, null); return; }
+  if (target.closest('.tv-all-cards')) { timeShowAllCards(); return; }
   if (target.closest('.tv-got-it')) {
     timeUi.acknowledged = kanbanTimeModel.timeFilterSignature(timeFilterNow());
     renderTimeView(true);

@@ -2309,16 +2309,15 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
 .tc-col.tc-today { background-color: var(--today-wash); }
 .tc-off { position: absolute; left: 0; right: 0; background: var(--raised); pointer-events: none; }
 .tc-nowline { position: absolute; left: 0; right: 0; height: 2px; background: var(--accent); z-index: 4; pointer-events: none; }
-.tc-span { position: absolute; left: 2px; right: 2px; z-index: 1; box-sizing: border-box; overflow: visible; border: 1px dashed var(--line-strong); border-left: 3px dashed var(--c); border-radius: .15rem; font-size: 0.7rem; line-height: 1.3; }
+.tc-span { position: absolute; left: 2px; right: 2px; z-index: 1; box-sizing: border-box; overflow: visible; border: 1px dashed var(--c); border-left: 3px dashed var(--c); border-radius: .15rem; font-size: 0.7rem; line-height: 1.3; }
 .tc-span-label { display: block; overflow: hidden; padding: 1px 4px; background: var(--surface); color: var(--mut); white-space: nowrap; text-overflow: ellipsis; }
 .tc-span-handle { position: absolute; left: 0; right: 0; height: 8px; cursor: ns-resize; touch-action: none; z-index: 2; }
 .tc-span-handle.top { top: 0; }
 .tc-span-handle.bottom { bottom: 0; }
 .tc-span-handle:hover { background: var(--handle-wash); }
 /* The card's colour as a see-through layer of its own, under the label, so the label and the left edge keep their full strength. */
-.tc-span::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--c); opacity: 0.1; pointer-events: none; }
-.tc-span.tc-tied { border-color: var(--c); }
-.tc-span.tc-tied::before { opacity: 0.2; }
+.tc-span::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--c); opacity: 0.26; pointer-events: none; }
+.tc-span.tc-tied::before { opacity: 0.4; }
 /* Today's wash would turn a card's tint into another card's, so a fill of today lies on the plain ground (its hour lines: tcGround). */
 .tc-today .tc-span { background-color: var(--paper); }
 .tc-span.tc-under .tc-span-label { padding-top: 21px; }
@@ -2354,6 +2353,11 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
 .tc-line.up::after { top: 0; }
 .tc-line:hover::after, .tc-line:focus-visible::after, .tc-line.drag::after { height: 4px; }
 .tc-line:not(.up):hover::after, .tc-line:not(.up):focus-visible::after, .tc-line:not(.up).drag::after { top: 10px; }
+/* A line with a note over its hit area lets the note be taken there: the line is taken by the grip at its right end. */
+.tc-line.covered { pointer-events: none; }
+.tc-line-grip { position: absolute; right: 0; top: 0; bottom: 0; width: 28px; pointer-events: auto; }
+.tc-line-grip::after { content: ""; position: absolute; left: 0; right: 0; top: 9px; height: 4px; border-radius: .15rem; background: var(--crit); }
+.tc-line.up .tc-line-grip::after { top: 1px; }
 .tc-line-time { position: absolute; right: 2px; top: -1px; padding: 0 3px; border-radius: .15rem; background: var(--paper); color: var(--crit); font-size: 0.7rem; line-height: 1.3; font-variant-numeric: tabular-nums; visibility: hidden; }
 .tc-line.up .tc-line-time { top: 14px; }
 .tc-line:hover .tc-line-time, .tc-line:focus-visible .tc-line-time, .tc-line.drag .tc-line-time, .tc-line.moved .tc-line-time { visibility: visible; }
@@ -2369,6 +2373,8 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
   .tc-line:not(.up):hover::after, .tc-line:not(.up):focus-visible::after, .tc-line:not(.up).drag::after { top: 26px; }
   .tc-line-time { top: 31px; visibility: visible; }
   .tc-line.up .tc-line-time { top: -16px; }
+  .tc-line-grip { width: 44px; }
+  .tc-line-grip::after { top: 25px; }
   .tc-handle { height: 8px; }
   .tc-span-handle { height: 16px; }
 }

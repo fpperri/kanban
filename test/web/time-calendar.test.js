@@ -300,3 +300,16 @@ test('a note that logged time already adds the filled time after it, and a span 
   const before = cal.tcSpans(lines[1]);
   assert.deepStrictEqual(cal.tcSpanFields(lines[1], before[0], h(11)), { at: '11:00', duration: '2h' }, '11:00 to 12:00 and 13:00 to 14:00');
 });
+
+test('a red line is covered by a note over the place it is taken by, on the side outside the work time only', () => {
+  const scale = cal.tcScale();
+  const end = { end: 1, min: 720 };
+  const start = { end: 0, min: 780 };
+  const item = (from, to) => ({ top: scale.yOf(from), height: scale.yOf(to) - scale.yOf(from) });
+  assert.strictEqual(cal.tcLineCovered([item(712, 735)], end, scale, 13), true, 'a note across the line');
+  assert.strictEqual(cal.tcLineCovered([item(660, 720)], end, scale, 13), false, 'a note that ends on the end line');
+  assert.strictEqual(cal.tcLineCovered([item(722, 740)], end, scale, 13), true, 'a note just below the end line');
+  assert.strictEqual(cal.tcLineCovered([item(780, 840)], start, scale, 13), false, 'a note that starts on the start line');
+  assert.strictEqual(cal.tcLineCovered([item(750, 772)], start, scale, 13), true, 'a note just above the start line');
+  assert.strictEqual(cal.tcLineCovered([], end, scale, 13), false);
+});

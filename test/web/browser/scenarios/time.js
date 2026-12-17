@@ -99,6 +99,17 @@ module.exports = {
     check('time: and warns', await ev(warned));
     await clickOn('.tv-got-it');
     check('time: Got it takes the warning away, the header text stays', await waitFor(`!${warned}`, 3000) && await ev(outside) === '1h20m outside the selection');
+    const pickIteration = (id) => ev(`(()=>{const s=document.getElementById('iter-select');s.value='${id}';s.dispatchEvent(new Event('change',{bubbles:true}));return true})()`);
+    const warnText = `(document.querySelector('#time-view .tv-warn span')||{textContent:''}).textContent`;
+    await pickIteration('I1');
+    check('time: an iteration picked in the header takes the range to its days', await waitFor(`/zephyr-1/.test(${label})`, 4000), await ev(label));
+    await clickOn('#time-view .tv-next');
+    check('time: stepping on leaves the header\'s pick, and the warning names the iteration whose cards are shown', await waitFor(`/zephyr-2/.test(${label})&&${warnText}.startsWith('Only the cards of #I1 zephyr-1 are shown')`, 4000) && await ev(`document.getElementById('iter-select').value`) === 'I1', await ev(warnText));
+    await clickOn('#time-view .tv-all-cards');
+    check('time: Show all cards sets the header to All cards and the days stay', await waitFor(`document.getElementById('iter-select').value===''&&/zephyr-2/.test(${label})&&${rowsOf}.split(',').includes('3')`, 4000), await ev(rowsOf));
+    await pickIteration('I2');
+    check('time: the running iteration picked again brings its rows back', await waitFor(`/zephyr-2/.test(${label})&&${rowsOf}==='3,7,15,22,I2,'`, 4000), await ev(rowsOf));
+    await ev(`(()=>{const b=document.querySelector('#time-view .tv-got-it');if(b)b.click();return true})()`);
     await ev(`(()=>{const p=document.querySelector('#search-statuses .status-pill[data-col=doing]');if(p)p.click();return !!p})()`);
     check('time: a status pill that goes off takes its cards out and the warning is back', await waitFor(`${warned}&&!${rowsOf}.split(',').includes('15')`, 4000), await ev(rowsOf));
     await ev(`(()=>{const p=document.querySelector('#search-statuses .status-pill[data-col=doing]');if(p)p.click();return !!p})()`);

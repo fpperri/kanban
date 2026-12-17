@@ -173,6 +173,24 @@ test('Undo puts the week the change replaced back, and the changes after it use 
   assert.deepStrictEqual(page.calls[2].body, { from: MONDAY, usual: USUAL, days: [1, 2, 3, 4, 5, 6], own: {}, version: 'v3' }, 'the second change is undone: the week goes back to what the first left, on the version the second answered');
 });
 
+test('a change made right after Undo waits for it, and starts from the hours it put back', async () => {
+  const page = await pageOn();
+  page.run("workTimeChange({ do: 'day', weekday: 5, on: false })");
+  await settle(page);
+  const answer = page.ctx.api;
+  let letGo;
+  const held = new Promise((r) => { letGo = r; });
+  page.ctx.api = async (...args) => { if (page.calls.length === 1) await held; return answer(...args); };
+  page.said[0].undo();
+  page.run("workTimeChange({ do: 'day', weekday: 6, on: true })");
+  letGo();
+  await settle(page);
+  await settle(page);
+  assert.strictEqual(page.calls.length, 3);
+  assert.deepStrictEqual(page.calls[2].body.days, [1, 2, 3, 4, 5, 6], 'Friday is back before Saturday is added');
+  assert.strictEqual(page.calls[2].body.version, 'v3', 'the version the Undo left');
+});
+
 test('a change that changes nothing, or breaks a rule, sends nothing: the rule\'s words show under the editor', async () => {
   const page = await pageOn();
   page.run("workTimeChange({ do: 'quick', set: { from: 9 * 60 } })");

@@ -53,9 +53,11 @@ const tcOpenNote = (note) => openNotes(tcNoteRequest(note));
 
 // ---------- drawing ----------
 
-function tcLineEl(day, l, long) {
+// `covered` is a line with a note over the place it is taken by: there the note is taken, and the line by the grip at
+// its right end.
+function tcLineEl(day, l, long, covered) {
   const side = l.end ? 'end' : 'start';
-  const el = timeEl('div', `tc-line${l.end ? ' up' : ''}${l.moved ? ' moved' : ''}`);
+  const el = timeEl('div', `tc-line${l.end ? ' up' : ''}${l.moved ? ' moved' : ''}${covered ? ' covered' : ''}`);
   el.tabIndex = 0;
   el.dataset.line = `${day}:${l.i}:${l.end}`;
   el.dataset.holdsPoll = '';
@@ -69,6 +71,7 @@ function tcLineEl(day, l, long) {
   el.title = `Work time ${side} ${kanbanDurations.hhmm(l.min)}: drag it, or use the arrow keys, to change this day only`;
   el.style.top = `${TC_SCALE.yOf(l.min)}px`;
   el.append(timeEl('span', 'tc-line-time', kanbanDurations.hhmm(l.min)));
+  if (covered) el.append(timeEl('span', 'tc-line-grip'));
   return el;
 }
 
@@ -90,11 +93,11 @@ function tcGhostEl(g) {
 
 // The work time of a day, drawn into its column: the time outside the ranges, the usual lines a change left, and
 // the red lines.
-function tcDrawWork(col, day, work) {
+function tcDrawWork(col, day, work, items) {
   const long = tcLong(day);
   for (const el of tcOffEls(work.off)) col.append(el);
   for (const g of work.ghosts) col.append(tcGhostEl(g));
-  for (const l of work.lines) col.append(tcLineEl(day, l, long));
+  for (const l of work.lines) col.append(tcLineEl(day, l, long, kanbanTimeCalendar.tcLineCovered(items, l, TC_SCALE, tcUi.phone ? 29 : 13)));
 }
 
 function tcFilledLabel(line, span, height) {
@@ -103,7 +106,8 @@ function tcFilledLabel(line, span, height) {
   const close = span.side === 'after' ? span.from === next : span.to === next;
   const filled = `${kanbanTimeModel.timeHours(span.to - span.from)} filled`;
   if (close) return filled;
-  return `#${tcTargetKey(line.note) || '-'} ${span.side === 'after' ? 'goes on' : 'before its note'} · ${filled}`;
+  const name = line.note.target ? `#${tcTargetKey(line.note)}` : 'No card';
+  return `${name} ${span.side === 'after' ? 'goes on' : 'before its note'} · ${filled}`;
 }
 
 // A fill of today covers the column's hour lines (app.css), so it carries them itself, moved up by where it starts.
@@ -242,14 +246,15 @@ function tcColEl(ctx, day, workOn) {
   col.style.backgroundImage = hourLinesCss(TC_SCALE, 'var(--line-soft)');
   const all = ctx.linesByDay[day] || [];
   const lines = ctx.shownLinesOf(day);
+  const items = kanbanTimeCalendar.tcLayout(lines, TC_SCALE);
   if (workOn) {
     const ranges = ctx.rangesOf(day);
-    tcDrawWork(col, day, kanbanTimeCalendar.tcWorkLines(ranges, ctx.usualOf(day), kanbanTimeCalendar.tcDayChanged(ctx.workTime, day)));
+    tcDrawWork(col, day, kanbanTimeCalendar.tcWorkLines(ranges, ctx.usualOf(day), kanbanTimeCalendar.tcDayChanged(ctx.workTime, day)), items);
   }
   for (const line of lines) {
     kanbanTimeCalendar.tcSpans(line).forEach((span, i) => col.append(tcSpanEl(line, all.indexOf(line), span, i, tcColorOf(line.note), day === ctx.today)));
   }
-  for (const item of kanbanTimeCalendar.tcLayout(lines, TC_SCALE)) col.append(tcNoteEl(item, all.indexOf(item.line), workOn));
+  for (const item of items) col.append(tcNoteEl(item, all.indexOf(item.line), workOn));
   if (day === ctx.today && ctx.now !== null) {
     const now = timeEl('div', 'tc-nowline');
     now.style.top = `${TC_SCALE.yOf(ctx.now)}px`;
@@ -678,7 +683,7 @@ function tcUndraw(d) {
   if (d.kind === 'line') {
     d.col.querySelectorAll('.tc-off, .tc-ghost, .tc-line').forEach((el) => el.remove());
     const ctx = tcUi.ctx;
-    tcDrawWork(d.col, d.day, kanbanTimeCalendar.tcWorkLines(ctx.rangesOf(d.day), ctx.usualOf(d.day), kanbanTimeCalendar.tcDayChanged(ctx.workTime, d.day)));
+    tcDrawWork(d.col, d.day, kanbanTimeCalendar.tcWorkLines(ctx.rangesOf(d.day), ctx.usualOf(d.day), kanbanTimeCalendar.tcDayChanged(ctx.workTime, d.day)), kanbanTimeCalendar.tcLayout(ctx.shownLinesOf(d.day), TC_SCALE));
   } else if (d.shown) {
     d.shown.classList.remove('dragging');
     d.shown.style.transform = '';

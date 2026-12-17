@@ -43,6 +43,13 @@ const timeModelModule = (() => {
   // iteration picked).
   const timeFilterSignature = (parts) => JSON.stringify(parts === undefined ? null : parts);
 
+  // The warning over the totals while a filter hides hours. `iteration` is the header's picked iteration in words
+  // when it hides some of them ('' when it hides none), `others` whether the pills or the box hide some too.
+  function timeWarnText(hours, iteration, others) {
+    if (!iteration) return `A filter is on, so these totals are a part of the whole: ${hours} is outside the selection.`;
+    return `Only the cards of ${iteration} are shown${others ? ', and another filter is on too' : ''}: ${hours} is outside the selection.`;
+  }
+
   const sum = (cells) => cells.reduce((n, c) => ({ logged: n.logged + c.logged, filled: n.filled + c.filled }), { logged: 0, filled: 0 });
 
   // The rows a summary draws and its totals: `split` is timeSplit's answer ({ shown, outside }), `days` the
@@ -121,7 +128,7 @@ const timeModelModule = (() => {
     return `${lines.join('\n')}\n`;
   }
 
-  return { timeHours, timeShownTargets, timeFilterSignature, timeSummary, timeCellText, timeBuiltWords, timeLookText, timeMarkdown };
+  return { timeHours, timeShownTargets, timeFilterSignature, timeWarnText, timeSummary, timeCellText, timeBuiltWords, timeLookText, timeMarkdown };
 })();
 
 if (typeof module !== 'undefined' && module.exports) {

@@ -193,7 +193,13 @@ function workTimeDraw(editor, force) {
 // One change, after the ones before it. The edit is worked out from the hours the board holds when its
 // turn comes, sent at once from this week's Monday, and said with an Undo.
 function workTimeChange(op) {
-  workTimeUi.tail = workTimeUi.tail.then(() => workTimeRun(op)).catch(() => {});
+  workTimeInTurn(() => workTimeRun(op));
+}
+
+// The queue itself, which an Undo of the hours joins too (timeSaves).
+function workTimeInTurn(run) {
+  workTimeUi.tail = workTimeUi.tail.then(run).catch(() => {});
+  return workTimeUi.tail;
 }
 
 async function workTimeRun(op) {

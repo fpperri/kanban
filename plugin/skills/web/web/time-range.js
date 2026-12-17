@@ -73,25 +73,40 @@ const timeRangeModule = (() => {
   // Whether the board has an iteration the Iteration range can show.
   const timeHasIterations = (groups) => datedIterations(groups).length > 0;
 
+  // The range of the iteration with this id, null for none or for one that spans no days.
+  const timeRangeOfIteration = (id, groups) => (id ? datedIterations(groups).find((r) => r.id === id) || null : null);
+
   // What the view opens on for a kind a browser kept (or none): an iteration kind, or no kind, opens on the
-  // iteration that holds `today` and else on this week; Week on this week; Dates on this week's two days.
-  function timeRangeStart(kind, today, groups) {
+  // iteration the header has picked (`picked`, its id), else on the one that holds `today`, else on this week;
+  // Week on this week; Dates on this week's two days.
+  function timeRangeStart(kind, today, groups, picked) {
     const week = timeWeekOf(today);
     if (kind === 'week') return week;
     if (kind === 'dates') return week && { ...week, kind: 'dates' };
-    return runningIteration(groups, today) || week;
+    return timeRangeOfIteration(picked, groups) || runningIteration(groups, today) || week;
+  }
+
+  // The range after an iteration is picked in the header, so the days showing are the picked cards' days. The
+  // kind stays: an Iteration range becomes that iteration, and a Week or Dates range with no day of it moves to
+  // its first week or its two days. A pick of All cards, or of an iteration that spans no days, moves nothing.
+  function timeRangeFollow(range, picked, groups) {
+    const to = timeRangeOfIteration(picked, groups);
+    if (!range || !to) return range;
+    if (range.kind === 'iteration') return to;
+    if (range.from <= to.to && to.from <= range.to) return range;
+    return range.kind === 'week' ? timeWeekOf(to.from) : { kind: 'dates', from: to.from, to: to.to };
   }
 
   // The range a press of a kind button gives, from the range showing now: Week the week of today when it is
-  // in the range, else of its first day; Iteration the iteration that holds that day, else the one that
-  // holds today, else the newest (null when the board has none); Dates the range as two days.
-  function timeRangeOfKind(kind, current, today, groups) {
+  // in the range, else of its first day; Iteration the one the header has picked, else the one that holds that
+  // day, else the one that holds today, else the newest (null when the board has none); Dates the range as two days.
+  function timeRangeOfKind(kind, current, today, groups, picked) {
     const anchor = current && current.from <= today && today <= current.to ? today : (current ? current.from : today);
     if (kind === 'week') return timeWeekOf(anchor);
     if (kind === 'dates') return current ? { kind: 'dates', from: current.from, to: current.to } : timeStartDates(today);
     if (kind === 'iteration') {
       const list = datedIterations(groups);
-      return runningIteration(groups, anchor) || runningIteration(groups, today) || list[list.length - 1] || null;
+      return timeRangeOfIteration(picked, groups) || runningIteration(groups, anchor) || runningIteration(groups, today) || list[list.length - 1] || null;
     }
     return null;
   }
@@ -174,7 +189,7 @@ const timeRangeModule = (() => {
 
   return {
     TIME_PARTS: PARTS, TIME_RANGE_KINDS: KINDS, TIME_RANGE_MAX_DAYS: MAX_DAYS,
-    timeWeekOf, timeIterationRange, timeDatesRange, timeRangeDays, timeHasIterations, timeRangeStart, timeRangeOfKind,
+    timeWeekOf, timeIterationRange, timeDatesRange, timeRangeDays, timeHasIterations, timeRangeStart, timeRangeFollow, timeRangeOfKind,
     timeRangeStep, timeRangeToday, timeDayParts, timeDayLong, timeRangeLabel, timePrefsLoad, timePrefsSave,
   };
 })();

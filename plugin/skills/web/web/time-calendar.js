@@ -154,6 +154,15 @@ const timeCalendarModule = (() => {
     return { lines, ghosts: changed ? usualEnds.filter((m) => !ends.includes(m)).map((min) => ({ min })) : [], off: outside(ranges) };
   }
 
+  // Whether a note is drawn over the place a red line is taken by: `reach` pixels on the side outside the work time,
+  // below an end line and above a start line, so a note that ends or starts on the line is clear of it. `items` is
+  // tcLayout's answer.
+  function tcLineCovered(items, l, scale, reach) {
+    const y = scale.yOf(l.min);
+    const [from, to] = l.end ? [y, y + reach] : [y - reach, y];
+    return items.some((i) => i.top < to && i.top + i.height > from);
+  }
+
   // A line of a day dragged to `min`: the ranges as the drag leaves them, not joined yet, so two lunch lines
   // that meet can still be pulled apart.
   const tcLineDrag = (ranges, i, end, min) => work.workMove(ranges, i, end, min);
@@ -197,7 +206,7 @@ const timeCalendarModule = (() => {
 
   return {
     tcSize, tcWindow, tcWindowStart, tcScale, tcLayout, tcUntimed, tcEdges, tcEdgeTarget, tcEdgeFields, tcSpans, tcSpanFields, tcColorSlot,
-    tcDayChanged, tcWorkLines, tcLineDrag, tcLineDrop, tcLineKey, tcUsualHours, tcSayDay, tcSayBack, tcSayAdd, tcSayNote,
+    tcDayChanged, tcWorkLines, tcLineCovered, tcLineDrag, tcLineDrop, tcLineKey, tcUsualHours, tcSayDay, tcSayBack, tcSayAdd, tcSayNote,
     TC_HOUR_PX: HOUR_PX, TC_STEP: STEP,
   };
 })();

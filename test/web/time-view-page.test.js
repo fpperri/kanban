@@ -199,3 +199,23 @@ test('a page built without part of the board says so in the header and the Markd
   assert.ok(run(page, 'timeBarHtml(timeContext(), "")').includes(`<div class="tv-built" role="status">${words.replace(/"/g, '&quot;')}</div>`));
   assert.ok(run(page, 'timeSummaryMarkdown(timeContext())').includes(`**${words}**`));
 });
+
+test('an iteration picked in the header takes the Time view to its days, on the pick and on the next visit', async () => {
+  const stored = { ...TIME_VIEW };
+  const page = await pageOn({ board: boardWith({ iterations: true }), stored });
+  assert.strictEqual(page.run('timeUi.range.id'), 'I2');
+  page.run("iterationSaveChoice('I1'); timeFollowIteration('I1')");
+  assert.strictEqual(page.run('timeUi.range.id'), 'I1');
+  const again = await pageOn({ board: boardWith({ iterations: true }), stored });
+  assert.strictEqual(again.run('timeUi.range.id'), 'I1', 'the pick is kept, and the range with it');
+});
+
+test('the warning knows the iteration that hides hours from a pill that does', async () => {
+  const page = await pageOn({ board: boardWith({ iterations: true }), stored: { ...TIME_VIEW } });
+  const hides = () => run(page, '(() => { const ctx = timeContext(); return timeIterationHides(ctx, kanbanTimeModel.timeSummary(ctx.days, ctx.split)); })()');
+  assert.deepStrictEqual(hides(), { name: '#I2 zephyr-2', others: true }, 'card 3 by the iteration, the archived card 9 by the Archive pill');
+  page.run("toggleStatusFilter('archive')");
+  assert.deepStrictEqual(hides(), { name: '#I2 zephyr-2', others: false });
+  page.run("toggleStatusFilter('archive'); iterationSaveChoice('')");
+  assert.deepStrictEqual(hides(), { name: '', others: true });
+});
