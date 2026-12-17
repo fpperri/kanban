@@ -297,6 +297,9 @@ module.exports = {
     check('time-calendar: the next step is the next day', await waitFor(`${colDays}==='2026-10-16'`, 4000), await ev(colDays));
     await clickOn('#time-view .tc-prev');
     await waitFor(`${colDays}==='${TODAY}'`, 4000);
+    // A font that wraps the range's title pushes the grid down, so it is scrolled clear of the bottom bar before the finger goes down.
+    await ev(`(()=>{document.querySelector('#time-view .tc-scroll').scrollIntoView({block:'end'});return true})()`);
+    await frames();
     const finger = await grabLine(TODAY, 1, 1);
     check('time-calendar: a red line is a big enough thing to hit with a finger', await ev(`document.querySelector('#time-view .tc-line${lineAt(TODAY, 1, 1)}').getBoundingClientRect().height>=28`));
     await holdDown(page, finger.x, finger.y);
