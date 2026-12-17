@@ -2325,6 +2325,11 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
 .tc-note { position: absolute; z-index: 3; box-sizing: border-box; overflow: hidden; padding: 1px 5px; background: var(--surface); border: 1px solid var(--line-strong); border-left: 3px solid var(--c); border-radius: .15rem; box-shadow: var(--shadow); color: var(--ink); font-size: 0.75rem; line-height: 1.3; cursor: pointer; user-select: none; }
 .tc-note:hover, .tc-note:focus-visible { background: var(--hover-wash); border-color: var(--line-strong); border-left-color: var(--c); }
 .tc-note:focus-visible { outline: 2px solid var(--accent); }
+.tc-note, .tc-untimed-note { -webkit-touch-callout: none; }
+.tc-col { cursor: pointer; }
+.tc-moving .tc-col { overflow: visible; } /* a note held over another day's column is still in its own */
+.tc-moving .tc-note.dragging { cursor: grabbing; }
+.tc .cal-quarter-hover.tc-over { z-index: 2; background: none; box-shadow: inset 0 0 0 1px var(--accent); } /* over filled time an outline only, for its label keeps its ground */
 .tc-note.tc-tied { box-shadow: 0 0 0 2px var(--c); }
 .tc-note.tc-chip .tc-words { white-space: nowrap; text-overflow: ellipsis; }
 .tc-words { display: block; overflow: hidden; }

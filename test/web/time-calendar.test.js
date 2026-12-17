@@ -260,6 +260,7 @@ test('a day\'s messages say which day, what it reads now and that it is this day
 test('a note saved says its day and its time, and its length when it has one', () => {
   assert.strictEqual(cal.tcSayNote({ day: DAY, at: '09:00', duration: '1h' }, { duration: '1h30m' }), 'Note saved: Wed 16 Dec 09:00 to 10:30.');
   assert.strictEqual(cal.tcSayNote({ day: DAY, at: '09:00', duration: '1h' }, { at: '08:30', duration: '1h30m' }), 'Note saved: Wed 16 Dec 08:30 to 10:00.');
+  assert.strictEqual(cal.tcSayNote({ day: DAY, at: '09:00', duration: null }, { day: '2026-12-17', at: '10:15' }), 'Note saved: Thu 17 Dec 10:15.', 'a note moved to another day says that day');
 });
 
 // ---------- colour and totals ----------

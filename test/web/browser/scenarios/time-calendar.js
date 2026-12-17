@@ -12,12 +12,14 @@
 // line dragged, moved by the arrow keys, or put back by Undo changes that day only (its usual line stays as a
 // dashed one, the day says changed); the two lunch lines dragged together mean no lunch; "+ hours" gives a day with
 // none the usual hours; Escape drops a drag; a drag survives the poll; a click on a note opens the notes palette, a
-// click on a day's head goes to Audit. On the phone one day shows, and a finger drags a red line.
+// click on a day's head goes to Audit. A note is written, moved, cloned and deleted here as on the regular Calendar: a
+// click on an empty quarter or on filled time, a drag of the note, a right-click. On the phone one day shows, a finger
+// drags a red line, a swipe on a note scrolls, and a finger held on a note moves it or opens its menu.
 //
 // Page globals this scenario reads (listed in test/web/browser-globals.test.js):
-// state, localTodayStr, renderBoard, timeUi, tcUi, isDragging, autoRefreshTick, notesUi, iterationSaveChoice.
+// state, localTodayStr, renderBoard, timeUi, tcUi, isDragging, autoRefreshTick, notesUi, iterationSaveChoice, noteQuarterMin.
 
-const { holdDown, moveHeld, liftUp } = require('../steps');
+const { holdDown, moveHeld, liftUp, longPress } = require('../steps');
 
 const TODAY = '2026-10-15';
 const SHOWN = (id) => `(()=>{const e=document.getElementById('${id}');return !!e&&!e.classList.contains('hidden')})()`;
@@ -261,6 +263,85 @@ module.exports = {
     await clickOn(`#time-view .tc-dayhead[data-day="${L}"] .tc-undo`);
     await waitFor(`${changedOf(L)}==='null'`, 8000);
 
+    // --- a note is written, moved, cloned and deleted here as on the regular Calendar ---------------------------------
+    const W = '2026-10-16';
+    const PAL = `document.querySelector('#notes-palette')`;
+    const palUp = `!!${PAL}&&!${PAL}.classList.contains('hidden')`;
+    const madeAll = `state.logbook.notes.filter((n)=>n.note==='made in the Time view')`;
+    const madeNow = `${madeAll}.map((n)=>n.day.slice(8)+' '+n.at).sort().join()`;
+    const madeEl = (n = 0) => `(()=>{const m=${madeAll}[${n}];return m?document.querySelector('#time-view .tc-col[data-day="'+m.day+'"] .tc-note[data-note-file="'+CSS.escape(m.file)+'"][data-note-index="'+m.index+'"]'):null})()`;
+    const hover = `document.querySelector('#time-view .cal-quarter-hover')`;
+    const empty = await pointAt(W, 10 * 60 + 20);
+    await mouse('mouseMoved', empty.x, empty.y, { button: 'none', clickCount: 0 });
+    check('time-calendar: the quarter hour under the pointer lights on an empty place', await waitFor(`!!${hover}&&${hover}.style.top===kanbanTimeCalendar.tcScale().yOf(615)+'px'&&!${hover}.classList.contains('tc-over')`, 3000));
+    await click(empty.x, empty.y);
+    check('time-calendar: a click there opens the palette on that day and quarter hour', await waitFor(`${palUp}&&${PAL}.querySelector('.np-time').value==='10:15'`, 4000), await ev(`(${PAL}.querySelector('.np-time')||{}).value`));
+    await ev(`(()=>{const i=${PAL}.querySelector('.np-input');i.value='made in the Time view';i.dispatchEvent(new Event('input',{bubbles:true}));i.focus();return true})()`);
+    await key('Enter');
+    check('time-calendar: the note written there is drawn there', await waitFor(`${madeNow}==='16 10:15'&&!!${madeEl()}`, 8000), await ev(madeNow));
+    await key('Escape');
+    await waitFor(`!(${palUp})`, 4000);
+
+    const filled = await ev(`(()=>{const e=document.querySelectorAll('#time-view .tc-col[data-day="2026-10-12"] .tc-span')[0];return e?noteQuarterMin(kanbanTimeCalendar.tcScale().minOf(parseFloat(e.style.top)+parseFloat(e.style.height)/2))+7:null})()`);
+    const onFill = await pointAt('2026-10-12', filled);
+    await mouse('mouseMoved', onFill.x, onFill.y, { button: 'none', clickCount: 0 });
+    check('time-calendar: over filled time the quarter is an outline, so the words keep their ground', await waitFor(`!!${hover}&&${hover}.classList.contains('tc-over')&&getComputedStyle(${hover}).backgroundColor==='rgba(0, 0, 0, 0)'`, 3000));
+    await click(onFill.x, onFill.y);
+    check('time-calendar: a click on filled time opens the palette at that quarter hour too', await waitFor(`${palUp}&&${PAL}.querySelector('.np-time').value===kanbanDurations.hhmm(noteQuarterMin(${filled}))`, 4000), await ev(`(${PAL}.querySelector('.np-time')||{}).value`));
+    await key('Escape');
+    await waitFor(`!(${palUp})`, 4000);
+
+    const grabNote = async (n = 0) => { await pointAt(W, 11 * 60); return ev(`(()=>{const r=${madeEl(n)}.getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}})()`); };
+    const colShift = await ev(`(()=>{const x=(d)=>document.querySelector('#time-view .tc-col[data-day="'+d+'"]').getBoundingClientRect().left;return x('2026-10-15')-x('${W}')})()`);
+    const hour = await ev(`kanbanTimeCalendar.tcScale().span(600,660)`);
+    let at = await grabNote();
+    await drag(at, { x: at.x, y: at.y + hour }, { whileHeld: async () => {
+      check('time-calendar: a held note says the time it would land on', await ev(`(document.querySelector('#time-view .tc-drag-label')||{textContent:''}).textContent`) === '11:15');
+    } });
+    check('time-calendar: a note dragged by its middle moves to that time', await waitFor(`${madeNow}==='16 11:15'`, 8000), await ev(madeNow));
+    check('time-calendar: ... and the palette stays shut, for a drag is no click', await ev(`!(${palUp})`));
+    await waitFor(`!!${madeEl()}&&!isDragging`, 4000);
+    at = await grabNote();
+    await drag(at, { x: at.x + colShift, y: at.y }, { whileHeld: async () => {
+      check('time-calendar: over another day the held note is drawn in that day', await ev(`(()=>{const r=${madeEl()}.getBoundingClientRect();const c=document.querySelector('#time-view .tc-col[data-day="2026-10-15"]').getBoundingClientRect();return r.left>=c.left&&r.right<=c.right+1&&getComputedStyle(document.querySelector('#time-view .tc-col[data-day="${W}"]')).overflow==='visible'})()`));
+    } });
+    check('time-calendar: dropped on another day it is that day\'s', await waitFor(`${madeNow}==='15 11:15'`, 8000), await ev(madeNow));
+    check('time-calendar: the save names the new day', await waitFor(`/Note saved: Thu 15 Oct 11:15\\./.test(${toastText})`, 4000), await ev(toastText));
+    await clickOn('#toast .toast-undo');
+    check('time-calendar: Undo takes it back to its day', await waitFor(`${madeNow}==='16 11:15'&&!!${madeEl()}`, 8000), await ev(madeNow));
+    at = await grabNote();
+    await drag(at, { x: at.x + colShift, y: at.y + hour }, { release: false, whileHeld: () => key('Escape') });
+    check('time-calendar: Escape puts a held note back', await waitFor(`isDragging===false&&!document.querySelector('#time-view .tc-moving')&&${madeEl()}.style.transform===''`, 4000));
+    await mouse('mouseReleased', at.x + colShift, at.y + hour, { buttons: 0 });
+    await sleep(300);
+    check('time-calendar: ... and nothing is saved', await ev(madeNow) === '16 11:15', await ev(madeNow));
+
+    const menu = async (act) => {
+      const m = await grabNote();
+      await mouse('mousePressed', m.x, m.y, { button: 'right', buttons: 2 });
+      await mouse('mouseReleased', m.x, m.y, { button: 'right' });
+      const up = await waitFor(`!!document.querySelector('.np-menu')`, 4000);
+      if (up && act) await ev(`document.querySelector('.np-menu button[data-act="${act}"]').click()`);
+      return up;
+    };
+    check('time-calendar: a right-click on a note opens its menu', await menu(null) && await ev(`[...document.querySelectorAll('.np-menu button')].map((b)=>b.dataset.act).join()`) === 'edit,assign,day,clone,remove');
+    await ev(`document.querySelector('.np-menu button[data-act="clone"]').click()`);
+    check('time-calendar: Clone note makes a second one', await waitFor(`${madeAll}.length===2`, 8000), await ev(madeNow));
+    await key('Escape');
+    await waitFor(`!(${palUp})`, 4000);
+    await menu('edit');
+    check('time-calendar: Edit opens the note\'s edit row', await waitFor(`!!${PAL}.querySelector('.np-edit-text')&&${PAL}.querySelector('.np-edit-text').value==='made in the Time view'`, 4000));
+    await key('Escape');
+    await key('Escape');
+    await waitFor(`!(${palUp})`, 4000);
+    for (const left of [1, 0]) {
+      await menu('remove');
+      await ev(`document.querySelector('.np-menu button[data-act="remove"]').click()`);
+      check(`time-calendar: Delete, pressed twice, removes a note: ${left} left`, await waitFor(`${madeAll}.length===${left}`, 8000), await ev(madeNow));
+      await key('Escape');
+      await waitFor(`!(${palUp})`, 4000);
+    }
+
     // --- + hours on a day with none ----------------------------------------------------------------------------------
     const S = '2026-10-17';
     await clickOn(`#time-view .tc-add[data-day="${S}"]`);
@@ -310,5 +391,37 @@ module.exports = {
     check('time-calendar: a finger drags the line', await waitFor(`${lineMin(TODAY, 1, 1)}===16*60`, 4000), await ev(lineMin(TODAY, 1, 1)));
     await liftUp(page);
     check('time-calendar: and lifted, the day is changed', await waitFor(`${changedOf(TODAY)}==='[[540,720],[780,960]]'`, 8000), await ev(changedOf(TODAY)));
+
+    // A swipe that starts on a note scrolls; a finger held on it takes the note, or opens its menu when lifted in place.
+    const held = `[...document.querySelectorAll('#time-view .tc-col .tc-note')].find((e)=>e.getBoundingClientRect().height>=40)||document.querySelector('#time-view .tc-col .tc-note')`;
+    const heldFile = await ev(`(${held}).dataset.noteFile`);
+    const heldAt = `state.logbook.notes.find((n)=>n.file===${JSON.stringify(heldFile)}&&String(n.index)===${JSON.stringify(await ev(`(${held}).dataset.noteIndex`))}).at`;
+    const wasAt = await ev(heldAt);
+    const onHeld = async () => {
+      await pointAt(TODAY, await ev(`kanbanDurations.minutesOf(${heldAt})`));
+      return ev(`(()=>{const r=(${held}).getBoundingClientRect();return {x:r.left+r.width/2,y:r.top+r.height/2}})()`);
+    };
+    const gridTop = `document.querySelector('#time-view .tc-scroll').scrollTop`;
+    let on = await onHeld();
+    const topWas = await ev(gridTop);
+    await holdDown(page, on.x, on.y);
+    for (let i = 1; i <= 5; i++) await moveHeld(page, on.x, on.y - i * 16);
+    await liftUp(page);
+    check('time-calendar: a swipe that starts on a note scrolls the grid and leaves the note', await waitFor(`${gridTop}>${topWas}+20`, 3000) && await ev(heldAt) === wasAt, await ev(gridTop));
+    await sleep(600);
+    on = await onHeld();
+    await holdDown(page, on.x, on.y);
+    check('time-calendar: a finger held on a note takes it', await waitFor(`!!tcUi.drag&&tcUi.drag.kind==='move'`, 4000));
+    const topHeld = await ev(gridTop);
+    for (let i = 1; i <= 4; i++) await moveHeld(page, on.x, on.y + (hour * i) / 4);
+    check('time-calendar: the note moves and the grid does not', await ev(`${gridTop}===${topHeld}&&!!document.querySelector('#time-view .tc-drag-label')`));
+    await liftUp(page);
+    check('time-calendar: lifted an hour lower, the note is an hour later', await waitFor(`kanbanDurations.minutesOf(${heldAt})-kanbanDurations.minutesOf(${JSON.stringify(wasAt)})===60`, 8000), await ev(heldAt));
+    await waitFor(`!isDragging&&!!(${held})`, 4000);
+    on = await onHeld();
+    await longPress(page, on.x, on.y, { until: `!!tcUi.drag` });
+    check('time-calendar: held and lifted in place, its menu opens', await waitFor(`!!document.querySelector('.np-menu')`, 4000));
+    await sleep(400);
+    check('time-calendar: ... and stays open', await ev(`!!document.querySelector('.np-menu')`));
   },
 };

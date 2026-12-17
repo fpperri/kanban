@@ -1628,17 +1628,28 @@ function notesOnRowMenu(e) {
   notesMenuOpen(row, at.left + 24, at.bottom);
 }
 
-// A right-click on a Calendar chip or block opens the palette on that note's row and its menu at the pointer, the
-// menu a right-click on the row itself opens. A note the list does not hold even with its filters cleared keeps the
-// browser's menu; the count bubble and the untimed box are no one note and never get here.
+// A right-click on a note of a calendar (the Calendar's chip or block, a note of the Time view's) opens the palette on
+// that note's row and its menu at the pointer, the menu a right-click on the row itself opens. A note the list does not
+// hold even with its filters cleared keeps the browser's menu; the count bubble and the untimed box are no one note and
+// never get here.
 function notesOnCalendarMenu(e) {
   if (notesPressEcho()) { e.preventDefault(); return; }
   if (isDragging || calNoteDrag || calTimeDrag || ganttDrag) return; // a chorded right-click mid-drag must not re-render under the gesture
-  const el = e.target.closest && e.target.closest('.cal-note-chip, .cal-note-block');
+  const el = e.target.closest && e.target.closest('.cal-note-chip, .cal-note-block, .tc-note, .tc-untimed-note');
   const note = el && el.npReq ? notesCalendarNoteOf(el) : null;
-  if (!note) return;
+  if (!note || !notesMenuOfNote(note, el.npReq, e.clientX, e.clientY)) return;
+  e.preventDefault();
+  e.stopPropagation();
+}
+
+// The same menu from a finger held on a note and lifted. What the browser still makes of that press chooses nothing in it.
+function notesMenuOnLift(note, req, x, y) {
+  if (notesMenuOfNote(note, req, x, y)) notesPress.echoUntil = performance.now() + NOTES_PRESS_ECHO_MS;
+}
+
+function notesMenuOfNote(note, req, x, y) {
   const known = () => notesRowOf({ file: note.file, index: note.index });
-  openNotes(el.npReq);
+  openNotes(req);
   if (notesUi.tab !== 'notes') { notesUi.tab = 'notes'; notesPaint(); }
   let at = known();
   if (at < 0 && notesUi.sub) {
@@ -1647,10 +1658,9 @@ function notesOnCalendarMenu(e) {
     notesPaint();
     at = known();
   }
-  if (at < 0) return;
-  e.preventDefault();
-  e.stopPropagation();
-  notesMenuOpen(notesRows()[at], e.clientX, e.clientY);
+  if (at < 0) return false;
+  notesMenuOpen(notesRows()[at], x, y);
+  return true;
 }
 
 // One write on a note, then the board is read again so the list shows what the file now holds;

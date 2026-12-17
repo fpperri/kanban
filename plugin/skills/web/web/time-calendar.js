@@ -187,12 +187,12 @@ const timeCalendarModule = (() => {
   const tcSayBack = (day, usual) => `${range.timeDayLong(day)} is back to its usual hours: ${work.workSay(usual)}.`;
   const tcSayAdd = (day) => `${range.timeDayLong(day)} has your usual hours. This day only.`;
 
-  // A note saved with `changes` ({ at, duration }): its day and its time as they read now.
+  // A note saved with `changes` ({ day, at, duration }): its day and its time as they read now.
   function tcSayNote(note, changes) {
     const at = changes.at || note.at;
     const length = durations.parseDuration(changes.duration || note.duration || '') || 0;
     const start = durations.minutesOf(at);
-    return `Note saved: ${range.timeDayLong(note.day)} ${at}${length ? ` to ${durations.hhmm(start + length)}` : ''}.`;
+    return `Note saved: ${range.timeDayLong(changes.day || note.day)} ${at}${length ? ` to ${durations.hhmm(start + length)}` : ''}.`;
   }
 
   return {
