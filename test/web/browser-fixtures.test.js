@@ -366,6 +366,33 @@ test('calnotes board: the notes board and two more notes, one half hour with two
   assert.ok(notes.has('2026-10-14 7 untimed') && notes.has('2026-10-14 3 untimed'), 'two untimed notes on the 14th');
 });
 
+test('time board: the iterations board with time tracking on and a logbook for every case the Time view draws', () => {
+  const b = load('time');
+  const base = load('iterations');
+  assert.deepStrictEqual(b.cards.map((c) => c.id).sort(), base.cards.map((c) => c.id).sort(), 'the same cards as the iterations board');
+  assert.strictEqual(b.config.name, 'time');
+  assert.strictEqual(b.config.iterations, true);
+  assert.strictEqual(b.config.timeTracking, true);
+  assert.strictEqual(b.config.timeBy, '@human');
+  assert.deepStrictEqual(b.config.timeMarks, ['@afk']);
+  assert.strictEqual(b.config.timeFill, 'open');
+  assert.strictEqual(b.config.workTime, true);
+  const notes = listNotes(b.dir);
+  const at = (day, target) => notes.filter((n) => n.day === day && n.target === target);
+  assert.ok(at('2026-10-12', '3')[0].duration, 'a logged note');
+  assert.ok(at('2026-10-12', '7')[0].at && !at('2026-10-12', '7')[0].duration, 'an open-ended note');
+  assert.ok(at('2026-10-13', '3').some((n) => !n.at && n.duration), 'an untimed note with a length');
+  assert.ok(notes.some((n) => n.target === '' && n.day === '2026-10-12'), 'a loose note');
+  assert.ok(at('2026-10-14', 'I2').length === 1, 'a note on the iteration, a group');
+  assert.ok(at('2026-10-13', '22')[0].by === '@afk', 'a note by a handle that is only a mark');
+  assert.strictEqual(at('2026-10-13', '7')[0].at, '03:45', 'a note outside work time');
+  assert.ok(at('2026-10-12', '19').length === 1 && b.byId.get('19').archived, 'a note on an archived card');
+  assert.ok(at('2026-10-12', '3')[0].at === '09:00' && at('2026-10-12', '').some((n) => n.at === '09:00'), 'two notes that overlap at nine');
+  assert.ok(at('2026-10-17', '5').length === 1, 'a note on a Saturday');
+  const read = readGroups(b.dir);
+  assert.deepStrictEqual(['I1', 'I2'].map((id) => read.list.find((g) => g.id === id).start_date), ['2026-09-28', '2026-10-12']);
+});
+
 test('materializing a board again puts it back as it was, and keeps the folder', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kanban-fixture-again-'));
   tmpRoots.push(root);

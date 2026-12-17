@@ -16,14 +16,14 @@ const {
 } = require('../../plugin/skills/web/web/calendar-model');
 const { GANTT_SUBVIEWS } = require('../../plugin/skills/web/web/gantt-model');
 
-// --- view mode (board / map / calendar / gantt / graph) ------
+// --- view mode (board / map / calendar / gantt / graph / time) ------
 
-test('VIEW_MODES lists exactly board / map / calendar / gantt / graph', () => {
-  assert.deepStrictEqual(VIEW_MODES, ['board', 'map', 'calendar', 'gantt', 'graph']);
+test('VIEW_MODES lists exactly board / map / calendar / gantt / graph / time', () => {
+  assert.deepStrictEqual(VIEW_MODES, ['board', 'map', 'calendar', 'gantt', 'graph', 'time']);
 });
 
 test('mergeViewMode passes through every known mode', () => {
-  for (const mode of ['board', 'map', 'calendar', 'gantt', 'graph']) {
+  for (const mode of ['board', 'map', 'calendar', 'gantt', 'graph', 'time']) {
     assert.strictEqual(mergeViewMode(mode), mode);
   }
 });

@@ -5,9 +5,10 @@ const path = require('node:path');
 const { loadPage } = require('./helpers/page-vm');
 
 const html = fs.readFileSync(path.join(__dirname, '..', '..', 'plugin', 'skills', 'web', 'web', 'app.html'), 'utf8');
-const MODES = ['board', 'calendar', 'gantt', 'map', 'graph'];
-const IDLE = { calendar: 'Calendar', gantt: 'Gantt', map: 'Map view', graph: 'Graph' };
+const MODES = ['board', 'calendar', 'gantt', 'map', 'graph', 'time'];
+const IDLE = { calendar: 'Calendar', gantt: 'Gantt', map: 'Map view', graph: 'Graph', time: 'Time' };
 const BOARD = { projectName: 'k', statuses: ['todo'], priorities: [], assignees: [], tags: [], types: [], active: [], archived: [] };
+const timeOn = (page, on) => page.run(`state.settings = { time: { on: ${on} } }`);
 
 const model = (page, mode) => JSON.parse(page.run(`JSON.stringify(viewButtonsModel(${JSON.stringify(mode)}))`));
 
@@ -21,6 +22,7 @@ test('the views table sits beside VIEW_CONTAINERS and names each view once as id
 
 test('the model gives each header button its label, icon and pressed state in every view mode', () => {
   const page = loadPage({ board: BOARD });
+  timeOn(page, true);
   for (const mode of MODES.filter((m) => m !== 'board')) {
     const buttons = model(page, mode).filter((r) => r.id !== 'board');
     assert.strictEqual(buttons.filter((r) => r.label === 'Board view').length, 1, mode);
@@ -33,6 +35,17 @@ test('the model gives each header button its label, icon and pressed state in ev
   const onBoard = model(page, 'board');
   assert.ok(onBoard.every((r) => r.label !== 'Board view'));
   assert.ok(onBoard.every((r) => r.pressed === (r.id === 'board')));
+});
+
+test('with time tracking off the Time view has no button, and its mode is the Board', () => {
+  const page = loadPage({ board: BOARD });
+  timeOn(page, false);
+  assert.deepStrictEqual(JSON.parse(page.run('JSON.stringify(viewsShown().map((v) => v.id))')), ['board', 'calendar', 'gantt', 'map', 'graph']);
+  assert.deepStrictEqual(model(page, 'time'), model(page, 'board'));
+  assert.ok(model(page, 'board').every((r) => r.id !== 'time'));
+  const on = loadPage({ board: BOARD });
+  timeOn(on, true);
+  assert.deepStrictEqual(JSON.parse(on.run('JSON.stringify(viewsShown().map((v) => v.id))')), MODES);
 });
 
 test('an unknown view mode falls back to the Board', () => {
@@ -100,7 +113,7 @@ test('the painter writes a label and aria-pressed only when they change, and lab
 });
 
 const header = html.slice(html.indexOf('<div class="actions">'), html.indexOf('</header>'));
-const WORDS = { 'new-btn': 'New card', 'calendar-toggle-btn': 'Calendar', 'gantt-toggle-btn': 'Gantt', 'map-toggle-btn': 'Map view', 'graph-toggle-btn': 'Graph', 'refresh-btn': 'Refresh' };
+const WORDS = { 'new-btn': 'New card', 'calendar-toggle-btn': 'Calendar', 'gantt-toggle-btn': 'Gantt', 'map-toggle-btn': 'Map view', 'graph-toggle-btn': 'Graph', 'time-toggle-btn': 'Time', 'refresh-btn': 'Refresh' };
 
 test('each header button holds an icon slot and a label span with the words unchanged, and no emoji, style or inline handler', () => {
   for (const [id, words] of Object.entries(WORDS)) {
@@ -110,5 +123,5 @@ test('each header button holds an icon slot and a label span with the words unch
     assert.match(tag[0], new RegExp(`<span class="btn-label">${words}</span>`), `${id} label`);
     assert.doesNotMatch(tag[0], /[\u{1F000}-\u{1FFFF}☀-➿◉⟳]|\sstyle=|\son[a-z]+=/u, id);
   }
-  for (const v of ['calendar', 'gantt', 'map', 'graph']) assert.match(header, new RegExp(`id="${v}-toggle-btn"[^>]*data-view="${v}" data-view-toggle`));
+  for (const v of ['calendar', 'gantt', 'map', 'graph', 'time']) assert.match(header, new RegExp(`id="${v}-toggle-btn"[^>]*data-view="${v}" data-view-toggle`));
 });

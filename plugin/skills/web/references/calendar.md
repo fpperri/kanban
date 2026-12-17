@@ -26,8 +26,7 @@ compat range shifts start + due and never invents an end date. One-date ranges m
 their one field. Dragging the **due chip** moves the due date alone (time preserved) —
 on a compat card that also moves the rendered range's end, since due IS that range's
 end field. Same-day drops don't write. Composes with search exactly like the board;
-the displayed month + query survive the poll. Board/map/calendar/gantt/graph is a five-way
-switch persisted per board in `localStorage` (unknown saved values fall back to
+the displayed month + query survive the poll. Board/map/calendar/gantt/graph (and the Time view, while time tracking is on) is a switch persisted per board in `localStorage` (unknown saved values fall back to
 board).
 **Jump to the nearest match** — when a change to the search box leaves no shown match
 inside the visible range, the Calendar jumps to the match nearest it, before or after
@@ -43,9 +42,9 @@ a cue click, Path or Tree from a card's menu, a `?q=` link, and any later writer
 the jump is a listener of the one search-box writer); so does entering the Calendar,
 once, so a query already in the box shows its month. A poll, a re-render, Today and
 paging with previous and next never jump, so after a jump paging works as usual.
-**Status-filter row** — no row sits above the grid: the status pills (month AND every sub-view alike) sit in the search panel's Statuses section, sharing the Map's pill mechanism rather than a duplicate: one toggle per LIVE board status in column order, all ON by default, PLUS
+**Status-filter row** — no row sits above the grid: the status pills (month AND every sub-view alike) sit in the search panel's Statuses section, sharing the Map's pill mechanism and its one set rather than a duplicate: one toggle per LIVE board status in column order, all ON by default, PLUS
 an Archive pseudo-pill (same id list as the gantt's row) that defaults **OFF** — the
-base calendar stays live-only until a human opts in (same merge helper as the gantt's
+base calendar stays live-only until a human opts in (same merge as the gantt's
 row: a saved value with no `archive` key merges in OFF, never ON). Flipping Archive ON
 adds every dated ARCHIVED card (search-filtered, ungoverned by the live status
 pills — same as the gantt's Archive group) to BOTH the month grid and the time grid's
@@ -54,9 +53,8 @@ its status dot, is not draggable (native drag never starts, so unlike the gantt'
 pointer-drag there's no fake-drag animation to guard against), and shows a not-allowed
 cursor. Its priority/waiting left-accent keeps showing — a separate channel from the
 archived cue, same as the gantt bar (an archived-and-high-priority card still reads
-high). Persists per board in `localStorage` under its own key
-(`calendar.statusFilter`, same defensive-merge discipline as
-`map.statusFilter`/`gantt.statusFilter`) and composes with search by the same
+high). Persists per board in `localStorage` under the one key every view with pills shares
+(`statusFilter`, the same defensive merge) and composes with search by the same
 **intersection** rule the map/gantt use (the search pool itself spans live + archived
 unconditionally — harmless while the pill is off). A live-status pill OFF drops that
 status's chips from the grid outright via the gantt's visible-ids helper (not the

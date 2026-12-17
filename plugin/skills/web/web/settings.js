@@ -65,6 +65,7 @@ function settingsPageState(id, settings, foundGroups) {
   }
   if (id === 'prefixes') return String(settings.prefixes.length);
   if (id === 'types') return settings.typesOn ? String(settings.types.length) : 'off';
+  if (id === 'time') return settings.time && settings.time.on ? 'on' : 'off';
   if (id === 'snapshot') return settings.snapshotArchive ? 'archive' : 'live';
   return '';
 }
@@ -147,6 +148,57 @@ function settingsNoteDurationProblem(text) {
 
 function settingsNoteDurationBody(text, version) {
   return settingsWithVersion({ key: 'noteDuration', value: String(text).trim() }, version);
+}
+
+// ---------- the Time tracking page ----------
+
+const SETTINGS_TIME_NEEDS_LOGBOOK = 'Time tracking counts the logbook\'s notes, so it needs the logbook on. Turn the logbook on first.';
+
+const SETTINGS_TIME_FILLS = [
+  { value: 'never', label: 'Never', line: 'Time no note\'s duration covers is not counted: the hours are exactly what the notes say.' },
+  { value: 'open', label: 'Only open ended', line: 'A note with no duration grows to the next note or to the end of the work time; a written duration counts as written.' },
+  { value: 'all', label: 'All notes', line: 'Every note grows into the time after it, a written duration included; filling only adds time.' },
+];
+
+const SETTINGS_TIME_MODES = [
+  { value: 'after', label: 'After', line: 'A note grows forward, to the next note.' },
+  { value: 'before', label: 'Before', line: 'A note grows back, to the end of the note before it.' },
+  { value: 'both', label: 'Both', line: 'A note grows forward first, then back over time no earlier note can claim.' },
+];
+
+const SETTINGS_TIME_HANDLE = /^@[\p{L}\p{N}_.-]+$/u;
+
+// What the switch's page says when it cannot turn on: the logbook is off. null when it can.
+function settingsTimeSwitchBlock(settings) {
+  return settings.logbook && settings.logbook.on ? null : SETTINGS_TIME_NEEDS_LOGBOOK;
+}
+
+function settingsTimeHandleProblem(text) {
+  const t = String(text).trim();
+  return t === '' || SETTINGS_TIME_HANDLE.test(t) ? '' : `${t} is not a handle: a handle is @ and a name, like @human.`;
+}
+
+function settingsTimeMarksParse(text) {
+  return [...new Set(String(text).split(/[\s,]+/).filter((h) => h !== ''))];
+}
+
+function settingsTimeMarksText(list) {
+  return (list || []).join(', ');
+}
+
+function settingsTimeMarksProblem(text) {
+  const bad = settingsTimeMarksParse(text).find((h) => !SETTINGS_TIME_HANDLE.test(h));
+  return bad === undefined ? '' : `${bad} is not a handle: a handle is @ and a name, like @afk.`;
+}
+
+// One of the six time lines as the page saves it: the switches send true or null (off removes the line),
+// the handle its trimmed text (empty removes), the marks a list (none removes), Fill and Fill mode the word.
+function settingsTimeBody(key, value, version) {
+  let out = value;
+  if (key === 'timeTracking' || key === 'workTime') out = value ? true : null;
+  else if (key === 'timeBy') out = String(value).trim() === '' ? null : String(value).trim();
+  else if (key === 'timeMarks') { const list = settingsTimeMarksParse(value); out = list.length ? list : null; }
+  return settingsWithVersion({ key, value: out }, version);
 }
 
 // How a file named with the board's idDigits starts: card 7, zero-padded.
@@ -457,7 +509,8 @@ function settingsPrefixConfirm(kind, prefix, target) {
 
 const SETTINGS_EXPORTS = {
   settingsIsWide, settingsOpen, settingsResized, settingsEscape, settingsPageState, settingsSwitchBody,
-  settingsFolderBody, settingsFolderProblem, settingsIterationNotes, settingsHandWordsNote, SETTINGS_HAND_WORDS, SETTINGS_HAND_WORDS_LOCKED, SETTINGS_ITERATION_SAME, SETTINGS_ITERATION_ID, settingsDigitsBody, settingsDigitsProblem, settingsNoteDurationProblem, settingsNoteDurationBody, settingsIdExample, settingsGroupsFound, settingsPrefixTarget,
+  settingsFolderBody, settingsFolderProblem, settingsIterationNotes, settingsHandWordsNote, SETTINGS_HAND_WORDS, SETTINGS_HAND_WORDS_LOCKED, SETTINGS_ITERATION_SAME, SETTINGS_ITERATION_ID, settingsDigitsBody, settingsDigitsProblem, settingsNoteDurationProblem, settingsNoteDurationBody, settingsIdExample,
+  SETTINGS_TIME_NEEDS_LOGBOOK, SETTINGS_TIME_FILLS, SETTINGS_TIME_MODES, settingsTimeSwitchBlock, settingsTimeHandleProblem, settingsTimeMarksParse, settingsTimeMarksText, settingsTimeMarksProblem, settingsTimeBody, settingsGroupsFound, settingsPrefixTarget,
   settingsPagePath, settingsPageReads, settingsWithVersion, settingsDropIndex, settingsTypeKey, settingsTypeAreas, settingsTypeUseCount, settingsFoundOnCards, settingsMoveType, settingsDropType,
   settingsTypesAdd, settingsTypesRename, settingsTypesPatch, settingsTypesRemove, settingsBlockBody, settingsTypesOnBody, settingsSnapshotQueryBody, settingsSnapshotArchiveBody,
   settingsTypeNameProblem, settingsColorProblem, settingsPrefixOf, settingsIndexOf, settingsTypeWarnings, settingsPrefixWarnings, settingsPrefixClashWarnings,

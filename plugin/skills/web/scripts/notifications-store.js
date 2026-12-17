@@ -23,6 +23,7 @@
 const fs = require('fs');
 const path = require('path');
 const { parseBlocks, unquote, quote } = require('./yaml-list');
+const { replaceFile } = require('./store-common');
 
 const FILE = 'notifications.md';
 const ARCHIVE_DIR = 'archived';
@@ -130,7 +131,7 @@ function writeNotifications(dir, list) {
   const file = notifFile(dir);
   const tmp = `${file}.tmp`;
   fs.writeFileSync(tmp, serializeNotifications(list));
-  fs.renameSync(tmp, file);
+  replaceFile(tmp, file);
   return list;
 }
 

@@ -271,6 +271,7 @@ function syncTypingIsolates() {
   document.querySelectorAll('#search-typing [data-typing-view]').forEach((box) => {
     const on = typingIsolatesIn(box.dataset.typingView);
     if (box.checked !== on) box.checked = on;
+    if (box.dataset.typingView === 'time' && box.parentElement) box.parentElement.classList.toggle('hidden', typeof timeTrackingOn === 'function' && !timeTrackingOn()); // the Time view's own checkbox shows with the view
   });
 }
 

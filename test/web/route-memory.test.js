@@ -73,6 +73,11 @@ const ROWS = [
 
   // notes
   ['notes: add one for a card', ['POST', '/api/notes', { day: '2026-10-16', target: '7', at: '11:00', note: 'third' }]],
+  ['notes: audit one as fine, then as ignored, then take it away',
+    ['PATCH', '/api/notes', { ref: { day: '2026-10-16', target: '7', index: 0, file: '2026.10.16.0007.logbook.md', expect: { at: '09:10', by: '@human', note: 'first' } }, audit: 'fine' }],
+    ['PATCH', '/api/notes', { ref: { day: '2026-10-16', target: '7', index: 0, file: '2026.10.16.0007.logbook.md', expect: { at: '09:10', by: '@human', note: 'first' } }, audit: 'ignored' }],
+    ['PATCH', '/api/notes', { ref: { day: '2026-10-16', target: '7', index: 0, file: '2026.10.16.0007.logbook.md', expect: { at: '09:10', by: '@human', note: 'first' } }, audit: null }]],
+  ['notes: an audit that is neither ignored nor fine is refused', ['PATCH', '/api/notes', { ref: { day: '2026-10-16', target: '7', index: 0, file: '2026.10.16.0007.logbook.md', expect: { at: '09:10', by: '@human', note: 'first' } }, audit: 'maybe' }]],
   ['notes: add one for no card', ['POST', '/api/notes', { day: '2026-10-17', note: 'standup' }]],
   ['notes: a bad note is refused', ['POST', '/api/notes', { day: '16/10/2026', target: '7', note: 'x' }]],
   ['notes: edit one', ['PATCH', '/api/notes', { ref: { day: '2026-10-16', target: '7', index: 0, file: '2026.10.16.0007.logbook.md', expect: { at: '09:10', by: '@human', note: 'first' } }, at: '09:30', note: 'first, changed' }]],
@@ -147,6 +152,31 @@ const ROWS = [
   ['config: move the logbook folder', ['POST', '/api/config', { key: 'logbook', value: 'notes-log' }]],
   ['config: save a block', ['POST', '/api/config', { block: 'types', value: [{ name: 'goal', color: '#e3b341' }, 'task'] }]],
   ['config: a key the gear does not write', ['POST', '/api/config', { key: 'nextId', value: 5 }]],
+  ['config: the time lines', ['POST', '/api/config', { key: 'timeTracking', value: true }], ['POST', '/api/config', { key: 'timeBy', value: '@alex' }], ['POST', '/api/config', { key: 'timeMarks', value: ['@afk'] }], ['POST', '/api/config', { key: 'timeFill', value: 'open' }], ['POST', '/api/config', { key: 'timeFillMode', value: 'both' }], ['POST', '/api/config', { key: 'workTime', value: true }]],
+  ['config: time tracking without a logbook is refused', ['POST', '/api/config', { key: 'logbook', value: null }], ['POST', '/api/config', { key: 'timeTracking', value: true }]],
+  ['config: a time line that is no value is refused', ['POST', '/api/config', { key: 'timeFill', value: 'sometimes' }]],
+
+  // work time
+  ['work time: the hours with time tracking off are refused', ['POST', '/api/work-time', { from: '2026-12-14', usual: [[540, 720]] }]],
+  ['work time: the hours from a week on, then a later week, then one day',
+    ['POST', '/api/config', { key: 'timeTracking', value: true }],
+    ['POST', '/api/work-time', { from: '2026-12-14', usual: [[540, 720], [780, 1020]], days: [1, 2, 3, 4, 5], own: { 5: [[540, 720]] } }],
+    ['POST', '/api/work-time', { from: '2026-12-21', usual: [[480, 720]], days: [1, 2, 3] }],
+    ['POST', '/api/work-time', { day: '2026-12-17', ranges: [[540, 720], [780, 960]] }],
+    ['POST', '/api/work-time', { day: '2026-12-19', ranges: [] }],
+    ['GET', '/api/board']],
+  ['work time: a day put back, and an earlier week refused',
+    ['POST', '/api/config', { key: 'timeTracking', value: true }],
+    ['POST', '/api/work-time', { from: '2026-12-21', usual: [[480, 720]] }],
+    ['POST', '/api/work-time', { day: '2026-12-22', ranges: [] }],
+    ['POST', '/api/work-time', { day: '2026-12-22', ranges: null }],
+    ['POST', '/api/work-time', { from: '2026-12-14', usual: [[540, 720]] }]],
+  ['work time: hours that break the rules are refused', ['POST', '/api/config', { key: 'timeTracking', value: true }], ['POST', '/api/work-time', { from: '2026-12-14', usual: [[600, 540]] }], ['POST', '/api/work-time', { day: 'soon', ranges: [] }]],
+  ['work time: a stale version is refused',
+    ['POST', '/api/config', { key: 'timeTracking', value: true }],
+    ['POST', '/api/work-time', { day: '2026-12-17', ranges: [] }],
+    ['POST', '/api/work-time', { day: '2026-12-18', ranges: [], version: versionOf('older') }],
+    ['POST', '/api/work-time', (call) => ({ day: '2026-12-18', ranges: [], version: call('GET', '/api/board').body.workTime.version })]],
 
   // groups
   ['groups: create one', ['POST', '/api/groups', { name: 'zephyr 3', folder: 'iteration', start_date: '2026-10-26', end_date: '2026-11-06', auto_join: true, cards: ['3', '7'] }]],

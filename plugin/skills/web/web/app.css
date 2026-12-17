@@ -2182,12 +2182,218 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
 .text-edit-hint { position: fixed; right: 12px; bottom: 8px; z-index: 61; padding: 2px 8px; font-size: 0.75rem; color: var(--mut); background: var(--surface); border: 1px solid var(--line-soft); border-radius: .15rem; pointer-events: none; }
 .text-edit-hint[hidden] { display: none; }
 .notes-palette.np-over-detail { z-index: 31; } /* over the card details, which sit at 30 */
-body.notes-docked main#board, body.notes-docked .map-view, body.notes-docked .calendar-view, body.notes-docked .gantt-view, body.notes-docked .graph-view { margin-right: var(--np-dock-w); }
+/* --- The Time view (time-view.js): the range control, the filter's warning and the Summary's table. Filled time reads
+   apart from logged time everywhere: italic and muted in the number, hatched in the bar. The first column is pinned
+   (position: sticky) so the card stays in view when the days scroll sideways, on the phone above all. */
+.time-view { background: var(--surface); border: 1px solid var(--line); border-radius: .2rem; padding: 14px; }
+.tv-head { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 10px; }
+.tv-kinds, .tv-step, .tv-parts { display: inline-flex; gap: 2px; }
+.tv-kind.active, .tv-part.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.tv-label { font-weight: 700; color: var(--ink); font-size: 1.05em; margin-left: 6px; letter-spacing: -0.01em; }
+.tv-dates { display: inline-flex; align-items: center; gap: 6px; margin-left: 6px; }
+.tv-date { width: 9.5em; font-variant-numeric: tabular-nums; }
+.tv-to { color: var(--mut); }
+.tv-outside { margin-left: auto; color: var(--warn); font-weight: 600; font-size: 0.9em; }
+.tv-date-note { color: var(--crit); font-size: 0.85em; margin-bottom: 8px; }
+.tv-warn { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; background: var(--warn-soft); border: 1px solid var(--warn); border-radius: .2rem; padding: 6px 10px; margin-bottom: 10px; font-size: 0.9em; color: var(--ink); }
+.tv-built { background: var(--warn-soft); border: 1px solid var(--warn); border-radius: .2rem; padding: 6px 10px; margin-bottom: 10px; font-size: 0.9em; color: var(--ink); }
+.tv-parts { margin-bottom: 10px; }
+.tv-badge { display: inline-block; min-width: 1.4em; padding: 0 5px; border-radius: .15rem; background: var(--crit-soft); color: var(--crit); font-size: 0.85em; text-align: center; }
+.tv-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-bottom: 8px; }
+.tv-legend { display: inline-flex; align-items: center; gap: 5px; color: var(--mut); font-size: 0.8em; }
+.tv-swatch { display: inline-block; width: 26px; height: 6px; border-radius: .15rem; }
+.tv-bar-logged { background: var(--accent); }
+.tv-bar-filled { background: var(--accent-wash); box-shadow: inset 0 0 0 1px var(--accent); }
+.tv-scroll { overflow-x: auto; max-width: 100%; border: 1px solid var(--line-soft); border-radius: .2rem; }
+.tv-table { border-collapse: separate; border-spacing: 0; width: 100%; min-width: max-content; font-variant-numeric: tabular-nums; }
+.tv-table th, .tv-table td { padding: 6px 10px; border-bottom: 1px solid var(--line-soft); text-align: right; white-space: nowrap; font-weight: 400; }
+.tv-table thead th { background: var(--raised); color: var(--mut); }
+.tv-table .tv-rowhead { position: sticky; left: 0; z-index: 2; background: var(--surface); text-align: left; max-width: 24em; overflow: hidden; text-overflow: ellipsis; border-right: 1px solid var(--line-soft); }
+.tv-table thead .tv-rowhead { background: var(--raised); }
+.tv-table tfoot th, .tv-table tfoot td { font-weight: 700; border-bottom: 0; border-top: 1px solid var(--line-strong); }
+.tv-table .tv-now { background: var(--today-wash); }
+.tv-day { display: flex; flex-direction: column; align-items: center; margin: 0 auto; padding: 0 4px; background: transparent; border: 0; color: inherit; font: inherit; line-height: 1.15; }
+.tv-day:hover { color: var(--accent); background: transparent; }
+.tv-wd { font-size: 0.7em; text-transform: uppercase; letter-spacing: 0.08em; }
+.tv-dn { font-weight: 700; color: var(--ink); }
+.tv-card { max-width: 24em; overflow: hidden; text-overflow: ellipsis; padding: 0; background: transparent; border: 0; color: var(--ink); font: inherit; text-align: left; }
+.tv-card:hover { color: var(--accent); background: transparent; border-bottom: 1px dotted currentColor; }
+.tv-kind-tag { margin-left: 8px; padding: 0 6px; border: 1px solid var(--line); border-radius: .15rem; color: var(--mut); font-size: 0.75em; }
+.tv-cell { vertical-align: top; }
+.tv-hours { color: var(--ink); }
+.tv-hours.tv-all-filled { font-style: italic; }
+.tv-filled { display: block; margin-top: 2px; color: var(--mut); font-size: 0.75em; font-weight: 400; font-style: italic; }
+.tv-cell .tv-bar, .tc-sum .tv-bar { display: flex; height: 4px; min-width: 36px; margin-top: 3px; border-radius: .15rem; overflow: hidden; background: var(--line-soft); }
+.tv-cell .tv-bar i, .tc-sum .tv-bar i { display: block; height: 100%; min-width: 2px; }
+.tv-total { font-weight: 700; }
+.tv-none { text-align: center !important; color: var(--mut); padding: 18px 10px !important; }
+.tv-looks { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin-top: 12px; padding: 8px 12px; border: 1px solid var(--line-soft); border-radius: .2rem; }
+.tv-looks-head { color: var(--warn); font-weight: 600; font-size: 0.85em; }
+.tv-look { padding: 1px 0; background: transparent; border: 0; color: var(--ink); font: inherit; font-size: 0.85em; text-align: left; }
+.tv-look:hover { color: var(--accent); background: transparent; border-bottom: 1px dotted currentColor; }
+/* The Time view's Audit part (time-audit-ui.js): the day strip, the lists of notes that need a look, the day's ledger. */
+.tv-aud-strip { display: flex; gap: 2px; overflow-x: auto; margin-bottom: 12px; padding-bottom: 4px; }
+.tv-aud-day { flex: 0 0 auto; display: inline-flex; flex-direction: column; align-items: center; min-width: 3.1em; line-height: 1.15; }
+.tv-aud-day.active { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.tv-aud-day.tv-now:not(.active) { background: var(--today-wash); }
+.tv-aud-day .tv-badge { margin-top: 2px; }
+.tv-aud-section { margin-bottom: 16px; }
+.tv-aud-head { margin: 0 0 4px; font-size: 1rem; font-weight: 700; color: var(--ink); }
+.tv-aud-all { margin-left: 8px; font-size: 0.75rem; font-weight: 400; }
+.tv-aud-hint { margin: 0 0 8px; color: var(--mut); font-size: 0.85em; }
+.tv-aud-none { margin: 0; color: var(--mut); }
+.tv-aud-list, .tv-aud-lines { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.tv-aud-item, .tv-aud-line { background: var(--surface); border: 1px solid var(--line-soft); border-radius: .2rem; padding: 8px 12px; }
+.tv-aud-note { display: block; max-width: 100%; padding: 0; background: transparent; border: 0; color: var(--ink); font: inherit; font-weight: 600; text-align: left; overflow-wrap: anywhere; }
+.tv-aud-note:hover { color: var(--accent); background: transparent; border-bottom: 1px dotted currentColor; }
+.tv-aud-sub { margin-top: 2px; color: var(--mut); font-size: 0.85em; overflow-wrap: anywhere; }
+.tv-aud-words { margin-top: 2px; font-size: 0.85em; color: var(--ink); overflow-wrap: anywhere; }
+.tv-aud-acts, .tv-aud-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 6px; }
+.tv-aud-assign { display: inline-flex; align-items: center; gap: 6px; }
+.tv-aud-pick { position: relative; display: inline-block; }
+.tv-aud-input { width: 16em; max-width: 100%; }
+.tv-aud-top { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 10px; }
+.tv-aud-at { color: var(--mut); font-variant-numeric: tabular-nums; min-width: 6.5em; }
+.tv-aud-hours { margin-left: auto; font-variant-numeric: tabular-nums; font-weight: 700; }
+.tv-aud-off .tv-aud-hours, .tv-aud-off .tv-aud-at, .tv-aud-off .tv-aud-note { font-weight: 400; color: var(--mut); font-style: italic; }
+.tv-aud-tag { padding: 0 6px; border: 1px solid var(--warn); border-radius: .15rem; color: var(--warn); font-size: 0.75em; }
+.tv-aud-tag-fine { border-color: var(--line); color: var(--mut); }
+.tv-aud-total { margin: 8px 0 0; font-weight: 700; text-align: right; font-variant-numeric: tabular-nums; }
+.tv-aud-fold { margin-bottom: 8px; }
+@media (max-width: 759.98px) {
+  .tv-aud-input { width: 100%; }
+  .tv-aud-assign { flex-wrap: wrap; width: 100%; }
+  .tv-aud-pick { flex: 1 1 100%; }
+  .tv-aud-hours { margin-left: 0; }
+}
+.toast-undo { margin-left: 10px; padding: 1px 10px; }
+@media (max-width: 759.98px) {
+  .time-view { height: calc(100dvh - var(--board-header-h, 64px) - 48px - var(--view-bar-h) - var(--selection-bar-h)); overflow: auto; padding: 8px; }
+  .tv-outside { margin-left: 0; width: 100%; }
+  .tv-table .tv-rowhead { max-width: 9em; }
+  .tv-card { max-width: 9em; }
+  .tv-kind-tag { display: block; width: max-content; margin: 2px 0 0; }
+}
+/* --- The Time view's Calendar (time-calendar-ui.js): a column for each day of up to seven, one on the phone. A note is a
+   chip or a block in its card's colour (--c, one of the --hash tokens); the time filled behind it is the same colour,
+   dashed and fainter, and lights with it. The red lines are the day's work time: dragged, they change that day only,
+   and the usual line a change left stays as a dashed line. */
+.tc-tools { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin-bottom: 8px; }
+.tc-range { font-weight: 700; color: var(--ink); margin: 0 4px; }
+.tc-hint { margin: 0 0 8px; color: var(--mut); font-size: 0.85em; }
+.tc-hint b { color: var(--ink); font-weight: 600; }
+.tc-scroll { --tc-gutter: 46px; position: relative; overflow: auto; max-height: max(360px, calc(100dvh - 300px)); border: 1px solid var(--line-soft); border-radius: .2rem; background: var(--paper); }
+.tc-head, .tc-body { display: grid; grid-template-columns: var(--tc-gutter) repeat(var(--n), minmax(0, 1fr)); }
+.tc-head { position: sticky; top: 0; z-index: 8; background: var(--surface); border-bottom: 1px solid var(--line); }
+.tc-dayhead { display: flex; flex-direction: column; align-items: center; gap: 2px; min-height: 4em; padding: 5px 4px 6px; border-left: 1px solid var(--line-soft); font-size: 0.8em; cursor: pointer; min-width: 0; }
+.tc-dayhead.tc-now { background: var(--today-wash); }
+.tc-day { display: flex; flex-direction: column; align-items: center; padding: 0 4px; background: transparent; border: 0; color: inherit; font: inherit; line-height: 1.15; }
+.tc-day:hover { color: var(--accent); background: transparent; }
+.tc-wd { font-size: 0.8em; text-transform: uppercase; letter-spacing: 0.08em; color: var(--mut); }
+.tc-dn { font-weight: 700; color: var(--ink); }
+.tc-sum { display: block; width: min(100%, 7.5em); min-height: 1.2em; text-align: center; font-variant-numeric: tabular-nums; }
+.tc-dayhead .tv-hours { font-weight: 600; }
+.tc-dayhead .tv-filled { font-size: 0.9em; }
+.tc-whole { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+.tc-whole .tc-sum { width: 7.5em; }
+.tc-whole .tv-hours { font-weight: 700; }
+.tc-whole-name { color: var(--mut); font-size: 0.85em; }
+.tc-changed { display: inline-flex; align-items: center; gap: 4px; }
+.tc-tag { color: var(--crit); font-weight: 600; }
+.tc-undo, .tc-add { padding: 0 2px; background: none; border: 0; border-bottom: 1px dotted currentColor; border-radius: 0; color: var(--accent); font: inherit; }
+.tc-untimed { display: flex; flex-wrap: wrap; justify-content: center; gap: 2px; max-width: 100%; }
+.tc-untimed-note { padding: 0 5px; background: var(--surface); border: 1px solid var(--line-strong); border-left: 3px solid var(--c, var(--accent)); border-radius: .15rem; color: var(--ink); font: inherit; font-size: 0.9em; }
+.tc-gutter { position: relative; }
+.tc-hour { position: absolute; right: 6px; transform: translateY(-50%); color: var(--mut); font-size: 0.7rem; font-variant-numeric: tabular-nums; }
+.tc-col { position: relative; overflow: hidden; border-left: 1px solid var(--line-soft); min-width: 0; }
+.tc-col.tc-today { background-color: var(--today-wash); }
+.tc-off { position: absolute; left: 0; right: 0; background: var(--raised); pointer-events: none; }
+.tc-nowline { position: absolute; left: 0; right: 0; height: 2px; background: var(--accent); z-index: 4; pointer-events: none; }
+.tc-span { position: absolute; left: 2px; right: 2px; z-index: 1; box-sizing: border-box; overflow: visible; border: 1px dashed var(--c); border-left: 3px dashed var(--c); border-radius: .15rem; font-size: 0.7rem; line-height: 1.3; }
+.tc-span-label { display: block; position: relative; z-index: 1; box-sizing: border-box; width: fit-content; max-width: 100%; overflow: hidden; padding: 1px 4px; background: var(--surface); color: var(--mut); white-space: nowrap; text-overflow: ellipsis; }
+.tc-span-handle { position: absolute; left: 0; right: 0; height: 8px; cursor: ns-resize; touch-action: none; z-index: 2; }
+.tc-span-handle.top { top: 0; }
+.tc-span-handle.bottom { bottom: 0; }
+.tc-span-handle:hover { background: var(--handle-wash); }
+/* The card's colour as a see-through layer of its own, under the label, so the label and the left edge keep their full strength. */
+.tc-span::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--c); opacity: 0.26; pointer-events: none; }
+.tc-span.tc-tied::before { opacity: 0.4; }
+/* Today's wash would turn a card's tint into another card's, so a fill of today lies on the plain ground (its hour lines: tcGround). */
+.tc-today .tc-span { background-color: var(--paper); }
+.tc-span.tc-under .tc-span-label { padding-top: 21px; }
+.tc-note { position: absolute; z-index: 3; box-sizing: border-box; overflow: hidden; padding: 1px 5px; background: var(--surface); border: 1px solid var(--line-strong); border-left: 3px solid var(--c); border-radius: .15rem; box-shadow: var(--shadow); color: var(--ink); font-size: 0.75rem; line-height: 1.3; cursor: pointer; user-select: none; }
+.tc-note:hover, .tc-note:focus-visible { background: var(--hover-wash); border-color: var(--line-strong); border-left-color: var(--c); }
+.tc-note:focus-visible { outline: 2px solid var(--accent); }
+.tc-note, .tc-untimed-note { -webkit-touch-callout: none; }
+.tc-col { cursor: pointer; }
+.tc-moving .tc-col { overflow: visible; } /* a note held over another day's column is still in its own */
+.tc-moving .tc-note.dragging { cursor: grabbing; }
+.tc .cal-quarter-hover { z-index: 2; background: none; box-shadow: inset 0 0 0 1px var(--accent-strong); } /* an outline: the regular Calendar's wash is lost on today's, and would be a new ground under a fill's label */
+.tc .tc-span .cal-quarter-hover { left: -5px; right: -3px; z-index: 0; } /* drawn inside the fill, behind its label, and out over its inset and borders to the column's full width */
+.tc-note.tc-tied { box-shadow: 0 0 0 2px var(--c); }
+.tc-note.tc-chip .tc-words { white-space: nowrap; text-overflow: ellipsis; }
+.tc-words { display: block; overflow: hidden; }
+.tc-time { font-variant-numeric: tabular-nums; color: var(--mut); }
+.tc-len { color: var(--mut); }
+.tc-note:hover .tc-time, .tc-note:hover .tc-len, .tc-note:focus-visible .tc-time, .tc-note:focus-visible .tc-len { color: var(--ink); }
+.tc-mark { box-shadow: none; border-style: dotted; border-color: var(--c); border-left-style: solid; border-left-width: 3px; }
+.tc-glyph { color: var(--c); }
+.tc-out { outline: 1px dotted var(--warn); outline-offset: 1px; }
+.tc-note.dragging, .tc-span.dragging { z-index: 6; box-shadow: 0 0 0 1px var(--accent); }
+.tc-handle { position: absolute; left: 0; right: 0; height: 6px; cursor: ns-resize; touch-action: none; z-index: 2; }
+.tc-handle.top { top: 0; }
+.tc-handle.bottom { bottom: 0; }
+.tc-note.tc-chip .tc-handle { height: 4px; }
+.tc-note:hover .tc-handle { background: var(--handle-wash); }
+/* A line's hit area lies outside the work time, above a start line and below an end line, so the far edge of filled time,
+   which ends on the line from inside, can still be taken. */
+.tc-line { position: absolute; left: 0; right: 0; height: 14px; margin-top: -13px; z-index: 5; cursor: ns-resize; touch-action: none; }
+.tc-line.up { margin-top: -1px; }
+.tc-line:focus { outline: none; }
+.tc-line::after { content: ""; position: absolute; left: 0; right: 0; top: 12px; height: 2px; background: var(--crit); }
+.tc-line.up::after { top: 0; }
+.tc-line:hover::after, .tc-line:focus-visible::after, .tc-line.drag::after { height: 4px; }
+.tc-line:not(.up):hover::after, .tc-line:not(.up):focus-visible::after, .tc-line:not(.up).drag::after { top: 10px; }
+/* A line with a note over its hit area lets the note be taken there: the line is taken by the grip at its right end. */
+.tc-line.covered { pointer-events: none; }
+.tc-line-grip { position: absolute; right: 0; top: 0; bottom: 0; width: 28px; pointer-events: auto; }
+.tc-line-grip::after { content: ""; position: absolute; left: 0; right: 0; top: 9px; height: 4px; border-radius: .15rem; background: var(--crit); }
+.tc-line.up .tc-line-grip::after { top: 1px; }
+.tc-line-time { position: absolute; right: 2px; top: -1px; padding: 0 3px; border-radius: .15rem; background: var(--paper); color: var(--crit); font-size: 0.7rem; line-height: 1.3; font-variant-numeric: tabular-nums; visibility: hidden; }
+.tc-line.up .tc-line-time { top: 14px; }
+.tc-line:hover .tc-line-time, .tc-line:focus-visible .tc-line-time, .tc-line.drag .tc-line-time, .tc-line.moved .tc-line-time { visibility: visible; }
+.tc-ghost { position: absolute; left: 0; right: 0; z-index: 4; height: 2px; background: repeating-linear-gradient(to right, var(--mut) 0 6px, transparent 6px 10px); pointer-events: none; }
+.tc-ghost-time { position: absolute; left: 3px; top: 1px; padding: 0 3px; background: var(--paper); color: var(--mut); font-size: 0.7rem; line-height: 1.3; }
+.tc-drag-label { position: absolute; right: 2px; z-index: 9; transform: translateY(-100%); padding: 0 5px; background: var(--surface); border: 1px solid var(--accent); border-radius: .15rem; color: var(--ink); font-size: 0.75rem; font-variant-numeric: tabular-nums; pointer-events: none; }
+@media (max-width: 759.98px) {
+  .tc-scroll { --tc-gutter: 38px; max-height: max(320px, calc(100dvh - 330px)); }
+  .tc-line { height: 30px; margin-top: -29px; }
+  .tc-line.up { margin-top: -1px; }
+  .tc-line::after { top: 28px; }
+  .tc-line.up::after { top: 0; }
+  .tc-line:not(.up):hover::after, .tc-line:not(.up):focus-visible::after, .tc-line:not(.up).drag::after { top: 26px; }
+  .tc-line-time { top: 31px; visibility: visible; }
+  .tc-line.up .tc-line-time { top: -16px; }
+  .tc-line-grip { width: 44px; }
+  .tc-line-grip::after { top: 25px; }
+  .tc-handle { height: 8px; }
+  .tc-span-handle { height: 16px; }
+}
+/* A finger takes the edge of a note by a taller handle, which gives way to the note's own height so that the middle of a
+   short note stays a tap that opens the palette. The edge reaches out past the note, so a chip of 18px still has one a
+   finger can take. */
+@media (pointer: coarse) {
+  .tc-note { overflow: visible; }
+  .tc-note .tc-handle, .tc-note.tc-chip .tc-handle { height: calc(16px + min(10px, 33%)); }
+  .tc-note .tc-handle.top { top: -16px; }
+  .tc-note .tc-handle.bottom { bottom: -16px; }
+}
+body.notes-docked main#board, body.notes-docked .map-view, body.notes-docked .calendar-view, body.notes-docked .gantt-view, body.notes-docked .graph-view, body.notes-docked .time-view { margin-right: var(--np-dock-w); }
 /* The palette's place (notes-palette.js notesDockSync, notes-place.js): Right is the dock above; Left is the same dock on the
    left edge, and body.notes-dock-left gives the views their room on that side; Floating is a panel over the board
    from the saved box (--np-fx, --np-fy, --np-fw, --np-fh), which nothing shrinks for. Full screen wins over all three. */
 .notes-palette.np-left:not(.fullscreen) { left: 0; right: auto; border-left-width: 0; border-right-width: 1px; }
-body.notes-docked.notes-dock-left main#board, body.notes-docked.notes-dock-left .map-view, body.notes-docked.notes-dock-left .calendar-view, body.notes-docked.notes-dock-left .gantt-view, body.notes-docked.notes-dock-left .graph-view { margin-right: 0; margin-left: var(--np-dock-w); }
+body.notes-docked.notes-dock-left main#board, body.notes-docked.notes-dock-left .map-view, body.notes-docked.notes-dock-left .calendar-view, body.notes-docked.notes-dock-left .gantt-view, body.notes-docked.notes-dock-left .graph-view, body.notes-docked.notes-dock-left .time-view { margin-right: 0; margin-left: var(--np-dock-w); }
 .notes-palette.np-float:not(.fullscreen) { top: var(--np-fy); left: var(--np-fx); right: auto; bottom: auto; width: var(--np-fw); height: var(--np-fh); border-width: 1px; border-radius: .2rem; box-shadow: var(--shadow-pop); }
 .np-grip { display: none; position: absolute; user-select: none; right: 0; bottom: 0; z-index: 1; width: 14px; height: 14px; cursor: nwse-resize; touch-action: none; background: linear-gradient(135deg, transparent 0 50%, var(--mut) 50% 62%, transparent 62% 76%, var(--mut) 76% 88%, transparent 88%); }
 .notes-palette.np-float:not(.fullscreen) .np-grip { display: block; }
@@ -2728,3 +2934,56 @@ main#board::-webkit-scrollbar-thumb:hover,
 .notif-list::-webkit-scrollbar-thumb:hover {
   background: var(--mut);
 }
+.wt-editor:empty { display: none; }
+.wt-editor { display: flex; flex-direction: column; gap: .5rem; }
+/* The gear's hours editor (work-time-ui.js): Steps and the Week strip. */
+.wt-box { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.wt-top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 8px; }
+.wt-title { color: var(--ink-strong); font-size: 0.9em; font-weight: 600; }
+.wt-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.wt-time { width: 5.2em; padding: 5px 7px; background: var(--paper); border: 1px solid var(--line); border-radius: .15rem; color: var(--ink); font-family: ui-monospace,"Cascadia Mono",Consolas,"SF Mono",Menlo,monospace; font-size: 0.85em; text-align: center; }
+.wt-time:focus { outline: none; border-color: var(--accent); }
+.wt-time:disabled { opacity: .6; }
+.wt-check { display: flex; align-items: center; gap: 6px; color: var(--ink); font-size: 0.9em; cursor: pointer; }
+.wt-btn { font-size: 0.8em; }
+.wt-btn:disabled, .wt-chip:disabled { cursor: default; opacity: .6; }
+.wt-x { padding: 4px 9px; color: var(--crit); }
+.wt-link { background: none; border: 0; border-bottom: 1px dotted var(--accent); border-radius: 0; padding: 2px 0; color: var(--accent); font-size: 0.8em; }
+.wt-link:hover { background: none; border-bottom-style: solid; color: var(--accent-strong); }
+.wt-step { display: flex; flex-direction: column; gap: 8px; border-top: 1px solid var(--line-soft); padding-top: 8px; }
+.wt-fold { background: none; border: 0; padding: 2px 0; font-size: 0.9em; font-weight: 600; text-align: left; }
+.wt-fold:hover { background: none; color: var(--accent); }
+.wt-days { display: flex; flex-wrap: wrap; gap: 6px; }
+.wt-chip { min-width: 3em; padding: 6px 8px; font-size: 0.8em; }
+.wt-chip[aria-pressed="true"] { background: var(--accent-soft); border-color: var(--accent); color: var(--accent); }
+.wt-wd { display: flex; flex-direction: column; gap: 6px; padding: 6px 0; border-bottom: 1px solid var(--line-soft); }
+.wt-wd:last-child { border-bottom: 0; }
+.wt-wdname { min-width: 6.5em; font-size: 0.9em; }
+.wt-strip { --wt-grab-half: 8px; display: grid; gap: 6px; }
+.wt-srow { display: grid; grid-template-columns: 3.6em minmax(0, 1fr) 2em; gap: 6px; align-items: center; }
+b.wt-sname { font-size: 0.85em; }
+.wt-chip.wt-sname { min-width: 0; padding: 4px 0; }
+.wt-scale { position: relative; height: 14px; font-size: 10px; color: var(--mut); }
+.wt-scale span { position: absolute; transform: translateX(-50%); }
+.wt-track { position: relative; height: 30px; background: var(--raised); border-radius: .15rem; }
+.wt-usual .wt-track { outline: 1px solid var(--line-strong); }
+.wt-off .wt-track { background: transparent; outline: 1px dashed var(--line-strong); outline-offset: -1px; }
+.wt-bar { position: absolute; top: 4px; bottom: 4px; background: var(--accent-soft); border: 1px solid var(--accent); border-radius: .15rem; cursor: pointer; }
+.wt-same .wt-bar { background: var(--btn-hover); border-color: var(--line-strong); }
+.wt-bar.on, .wt-same .wt-bar.on { background: var(--accent); border-color: var(--accent); }
+.wt-grab { position: absolute; top: -4px; bottom: -4px; width: calc(var(--wt-grab-half) * 2); cursor: ew-resize; touch-action: none; z-index: 2; }
+.wt-grab::after { content: ""; position: absolute; left: calc(var(--wt-grab-half) - 1px); top: 5px; bottom: 5px; width: 2px; background: var(--crit); }
+.wt-grab:focus-visible { outline: none; }
+.wt-grab:focus-visible::after { width: 4px; left: calc(var(--wt-grab-half) - 2px); }
+.wt-plus { padding: 4px 0; font-weight: 600; }
+.wt-tag { position: absolute; bottom: calc(100% + 1px); transform: translateX(-50%); z-index: 5; display: inline-flex; align-items: center; white-space: nowrap; background: var(--surface); border: 1px solid var(--accent); border-radius: .15rem; padding: 0 7px; font-size: 12px; line-height: 22px; font-variant-numeric: tabular-nums; box-shadow: var(--shadow); }
+.wt-x-tag { margin-left: 4px; padding: 0 6px; border: 0; background: none; color: var(--crit); font-size: 14px; font-weight: 600; }
+.wt-back { padding-left: calc(3.6em + 6px); }
+@media (max-width: 759.98px) {
+  .wt-strip { --wt-grab-half: 14px; }
+  .wt-track { height: 38px; }
+  .wt-time, .wt-btn, .wt-chip { min-height: 38px; }
+  .wt-link { min-height: 32px; }
+}
+/* A message with an Undo made in the gear shows above the open sheet, not behind its backdrop. */
+body:has(#prefs-sheet:not(.hidden)) .toast { z-index: 35; }

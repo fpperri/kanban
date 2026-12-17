@@ -25,6 +25,23 @@ entries:
 free markdown, kept as written
 ```
 
+**An audit** (optional, written after `note:`) is what the web's Time view made of a note: `audit: ignored` counts the note as if it were not there, `audit: fine` dismisses the warnings about it and its hours count. A note nobody judged has no `audit:` key, and any other value is a key the board does not know: kept as written, read as none. Write neither: they are the person's judgement, and a change to a note's time, duration or day drops `audit: fine` in the web (the note is a different one to look at), while `ignored` stays.
+
+```yaml
+---
+entries:
+  - at: "09:10"
+    duration: "45m"
+    by: "@afk"
+    note: two enum renames left
+    audit: fine        # the person looked at this note's warnings and dismissed them
+  - at: "10:00"
+    by: "@afk"
+    note: retry of the same run
+    audit: ignored     # counts as if it were not there
+---
+```
+
 **A duration** (optional, written after `at:`) is the length of work a note logs. Write it quoted, in one form: whole hours as `"1h"`, minutes under an hour as `"45m"`, both as `"1h30m"`; the board also reads `1h30` and `90m`, quoted or not, and treats any other value as a key it does not know. It is whole minutes, at least 1. With a time the note is a range from that time to the time plus the duration, which ends by 24:00 (`"23:00"` with `"1h"` is allowed, `"23:30"` with `"1h"` is not); without a time it is that much work on that day, at most 24h. A duration that breaks a rule is read as a key the board does not know too: its line stays as written, and the note has no duration on the board. Write no end time: the end is worked out where the note is drawn. Nothing on the board adds durations up.
 
 **Writing a note (agents may).** Re-read the day file just before you write it (the web may have written it a moment ago), add an entry, keep the entries in time order with untimed last, and write the file back whole through a temporary file and a rename, creating it when absent. Never change another entry, another frontmatter key, a key an entry carries that you do not know, or the body below: they are the person's, and the web keeps them byte for byte too. Quote a note that would otherwise read as something other than a string (`note: "fixed #12 today"`, a leading `-`, `@` or `[`, a `: ` inside). A file with nothing left in it is deleted.

@@ -137,13 +137,13 @@ test('the panel lists blocked, review and waiting, in that order, with each coun
   ]);
 });
 
-test('the Board counts leave out the archived cards its collapsed Archive column keeps, and the Map counts them until its Archive pill is off', async () => {
+test('the Board counts leave out the archived cards its collapsed Archive column keeps, and the Map counts them only while its Archive pill is on', async () => {
   const board = await open();
   assert.strictEqual(board.counts().blocked, 1, 'card 7 is archived');
   const map = await open({ view: 'map' });
-  assert.strictEqual(map.counts().blocked, 2, 'the Map has its Archive pill on to start');
-  map.page.run("toggleMapStatusFilter('archive')");
-  assert.strictEqual(map.counts().blocked, 1);
+  assert.strictEqual(map.counts().blocked, 1, 'the Map has its Archive pill off to start');
+  map.page.run("toggleStatusFilter('archive')");
+  assert.strictEqual(map.counts().blocked, 2);
 });
 
 test('turning one pill on leaves the others\' counts as they were: they are taken before the search box', async () => {
@@ -168,9 +168,9 @@ test('a slice: cut in the box leaves the count of every pill as it was: the coun
 test('a status pill that hides the done cards takes them out of the counts', async () => {
   const s = await open({ view: 'map' });
   assert.strictEqual(s.counts().review, 2, 'card 6 is done and counted while its status pill is on');
-  s.page.run("toggleMapStatusFilter('done')");
-  assert.deepStrictEqual(s.counts(), { blocked: 2, review: 1, waiting: 1 }, 'card 6 is out; archived card 7 is in the Archive column, not Done');
-  s.page.run("toggleMapStatusFilter('done')");
+  s.page.run("toggleStatusFilter('done')");
+  assert.deepStrictEqual(s.counts(), { blocked: 1, review: 1, waiting: 1 }, 'card 6 is out; archived card 7 is in the Archive column, which is off to start');
+  s.page.run("toggleStatusFilter('done')");
   assert.strictEqual(s.counts().review, 2);
 });
 
@@ -180,7 +180,7 @@ test('the Archive pill, where a view has one, adds the archived cards to the cou
   board.archived[0].start_date = '2031-06-03';
   const s = await open({ view: 'gantt', board });
   assert.strictEqual(s.counts().blocked, 1, 'the Gantt starts without its archived cards');
-  s.page.run("toggleGanttStatusFilter('archive')");
+  s.page.run("toggleStatusFilter('archive')");
   assert.strictEqual(s.counts().blocked, 2);
 });
 
@@ -211,7 +211,7 @@ test('the Gantt and the Calendar do not count a card they cannot draw: an undate
 test('the Archive pill of the Gantt adds the archived cards that are drawn, and an undated one stays out', async () => {
   const board = datedBoard();
   const s = await open({ view: 'gantt', board });
-  s.page.run("toggleGanttStatusFilter('archive')");
+  s.page.run("toggleStatusFilter('archive')");
   assert.deepStrictEqual(s.shown(), ['1', '4', '5'], 'archived card 7 has no date');
   board.archived[0].start_date = '2031-06-05';
   await s.page.run('autoRefreshTick()');
@@ -229,7 +229,7 @@ test('the Board and the Map still count undated cards: they draw them', async ()
 
 test('a card that waits for a card the view hides still counts as waiting', async () => {
   const s = await open({ view: 'map' });
-  s.page.run("toggleMapStatusFilter('doing')");
+  s.page.run("toggleStatusFilter('doing')");
   assert.strictEqual(s.counts().waiting, 1, 'card 2 waits for card 1, which the Doing pill hid');
 });
 

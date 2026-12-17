@@ -14,6 +14,7 @@ const VIEW_ICON_SHAPES = new Map([
   ['gantt', '<path d="M4 6h10M8 12h12M6 18h10"></path>'],
   ['map', '<circle cx="6" cy="6" r="2.5"></circle><circle cx="18" cy="6" r="2.5"></circle><circle cx="12" cy="18" r="2.5"></circle><path d="M8.5 6h7M7.2 8.3l3.6 7.2M16.8 8.3l-3.6 7.2"></path>'],
   ['graph', '<circle cx="12" cy="12" r="2.5"></circle><circle cx="5" cy="5" r="1.5"></circle><circle cx="19" cy="6" r="1.5"></circle><circle cx="5" cy="19" r="1.5"></circle><circle cx="19" cy="19" r="1.5"></circle><path d="M6.1 6.1l4 4M17.8 7.2l-4 3.4M6.1 17.9l4-4M17.8 17.8l-4-3.6"></path>'],
+  ['time', '<circle cx="12" cy="12" r="9"></circle><path d="M12 7v5l3 2"></path>'],
   ['refresh', '<path d="M20 11a8 8 0 0 0-14.9-3M4 4v4h4M4 13a8 8 0 0 0 14.9 3M20 20v-4h-4"></path>'],
   ['new', '<path d="M12 5v14M5 12h14"></path>'],
 ]);

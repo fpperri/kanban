@@ -38,6 +38,7 @@ const SAMPLES = {
   'POST /api/todos/:id/carry': ['/api/todos/_iteration-I2/carry', { from: '_iteration-I1', version: 'v' }, {}, 'carried the open todos of iteration I1 to iteration I2'],
   'POST /api/todos/:id/outdent': ['/api/todos/7/outdent', { index: 2, version: 'v' }, {}, 'outdented a todo on #7'],
   'POST /api/config': ['/api/config', { key: 'typesOn', value: false }, {}, 'changed the setting typesOn (a desk job)'],
+  'POST /api/work-time': ['/api/work-time', { from: '2026-12-14', usual: [[540, 720]] }, {}, 'changed the usual work time (a desk job)'],
   'POST /api/groups': ['/api/groups', { name: 'zephyr 3' }, { temp: 'n2' }, 'created group n2 "zephyr 3"'],
   'PATCH /api/groups/:id': ['/api/groups/I2', { name: 'zephyr-2b' }, {}, 'renamed group I2 to "zephyr-2b"'],
   'POST /api/groups/:id/members': ['/api/groups/I2/members', { add: ['15'], remove: ['3'] }, {}, 'changed the members of group I2: added #15, removed #3'],
@@ -129,4 +130,9 @@ test('an assign names the board\'s day for either end that is no card', () => {
   assert.strictEqual(assign(NOTE_REF, ''), "moved a note from #7 to the board's 2026-10-16");
   assert.strictEqual(assign(NOTE_REF, undefined), "moved a note from #7 to the board's 2026-10-16");
   assert.strictEqual(assign(noCard, ''), "moved a note from the board's 2026-10-16 to the board's 2026-10-16");
+});
+
+test('a saved day of work time is named by its day, the usual hours are not', () => {
+  assert.strictEqual(describeChange(record({}, ['/api/work-time', { day: '2026-12-17', ranges: [[540, 720]] }], 'POST')), 'changed the work time of 2026-12-17 (a desk job)');
+  assert.strictEqual(describeChange(record({}, ['/api/work-time', { day: '2026-12-17', ranges: null }], 'POST')), 'changed the work time of 2026-12-17 (a desk job)');
 });

@@ -80,7 +80,7 @@ async function open({ view = 'gantt', stored = {}, board = makeBoard() } = {}) {
       return prevented;
     },
     render: () => page.run('renderBoard()'),
-    saved: (name) => JSON.parse(storage[`kanban.kanban.${name}.statusFilter`] || 'null'),
+    saved: () => JSON.parse(storage['kanban.kanban.statusFilter'] || 'null'),
   };
   return s;
 }
@@ -124,21 +124,19 @@ test('the section draws a pill per board status and Archive, in column order, wi
   assert.strictEqual(s.section.classList.contains('hidden'), false);
 });
 
-test('the Map, the Calendar and the Graph each show their own state, Archive on for the Map', async () => {
-  const map = await open({ view: 'map' });
-  assert.deepStrictEqual(map.pressed(), ['backlog', 'todo', 'doing', 'done', 'archive']);
-  const cal = await open({ view: 'calendar' });
-  assert.deepStrictEqual(cal.pressed(), ['backlog', 'todo', 'doing', 'done']);
-  const graph = await open({ view: 'graph' });
-  assert.deepStrictEqual(graph.pressed(), ['backlog', 'todo', 'doing', 'done']);
-  const own = await open({ view: 'gantt', stored: { 'kanban.kanban.gantt.statusFilter': JSON.stringify({ backlog: false, todo: true, doing: true, done: true, archive: true }) } });
+test('the Map, the Calendar and the Graph start with every status on and Archive off, as the Gantt does', async () => {
+  for (const view of ['map', 'calendar', 'graph']) {
+    const s = await open({ view });
+    assert.deepStrictEqual(s.pressed(), ['backlog', 'todo', 'doing', 'done'], view);
+  }
+  const own = await open({ view: 'gantt', stored: { 'kanban.kanban.statusFilter': JSON.stringify({ backlog: false, todo: true, doing: true, done: true, archive: true }) } });
   assert.deepStrictEqual(own.pressed(), ['todo', 'doing', 'done', 'archive']);
 });
 
-test("a tap switches that status in the view, as the view's own pill does", async () => {
+test("a tap switches that status in the view", async () => {
   const s = await open({ view: 'gantt' });
   s.tap('done');
-  assert.strictEqual(s.saved('gantt').done, false);
+  assert.strictEqual(s.saved().done, false);
   assert.deepStrictEqual(s.pressed(), ['backlog', 'todo', 'doing']);
   s.tap('done');
   assert.deepStrictEqual(s.pressed(), ['backlog', 'todo', 'doing', 'done']);
@@ -152,13 +150,15 @@ test("a right-click solos the status and stops the browser's menu; again on the 
   assert.deepStrictEqual(s.pressed(), ['backlog', 'todo', 'doing', 'done', 'archive']);
 });
 
-test("a tap in the Graph and in the Map reaches that view's own filter", async () => {
+test('a tap in the Graph and in the Map reaches the one shared filter', async () => {
   const graph = await open({ view: 'graph' });
   graph.tap('todo');
   assert.deepStrictEqual(graph.pressed(), ['backlog', 'doing', 'done']);
   const map = await open({ view: 'map' });
   map.tap('archive');
-  assert.strictEqual(map.saved('map').archive, false);
+  assert.strictEqual(map.saved().archive, true);
+  map.page.run("viewMode = 'gantt'; renderBoard()");
+  assert.deepStrictEqual(map.pressed(), ['backlog', 'todo', 'doing', 'done', 'archive'], 'the Gantt shows the Map\'s change');
 });
 
 test('with every status off in the Gantt the section still holds every pill, and a tap brings cards back', async () => {
@@ -189,7 +189,7 @@ test('the section follows the view: hidden on the Board, shown again in a view, 
   assert.strictEqual(s.section.classList.contains('hidden'), true);
   s.page.run("viewMode = 'map'; renderBoard()");
   assert.strictEqual(s.section.classList.contains('hidden'), false);
-  assert.deepStrictEqual(s.pressed(), ['backlog', 'todo', 'doing', 'done', 'archive']);
+  assert.deepStrictEqual(s.pressed(), ['backlog', 'todo', 'doing', 'done']);
   s.page.run("viewMode = 'gantt'; renderBoard()");
   assert.deepStrictEqual(s.pressed(), ['backlog', 'todo', 'doing', 'done']);
   s.page.run("viewMode = 'board'; renderBoard()");
@@ -242,7 +242,7 @@ const chip = (s) => {
 
 test('closed, the search chip counts the statuses switched off in the view and names them, so a hidden status is never invisible', async () => {
   const s = await open({ view: 'gantt' });
-  assert.deepStrictEqual(chip(s), { hidden: true, text: '', name: '' }, 'every status on: no chip (the Gantt starts with Archive off, its default)');
+  assert.deepStrictEqual(chip(s), { hidden: true, text: '', name: '' }, 'every status on: no chip (Archive starts off)');
   s.tap('done');
   assert.deepStrictEqual(chip(s), { hidden: false, text: '1', name: '1 on: done hidden' });
   s.tap('todo');
@@ -252,19 +252,20 @@ test('closed, the search chip counts the statuses switched off in the view and n
   assert.strictEqual(chip(s).hidden, true, 'every status back on, no chip');
 });
 
-test('the chip reads the registry, so the Map counts Archive when it is switched off and the Calendar and the Graph do not', async () => {
-  const map = await open({ view: 'map' });
-  assert.strictEqual(chip(map).hidden, true, 'the Map starts with Archive on');
-  map.tap('archive');
-  assert.deepStrictEqual(chip(map), { hidden: false, text: '1', name: '1 on: archive hidden' });
-  const cal = await open({ view: 'calendar' });
-  assert.strictEqual(chip(cal).hidden, true);
-  cal.tap('doing');
-  assert.strictEqual(chip(cal).text, '1');
+test('the chip never counts Archive: it starts off in every view, and a status off counts in every view', async () => {
+  for (const view of ['map', 'calendar', 'graph']) {
+    const s = await open({ view });
+    assert.strictEqual(chip(s).hidden, true, `${view} starts at its defaults`);
+    s.tap('archive');
+    assert.strictEqual(chip(s).hidden, true, 'Archive on is not a hidden status');
+    s.tap('archive');
+    s.tap('doing');
+    assert.strictEqual(chip(s).text, '1');
+  }
 });
 
 test('a status switched off in the view shows on the chip after a reload, and the Board, which has no status pills, counts none', async () => {
-  const stored = { 'kanban.kanban.gantt.statusFilter': JSON.stringify({ backlog: false, todo: true, doing: true, done: true, archive: false }) };
+  const stored = { 'kanban.kanban.statusFilter': JSON.stringify({ backlog: false, todo: true, doing: true, done: true, archive: false }) };
   const gantt = await open({ view: 'gantt', stored });
   assert.deepStrictEqual(chip(gantt), { hidden: false, text: '1', name: '1 on: backlog hidden' });
   const board = await open({ view: 'board', stored });
@@ -369,7 +370,7 @@ test('the Gantt draws the card archived in the page only while the Archive pill 
 });
 
 test("the pill's saved on stays in force behind the disabled pill and shows pressed once a card is archived", async () => {
-  const stored = { 'kanban.kanban.gantt.statusFilter': JSON.stringify({ backlog: true, todo: true, doing: true, done: true, archive: true }) };
+  const stored = { 'kanban.kanban.statusFilter': JSON.stringify({ backlog: true, todo: true, doing: true, done: true, archive: true }) };
   const s = await open({ view: 'gantt', stored, board: noArchiveBoard() });
   assert.strictEqual(s.pill('archive').attrs['aria-disabled'], 'true');
   archiveOne(s);

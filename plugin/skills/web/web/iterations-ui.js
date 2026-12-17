@@ -9,11 +9,11 @@
 // intersection the status pills use (withIterationCut); it never writes the box and never changes a
 // group. The pick is kept in this browser only (localStorage), not in the board, together with
 // the iteration that was running when it was made: once that one has ended the pick yields to the
-// running iteration. The Calendar shades the picked iteration's days and moves to its first day
-// when the person picks it, never when the page loads or the board refreshes.
+// running iteration. The Calendar shades the picked iteration's days and moves to its first day,
+// and the Time view's range moves to its days, when the person picks it, never when the page loads or the board refreshes.
 //
 // This script reads app.js's and the other page scripts' globals at the moment it runs, never when it
-// loads: $, state, storageKey, localTodayStr, renderBoard, calendarAnchorTo, intersectVisibleIds,
+// loads: $, state, storageKey, localTodayStr, renderBoard, calendarAnchorTo, timeFollowIteration, intersectVisibleIds,
 // openGroupForm, groupsList, and iterations.js's functions.
 
 // choice: undefined = not read yet (app.js drops it on a board rename), null = none kept, else { pick, under }.
@@ -119,6 +119,7 @@ window.addEventListener('DOMContentLoaded', () => {
     iterationSaveChoice(value);
     const span = iterationSpan(iterationList(groupsList()).find((g) => g.id === value));
     if (span) calendarAnchorTo(span.start);
+    timeFollowIteration(value);
     renderBoard();
     moveViewToNearestMatch();
   });

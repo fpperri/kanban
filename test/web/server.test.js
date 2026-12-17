@@ -1817,7 +1817,7 @@ test('the map graph and No relations sections are each collapsible, state persis
   await withServer(dir, async (base) => {
     const js = await (await fetch(`${base}/app.js`)).text();
     // Persisted state: same memoize-once-mutate-in-place + storageKey discipline
-    // as loadMapStatusFilter/saveMapStatusFilter.
+    // as loadStatusFilter/saveStatusFilter.
     const load = js.match(/function loadMapSectionsCollapsed\([\s\S]*?\n\}/);
     assert.ok(load, 'loadMapSectionsCollapsed found in app.js');
     assert.match(load[0], /storageKey\(state\.projectName, 'map\.sections\.collapsed'\)/,
@@ -1929,45 +1929,26 @@ test('renderMapView composes search and status filter through intersectVisibleId
   });
 });
 
-// --- gantt gets the map's status-filter pill row — SHARED
-// mechanism (one builder both views call, comma-joined CSS), own persisted
-// state, composes with search by the same intersection rule. The row
-// carries an Archive pill —
-// see the mergeGanttStatusFilter/boardColumnIds assertions below — default
-// OFF so the base gantt view stays live-only.
+// --- one status filter for every view with pills: one persisted set, the Archive pill off to start.
 
-test('gantt status filter: own persisted state, statuses + Archive (default OFF via its own merge helper)', async () => {
+test('status filter: one persisted set, statuses + Archive, started by the pure startStatusFilter', async () => {
   const dir = tmpBoard();
   await withServer(dir, async (base) => {
     const js = await (await fetch(`${base}/app.js`)).text();
-    const load = js.match(/function loadGanttStatusFilter\([\s\S]*?\n\}/);
-    assert.ok(load, 'loadGanttStatusFilter found in app.js');
-    assert.match(load[0], /storageKey\(state\.projectName, 'gantt\.statusFilter'\)/, 'own feature key, namespaced per board like every other persisted view preference');
-    // mergeMapStatusFilter would default the Archive key
-    // to true (the map's Archive pill has always been ON by default) — the
-    // gantt needs its OWN default-shape merge helper so Archive defaults OFF
-    // instead, keeping the base gantt view live-only.
-    assert.match(load[0], /mergeGanttStatusFilter\(saved, boardColumnIds\(\)\)/,
-      'merges against the FULL column id list (statuses + Archive) via the gantt\'s own archive-off-by-default helper, not the map\'s all-on one');
-    const save = js.match(/function saveGanttStatusFilter\([\s\S]*?\n\}/);
-    assert.ok(save, 'saveGanttStatusFilter found in app.js');
-    const toggle = js.match(/function toggleGanttStatusFilter\([\s\S]*?\n\}/);
-    assert.ok(toggle, 'toggleGanttStatusFilter found in app.js');
+    const load = js.match(/function loadStatusFilter\([\s\S]*?\n\}/);
+    assert.ok(load, 'loadStatusFilter found in app.js');
+    assert.match(load[0], /storageKey\(state\.projectName, 'statusFilter'\)/, 'one feature key, namespaced per board');
+    assert.match(load[0], /startStatusFilter\(saved, old, loadViewMode\(\), boardColumnIds\(\)\)/,
+      'the starting set is the pure choice, against the FULL column id list (statuses + Archive)');
+    const toggle = js.match(/function toggleStatusFilter\([\s\S]*?\n\}/);
+    assert.ok(toggle, 'toggleStatusFilter found in app.js');
+    assert.match(toggle[0], /saveStatusFilter\(\)/);
     assert.match(toggle[0], /renderBoard\(\)/, 'toggling re-renders like every other persisted toggle');
-    // A changed statuses list invalidates the gantt filter too, same as mapStatusFilter/collapsedColumns/columnSort.
     const applyStatuses = js.match(/function applyStatuses\([\s\S]*?\n\}/);
-    assert.match(applyStatuses[0], /ganttStatusFilter = null/, 'a changed column set re-merges the gantt filter, not just the map\'s');
-    // The gap guarded here: applyProjectName's own comment says a projectName change
-    // "invalidates all of them" (collapsedColumns/columnSort/modalFullscreen/
-    // viewMode/mapStatusFilter/calendarSubview/mapSectionsCollapsed) — but
-    // ganttStatusFilter, keyed the identical memoize-once-per-project way, was
-    // missing from that list. A pre-first-poll gantt toggle (or any render
-    // before applyProjectName ever ran) memoizes it under the default/old key,
-    // and applyStatuses' JSON-equal early return doesn't rescue a pure rename
-    // (same statuses list, different project) — only applyProjectName does.
+    assert.match(applyStatuses[0], /statusFilter = null/, 'a changed column set re-merges the filter');
     const applyProj = js.match(/function applyProjectName\([\s\S]*?\n\}/);
-    assert.match(applyProj[0], /ganttStatusFilter = null/,
-      'gantt.statusFilter re-merges on a projectName change too, same as mapStatusFilter/mapSectionsCollapsed');
+    assert.match(applyProj[0], /statusFilter = null/, 'a projectName change re-merges it too, as the other memos');
+    assert.doesNotMatch(js, /(map|gantt|calendar)StatusFilter\b/, 'no per-view set is left');
   });
 });
 
@@ -1999,7 +1980,7 @@ test('renderGanttView holds no status pill row and composes search+status by int
     // let an unrelated pill silently hide a group it doesn't represent.
     // ganttFilterVisibleIds is the gantt's own rule: no pill for a status
     // means that status is never governed by one.
-    assert.match(render[0], /ganttFilterVisibleIds\(state\.active, loadGanttStatusFilter\(\), boardStatuses\(\)\)/,
+    assert.match(render[0], /ganttFilterVisibleIds\(state\.active, loadStatusFilter\(\), boardStatuses\(\)\)/,
       'status filter produces its visible-id set via the gantt\'s own pure helper (not the map\'s catch-all-first-column one), scoped to live cards');
     assert.doesNotMatch(render[0], /mapFilterVisibleIds\(/,
       'the map\'s catch-all-first-column mapping is gone from the gantt — it disagreed with ganttGroups\' raw-status grouping');
@@ -2029,7 +2010,7 @@ test('renderGanttView appends an Archive group AFTER the live status groups, onl
     // Explicit `=== true`, not `!== false`: the pill's OWN default is OFF
     // (unlike every live-status pill), so a missing/stale/false value must
     // never render archived rows.
-    assert.match(render[0], /archiveOn\s*=\s*loadGanttStatusFilter\(\)\.archive === true/,
+    assert.match(render[0], /archiveOn\s*=\s*loadStatusFilter\(\)\.archive === true/,
       'the Archive pill\'s own boolean decides whether archived cards render at all — default/stale/false never renders them');
     assert.match(render[0], /ganttArchiveGroup\(/, 'the archive group is built via the pure gantt-model helper, not reimplemented inline');
     const groupsIdx = render[0].indexOf('ganttGroups(cards, boardStatuses())');
@@ -2167,8 +2148,8 @@ test('the Gantt wires no pill click or contextmenu branch', async () => {
   const dir = tmpBoard();
   await withServer(dir, async (base) => {
     const js = await (await fetch(`${base}/app.js`)).text();
-    assert.doesNotMatch(js, /gantt-filter-toggle|toggleGanttStatusFilter\(filterBtn|soloGanttStatusFilter\(filterBtn/);
-    assert.match(js, /function toggleGanttStatusFilter\(/, 'the Statuses section still toggles the same stored filter');
+    assert.doesNotMatch(js, /gantt-filter-toggle|toggleStatusFilter\(filterBtn|soloStatusPill\(filterBtn/);
+    assert.match(js, /function toggleStatusFilter\(/, 'the Statuses section still toggles the same stored filter');
   });
 });
 
@@ -2180,44 +2161,18 @@ test('the Gantt wires no pill click or contextmenu branch', async () => {
 // gantt view": the calendar
 // gets an Archive pill too, default OFF, same shape as the gantt's.
 
-test('calendar status filter: own persisted state, statuses + Archive (default OFF via its own merge helper)', async () => {
-  const dir = tmpBoard();
-  await withServer(dir, async (base) => {
-    const js = await (await fetch(`${base}/app.js`)).text();
-    const load = js.match(/function loadCalendarStatusFilter\([\s\S]*?\n\}/);
-    assert.ok(load, 'loadCalendarStatusFilter found in app.js');
-    assert.match(load[0], /storageKey\(state\.projectName, 'calendar\.statusFilter'\)/, 'own feature key, namespaced per board like every other persisted view preference');
-    assert.match(load[0], /mergeGanttStatusFilter\(saved, boardColumnIds\(\)\)/, 'reuses the gantt\'s own archive-off-by-default merge helper, against statuses + archive (boardColumnIds, not boardStatuses)');
-    const save = js.match(/function saveCalendarStatusFilter\([\s\S]*?\n\}/);
-    assert.ok(save, 'saveCalendarStatusFilter found in app.js');
-    const toggle = js.match(/function toggleCalendarStatusFilter\([\s\S]*?\n\}/);
-    assert.ok(toggle, 'toggleCalendarStatusFilter found in app.js');
-    assert.match(toggle[0], /renderBoard\(\)/, 'toggling re-renders like every other persisted toggle');
-    const solo = js.match(/function soloCalendarStatusFilter\([\s\S]*?\n\}/);
-    assert.ok(solo, 'soloCalendarStatusFilter found in app.js');
-    assert.match(solo[0], /boardColumnIds\(\)/, 'the solo id list includes Archive too, so soloing Archive shows archived cards only');
-    // A changed statuses list invalidates the calendar filter too, same as mapStatusFilter/ganttStatusFilter.
-    const applyStatuses = js.match(/function applyStatuses\([\s\S]*?\n\}/);
-    assert.match(applyStatuses[0], /calendarStatusFilter = null/, 'a changed column set re-merges the calendar filter too');
-    // projectName invalidation, same precedent as ganttStatusFilter.
-    const applyProj = js.match(/function applyProjectName\([\s\S]*?\n\}/);
-    assert.match(applyProj[0], /calendarStatusFilter = null/,
-      'calendar.statusFilter re-merges on a projectName change too, same as mapStatusFilter/ganttStatusFilter');
-  });
-});
-
 test('the calendar month grid AND the sub-month time grid both append search-filtered archived cards only while the Archive pill is on', async () => {
   const dir = tmpBoard();
   await withServer(dir, async (base) => {
     const js = await (await fetch(`${base}/app.js`)).text();
     const month = js.match(/function renderCalendarMonthGrid\([\s\S]*?\n\}/);
     assert.ok(month, 'renderCalendarMonthGrid found in app.js');
-    assert.match(month[0], /loadCalendarStatusFilter\(\)\.archive === true/, 'the Archive pill\'s OWN boolean gates inclusion — a missing/stale/false value must never render archived chips');
+    assert.match(month[0], /loadStatusFilter\(\)\.archive === true/, 'the Archive pill\'s OWN boolean gates inclusion — a missing/stale/false value must never render archived chips');
     assert.match(month[0], /state\.archived\.filter\(\(c\) => searchIds\.has\(c\.id\)\)/, 'archived cards still respect the live search box');
     assert.match(month[0], /const searchIds = withIterationCut\(currentSearchMatch\(\)\.ids\);/, 'the search pool spans live + archived unconditionally, same as the gantt: the shared match result is made over the whole board, cut to the picked iteration');
     const timegrid = js.match(/function renderCalendarTimeGrid\([\s\S]*?\n\}/);
     assert.ok(timegrid, 'renderCalendarTimeGrid found in app.js');
-    assert.match(timegrid[0], /loadCalendarStatusFilter\(\)\.archive === true/, 'the #58 sub-month grid gates archived inclusion the same way as the month grid');
+    assert.match(timegrid[0], /loadStatusFilter\(\)\.archive === true/, 'the #58 sub-month grid gates archived inclusion the same way as the month grid');
     assert.match(timegrid[0], /state\.archived\.filter\(\(c\) => searchIds\.has\(c\.id\)\)/, 'same search-respecting archived concat as the month grid');
   });
 });
@@ -2239,12 +2194,12 @@ test('the calendar month grid AND the sub-month time grid both compose search+st
     const js = await (await fetch(`${base}/app.js`)).text();
     const month = js.match(/function renderCalendarMonthGrid\([\s\S]*?\n\}/);
     assert.ok(month, 'renderCalendarMonthGrid found in app.js');
-    assert.match(month[0], /ganttFilterVisibleIds\(state\.active, loadCalendarStatusFilter\(\), boardStatuses\(\)\)/,
+    assert.match(month[0], /ganttFilterVisibleIds\(state\.active, loadStatusFilter\(\), boardStatuses\(\)\)/,
       'the month grid derives its status-visible-ids via the same no-column-bucketing rule the gantt uses — the calendar doesn\'t bucket cards into board columns either, so an unlisted status must stay ungoverned rather than folding into the first column\'s pill');
     assert.match(month[0], /intersectVisibleIds\(searchIds, statusIds\)/, 'search and status filter meet in the pure helper — never a union, never one side dropped');
     const timegrid = js.match(/function renderCalendarTimeGrid\([\s\S]*?\n\}/);
     assert.ok(timegrid, 'renderCalendarTimeGrid found in app.js');
-    assert.match(timegrid[0], /ganttFilterVisibleIds\(state\.active, loadCalendarStatusFilter\(\), boardStatuses\(\)\)/,
+    assert.match(timegrid[0], /ganttFilterVisibleIds\(state\.active, loadStatusFilter\(\), boardStatuses\(\)\)/,
       'the #58 week/3-day/day sub-views share the exact same status-filter composition as the month grid — filtered chips drop from the all-day band AND the time grid alike');
     assert.match(timegrid[0], /intersectVisibleIds\(searchIds, statusIds\)/, 'same intersection rule applies to the time grid');
   });
@@ -2254,8 +2209,8 @@ test('the Calendar wires no pill click or contextmenu branch', async () => {
   const dir = tmpBoard();
   await withServer(dir, async (base) => {
     const js = await (await fetch(`${base}/app.js`)).text();
-    assert.doesNotMatch(js, /calendar-filter-toggle|toggleCalendarStatusFilter\(filterBtn|soloCalendarStatusFilter\(filterBtn/);
-    assert.match(js, /function toggleCalendarStatusFilter\(/, 'the Statuses section still toggles the same stored filter');
+    assert.doesNotMatch(js, /calendar-filter-toggle|toggleStatusFilter\(filterBtn|soloStatusPill\(filterBtn/);
+    assert.match(js, /function toggleStatusFilter\(/, 'the Statuses section still toggles the same stored filter');
   });
 });
 
@@ -2264,33 +2219,15 @@ test('the Calendar wires no pill click or contextmenu branch', async () => {
 // each view's solo*StatusFilter wrapper, its contextmenu wiring, and the
 // shared tooltip hint.
 
-test('soloMapStatusFilter/soloGanttStatusFilter/soloCalendarStatusFilter each feed the pure soloStatusFilter rule their own filter + id list, same shape as the toggle* wrappers', async () => {
+test('soloStatusPill feeds the pure soloStatusFilter rule the shared filter and the id list with Archive', async () => {
   const dir = tmpBoard();
   await withServer(dir, async (base) => {
     const js = await (await fetch(`${base}/app.js`)).text();
-    const soloMap = js.match(/function soloMapStatusFilter\([\s\S]*?\n\}/);
-    assert.ok(soloMap, 'soloMapStatusFilter found in app.js');
-    assert.match(soloMap[0], /soloStatusFilter\(filter, boardColumnIds\(\), col\)/, 'map solo uses the map\'s own column-id list (Archive included), same as toggleMapStatusFilter');
-    assert.match(soloMap[0], /saveMapStatusFilter\(\)/);
-    assert.match(soloMap[0], /renderBoard\(\)/);
-
-    const soloGantt = js.match(/function soloGanttStatusFilter\([\s\S]*?\n\}/);
-    assert.ok(soloGantt, 'soloGanttStatusFilter found in app.js');
-    // the gantt's own column-id list now includes Archive
-    // (boardColumnIds), same as the map's — soloing must cover the new pill
-    // too (soloing a status turns Archive off; soloing Archive shows
-    // archived only; right-click on the soloed Archive pill restores all).
-    assert.match(soloGantt[0], /soloStatusFilter\(filter, boardColumnIds\(\), col\)/, 'gantt solo now uses statuses + Archive, same list as toggleGanttStatusFilter');
-    assert.match(soloGantt[0], /saveGanttStatusFilter\(\)/);
-    assert.match(soloGantt[0], /renderBoard\(\)/);
-
-    const soloCal = js.match(/function soloCalendarStatusFilter\([\s\S]*?\n\}/);
-    assert.ok(soloCal, 'soloCalendarStatusFilter found in app.js');
-    // the calendar's own column-id list includes Archive too
-    // (boardColumnIds), same as the gantt's — soloing must cover it.
-    assert.match(soloCal[0], /soloStatusFilter\(filter, boardColumnIds\(\), col\)/, 'calendar solo now uses statuses + Archive, same list as toggleCalendarStatusFilter');
-    assert.match(soloCal[0], /saveCalendarStatusFilter\(\)/);
-    assert.match(soloCal[0], /renderBoard\(\)/);
+    const solo = js.match(/function soloStatusPill\([\s\S]*?\n\}/);
+    assert.ok(solo, 'soloStatusPill found in app.js');
+    assert.match(solo[0], /soloStatusFilter\(filter, boardColumnIds\(\), col\)/, 'statuses + Archive, same list as toggleStatusFilter');
+    assert.match(solo[0], /saveStatusFilter\(\)/);
+    assert.match(solo[0], /renderBoard\(\)/);
   });
 });
 
@@ -2298,7 +2235,7 @@ test('no view wires a pill contextmenu branch: the Map, the Calendar and the Gan
   const dir = tmpBoard();
   await withServer(dir, async (base) => {
     const js = await (await fetch(`${base}/app.js`)).text();
-    assert.doesNotMatch(js, /soloMapStatusFilter\(filterBtn|soloCalendarStatusFilter\(filterBtn|soloGanttStatusFilter\(filterBtn/);
+    assert.doesNotMatch(js, /soloStatusPill\(filterBtn/);
     assert.doesNotMatch(js, /\$\('#map-view'\)\.addEventListener\('contextmenu'/, 'that listener existed only for the Map pills');
   });
 });

@@ -59,7 +59,7 @@ test('parseConfig tolerates missing sections: assignees only, nextId only, empty
   assert.strictEqual(onlyCounter.nextId, 5);
   assert.deepStrictEqual(onlyCounter.assignees, []);
 
-  assert.deepStrictEqual(cfg.parseConfig(''), { name: '', nextId: null, idDigits: 4, logbook: '', noteDuration: '', scratchpad: '', todos: '', groups: '', iterations: false, typesOn: true, snapshotQuery: '', snapshotArchive: false, prefixes: {}, prefixClashes: [], counters: {}, port: null, portInvalid: null, assignees: [], priorities: [], tags: [], statuses: [], hierarchy: [], types: [], pills: [], vars: {}, varNotices: [] });
+  assert.deepStrictEqual(cfg.parseConfig(''), { name: '', nextId: null, idDigits: 4, logbook: '', noteDuration: '', timeTracking: false, timeBy: '', timeMarks: [], timeFill: 'never', timeFillMode: 'after', workTime: false, scratchpad: '', todos: '', groups: '', iterations: false, typesOn: true, snapshotQuery: '', snapshotArchive: false, prefixes: {}, prefixClashes: [], counters: {}, port: null, portInvalid: null, assignees: [], priorities: [], tags: [], statuses: [], hierarchy: [], types: [], pills: [], vars: {}, varNotices: [] });
 });
 
 test('parseConfig skips assignee entries without a handle and non-numeric nextId', () => {
@@ -764,5 +764,45 @@ test('a noteDuration line is inserted below logbook, replaced in place and remov
   cfg.writeConfigLine(dir, 'noteDuration', '1h');
   assert.strictEqual(cfg.readConfig(dir).noteDuration, '1h');
   cfg.writeConfigLine(dir, 'noteDuration', null);
+  assert.strictEqual(fs.readFileSync(file, 'utf8'), raw);
+});
+
+test('parseConfig reads the six time lines, and a value that is none of what a line takes reads as absent', () => {
+  const full = cfg.parseConfig('timeTracking: true\ntimeBy: "@human"\ntimeMarks: ["@afk", "@hitl"]\ntimeFill: open\ntimeFillMode: both\nworkTime: true\n');
+  assert.strictEqual(full.timeTracking, true);
+  assert.strictEqual(full.timeBy, '@human');
+  assert.deepStrictEqual(full.timeMarks, ['@afk', '@hitl']);
+  assert.strictEqual(full.timeFill, 'open');
+  assert.strictEqual(full.timeFillMode, 'both');
+  assert.strictEqual(full.workTime, true);
+  const tolerant = cfg.parseConfig('timeTracking: true   # yes\ntimeBy: @human   # mine\ntimeMarks: [@afk]\ntimeFill: all\ntimeFillMode: before\n');
+  assert.strictEqual(tolerant.timeBy, '@human');
+  assert.deepStrictEqual(tolerant.timeMarks, ['@afk']);
+  assert.strictEqual(tolerant.timeFill, 'all');
+  assert.strictEqual(tolerant.timeFillMode, 'before');
+  for (const bad of ['timeTracking: yes', 'timeTracking: false', 'timeTracking:', 'timeTracking: True']) assert.strictEqual(cfg.parseConfig(`${bad}\n`).timeTracking, false, bad);
+  for (const bad of ['timeBy: human', 'timeBy: ""', 'timeBy: "@a b"', 'timeBy: [@a]', 'timeBy:', 'timeBy: @']) assert.strictEqual(cfg.parseConfig(`${bad}\n`).timeBy, '', bad);
+  for (const bad of ['timeMarks: @afk', 'timeMarks:', 'timeMarks: []', 'timeMarks: [afk]', 'timeMarks: {a: b}']) assert.deepStrictEqual(cfg.parseConfig(`${bad}\n`).timeMarks, [], bad);
+  assert.deepStrictEqual(cfg.parseConfig('timeMarks: [afk, "@a", "@a", "@b c", "@b"]\n').timeMarks, ['@a', '@b'], 'what is no handle is left out, a handle once');
+  for (const bad of ['timeFill: sometimes', 'timeFill: never', 'timeFill: OPEN', 'timeFill:']) assert.strictEqual(cfg.parseConfig(`${bad}\n`).timeFill, 'never', bad);
+  for (const bad of ['timeFillMode: sideways', 'timeFillMode: after', 'timeFillMode:']) assert.strictEqual(cfg.parseConfig(`${bad}\n`).timeFillMode, 'after', bad);
+  for (const bad of ['workTime: 1', 'workTime: false', 'workTime:']) assert.strictEqual(cfg.parseConfig(`${bad}\n`).workTime, false, bad);
+  const indented = cfg.parseConfig('assignees:\n  - handle: "@x"\n    timeTracking: true\n    timeFill: all\n');
+  assert.strictEqual(indented.timeTracking, false, 'an indented line is not the key');
+  assert.strictEqual(indented.timeFill, 'never');
+});
+
+test('the time lines go below noteDuration in the order the config documents, one line at a time, and nothing else moves', () => {
+  const dir = tmpBoard();
+  const file = path.join(dir, 'config.yaml');
+  const raw = '# mine\r\nname: plan\r\nlogbook: logbook   # notes\r\nnoteDuration: 15m\r\ngroups: .groups\r\n';
+  fs.writeFileSync(file, raw);
+  const put = (key, value) => cfg.writeConfigLine(dir, key, value, value === null ? null : cfg.keyBefore(fs.readFileSync(file, 'utf8'), key));
+  put('timeFill', 'all');
+  put('timeTracking', 'true');
+  put('workTime', 'true');
+  put('timeBy', '"@human"');
+  assert.strictEqual(fs.readFileSync(file, 'utf8'), '# mine\r\nname: plan\r\nlogbook: logbook   # notes\r\nnoteDuration: 15m\r\ntimeTracking: true\r\ntimeBy: "@human"\r\ntimeFill: all\r\nworkTime: true\r\ngroups: .groups\r\n');
+  for (const key of ['workTime', 'timeFill', 'timeBy', 'timeTracking']) put(key, null);
   assert.strictEqual(fs.readFileSync(file, 'utf8'), raw);
 });

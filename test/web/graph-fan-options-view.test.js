@@ -474,10 +474,10 @@ test('a card off leaves the selection too: a selection reaches only cards the Gr
 test('what a selection can reach is what the Graph draws, with a status pill hiding a status under off too', async () => {
   const s = await open({ stored: UNFOLDED });
   pressOption(s, 'unnested', 'off');
-  s.run("graphToggleFilter('done')");
+  s.run("toggleStatusFilter('done')");
   assert.deepStrictEqual(drawnIds(s), [1, 3, 4, 5, 6], 'card 2 is done, card 7 is off');
   assert.deepStrictEqual(shownIds(s), drawnIds(s));
-  s.run("graphToggleFilter('done')");
+  s.run("toggleStatusFilter('done')");
   assert.deepStrictEqual(shownIds(s), drawnIds(s));
   assert.deepStrictEqual(drawnIds(s), [1, 2, 3, 4, 5, 6]);
 });

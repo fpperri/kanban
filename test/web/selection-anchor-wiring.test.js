@@ -75,12 +75,15 @@ test('the Board shows the cards in its expanded columns: the Archive column when
   assert.deepStrictEqual(closed.ids(), [2, 8], 'card 5 is in the collapsed Doing column');
 });
 
-test('a view switch keeps the parts and the id set follows the view: the Map shows archived cards, the Board with its Archive column closed does not', async () => {
+test('a view switch keeps the parts and the id set follows the view: the Map shows archived cards once its Archive pill is on, the Board with its Archive column closed does not', async () => {
   const s = await open();
   s.select('cardPart(1)', "queryPart('tags:ui')");
   assert.deepStrictEqual(s.ids(), [1, 2, 5]);
   s.page.run("toggleView('map')");
+  assert.deepStrictEqual(s.ids(), [1, 2, 5]);
+  s.page.run("toggleStatusFilter('archive')");
   assert.deepStrictEqual(s.ids(), [1, 2, 5, 8]);
+  s.page.run("toggleStatusFilter('archive')");
   s.page.run("toggleView('map')");
   assert.deepStrictEqual(s.ids(), [1, 2, 5]);
   assert.deepStrictEqual(parts(s.selection()), [a(1), { kind: 'query', text: 'tags:ui' }], 'the parts were never touched');
@@ -97,10 +100,10 @@ test('a view switch keeps the same cards picked in the Graph on the Board', asyn
 // --- a status pill, the Archive pill or the search box takes a card out of the id set
 
 const FILTERS = {
-  map: { toggle: (col) => `toggleMapStatusFilter('${col}')`, archiveOnByDefault: true },
-  gantt: { toggle: (col) => `toggleGanttStatusFilter('${col}')`, archiveOnByDefault: false },
-  calendar: { toggle: (col) => `toggleCalendarStatusFilter('${col}')`, archiveOnByDefault: false },
-  graph: { toggle: (col) => `graphToggleFilter('${col}')`, archiveOnByDefault: false },
+  map: { toggle: (col) => `toggleStatusFilter('${col}')` },
+  gantt: { toggle: (col) => `toggleStatusFilter('${col}')` },
+  calendar: { toggle: (col) => `toggleStatusFilter('${col}')` },
+  graph: { toggle: (col) => `toggleStatusFilter('${col}')` },
 };
 
 for (const [view, f] of Object.entries(FILTERS)) {
@@ -117,9 +120,9 @@ for (const [view, f] of Object.entries(FILTERS)) {
   test(`${view}: the Archive pill decides whether an archived card can be in the id set`, async () => {
     const s = await open({ view });
     s.select('cardPart(1)', 'cardPart(8)');
-    assert.deepStrictEqual(s.ids(), f.archiveOnByDefault ? [1, 8] : [1]);
+    assert.deepStrictEqual(s.ids(), [1]);
     s.page.run(f.toggle('archive'));
-    assert.deepStrictEqual(s.ids(), f.archiveOnByDefault ? [1] : [1, 8]);
+    assert.deepStrictEqual(s.ids(), [1, 8]);
   });
 }
 

@@ -13,8 +13,14 @@
 //       duration: "45m"   # optional; a length of work (web/durations.js), with at a range
 //       by: "@human"      # an assignee handle
 //       note: two enum renames left
+//       audit: fine       # optional; what the Time view's Audit made of the note (below)
 //   ---
 //   free markdown, kept as written
+//
+// A note may carry `audit: ignored` (the Time view counts it as if it were not there) or `audit: fine` (its
+// warnings are dismissed, its hours count): no key, no judgement. Any other value is a key the web does not
+// know, kept as written and read as none. A change to the note's time, duration or day drops `audit: fine`
+// (the note is a different one to look at); `ignored` stays.
 //
 // The frontmatter reader of card-store reads one `key: value` per line and cannot hold
 // this list, so the day file has its own tolerant reader. A write changes only the
@@ -51,6 +57,7 @@ const FILE_RE = /^(\d{4})\.(\d{2})\.(\d{2})\.(?:([^.]+)\.)?logbook\.md$/;
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 const DEFAULT_AUTHOR = '@human';
 const MAX_NOTE = 20000;
+const AUDITS = ['ignored', 'fine'];
 
 // ---------- the folder and the names ----------
 
@@ -91,6 +98,12 @@ function checkDuration(duration) {
 function checkLength(minutes, at) {
   const problem = minutes === null ? '' : durationProblem(minutes, at);
   if (problem) throw new StatusError(problem, 400);
+}
+
+// The audit a PATCH sends: ignored, fine, or null to take the key away.
+function checkAudit(audit) {
+  if (audit === null || AUDITS.includes(audit)) return audit;
+  throw new StatusError('audit is ignored, fine or null.', 400);
 }
 
 function checkText(note) {
@@ -253,7 +266,7 @@ const KEY_LINE = /^( *)([\w-]+):(?:\s+(.*)|\s*)$/;
 function parseEntry(lines) {
   const dash = /^(\s*)-(\s*)(.*)$/.exec(lines[0]);
   const indent = dash[1].length;
-  const entry = { raw: lines, dirty: false, chunks: [], at: null, duration: null, by: '', note: '' };
+  const entry = { raw: lines, dirty: false, chunks: [], at: null, duration: null, by: '', note: '', audit: null };
   let keyCol = dash[3] === '' ? -1 : indent + 1 + dash[2].length;
   const sources = [];
   if (dash[3] !== '') sources.push(' '.repeat(keyCol) + dash[3]);
@@ -280,6 +293,10 @@ function parseEntry(lines) {
     else if (c.key === 'duration') lengths.push([c, value]);
     else if (c.key === 'by') entry.by = value;
     else if (c.key === 'note') entry.note = value;
+    else if (c.key === 'audit' && AUDITS.includes(value)) {
+      entry.audit = value;
+      c.known = true;
+    }
   }
   for (const [c, value] of lengths) readLength(entry, c, value); // once the time is known, whichever line came first
   return entry;
@@ -360,7 +377,7 @@ function inOrder(entries) {
 // A duration set replaces a `duration:` line that did not read as one.
 function renderEntry(e, indent, keyCol) {
   const pad = ' '.repeat(keyCol);
-  const chunks = e.chunks.filter((c) => !(c.key === 'duration' && (c.known || e.duration !== null)))
+  const chunks = e.chunks.filter((c) => !(c.key === 'duration' && (c.known || e.duration !== null)) && !(c.key === 'audit' && c.known))
     .map((c) => ({ key: c.key, lines: [pad + c.first, ...c.cont] }));
   const put = (key, lines) => {
     const i = chunks.findIndex((c) => c.key === key);
@@ -372,6 +389,7 @@ function renderEntry(e, indent, keyCol) {
   if (e.at) chunks.unshift({ key: 'at', lines: [`${pad}at: "${e.at}"`] });
   if (e.by) put('by', [`${pad}by: ${doubleQuote(e.by)}`]);
   put('note', noteLines(e.note, pad));
+  if (e.audit) put('audit', [`${pad}audit: ${e.audit}`]);
   const out = [];
   chunks.forEach((c, i) => {
     if (i === 0) out.push(`${' '.repeat(indent)}- ${c.lines[0].slice(keyCol)}`, ...c.lines.slice(1));
@@ -399,13 +417,13 @@ function hasOtherContent(model) {
   return model.head.slice(1).some((l) => l.trim() !== '') || model.rest.some((l, i) => i !== model.closeAt && l.trim() !== '');
 }
 
-function newEntry(at, by, note, chunks = [], duration = null) {
-  return { raw: null, dirty: true, chunks, at, duration, by, note };
+function newEntry(at, by, note, chunks = [], duration = null, audit = null) {
+  return { raw: null, dirty: true, chunks, at, duration, by, note, audit };
 }
 
 // A note as the board payload and the routes answer it: its duration in the written form, or null.
 function record(e, day, target, file, index) {
-  return { day, target, index, at: e.at, duration: e.duration === null ? null : formatDuration(e.duration), by: e.by, note: e.note, file };
+  return { day, target, index, at: e.at, duration: e.duration === null ? null : formatDuration(e.duration), by: e.by, note: e.note, audit: e.audit, file };
 }
 
 // ---------- reading ----------
@@ -522,7 +540,16 @@ function checkPatch(patch) {
     at: patch.at === undefined ? undefined : checkTime(patch.at),
     duration: patch.duration === undefined ? undefined : checkDuration(patch.duration),
     note: patch.note === undefined ? undefined : checkText(patch.note),
+    audit: patch.audit === undefined ? undefined : checkAudit(patch.audit),
   };
+}
+
+// The audit a note has after a PATCH: the one sent, else the one it had, except that `fine` does not survive
+// a change of the note's time, duration or day.
+function auditAfter(entry, { at, duration, audit }, dayChanged = false) {
+  if (audit !== undefined) return audit;
+  const changed = dayChanged || (at !== undefined && at !== entry.at) || (duration !== undefined && duration !== entry.duration);
+  return changed && entry.audit === 'fine' ? null : entry.audit;
 }
 
 // The rules are held only to a time or a duration the PATCH changes, so a note can always have its
@@ -540,10 +567,11 @@ function editNote(dir, ref, patch, hooks) {
   const where = fileOfRef(dir, ref);
   const day = checkPatchDay(patch.day);
   if (day !== undefined && day !== where.day) return moveNoteToDay(dir, ref, where, day, patch, hooks);
-  const { at, duration, note } = checkPatch(patch);
+  const { at, duration, note, audit } = checkPatch(patch);
   return withFile(where.file, hooks, (model) => {
     const entry = locate(model, ref);
     checkLengthIfChanged({ at, duration }, entry);
+    entry.audit = auditAfter(entry, { at, duration, audit });
     if (at !== undefined) entry.at = at;
     if (duration !== undefined) {
       entry.duration = duration;
@@ -560,7 +588,7 @@ function editNote(dir, ref, patch, hooks) {
 // leaves it twice, never lost. The file is made in the folder the note is in, or joins the one that
 // day already has.
 function moveNoteToDay(dir, ref, where, day, patch, hooks) {
-  const { at, duration, note } = checkPatch(patch);
+  const { at, duration, note, audit } = checkPatch(patch);
   const { value, digits } = mustLogbook(dir);
   const found = locate(parseDayFile(fs.readFileSync(where.file, 'utf8')), ref);
   const seen = { at: found.at, duration: found.duration, by: found.by, note: found.note };
@@ -575,7 +603,7 @@ function moveNoteToDay(dir, ref, where, day, patch, hooks) {
   const { folder, file: dest } = homeOf(dir, value, digits, day, where.target, here, here);
   const kept = withoutDurationLines(found.chunks.filter((c) => !['at', 'by', 'note'].includes(c.key)), duration);
   const made = withFile(dest, hooks, (model) => {
-    const entry = newEntry(next.at, found.by, next.note, kept, next.duration);
+    const entry = newEntry(next.at, found.by, next.note, kept, next.duration, auditAfter(found, { at, duration, audit }, true));
     model.entries.push(entry);
     return record(entry, day, where.target, refOf(folder.label, path.basename(dest)), indexOf(model, entry));
   });
@@ -611,7 +639,7 @@ function assignNote(dir, ref, to, hooks) {
   const stay = iter.folderOfAssigned(dir, value, here, target);
   const { folder, file: dest } = aimed ? { folder: aimed, file: fileToWrite(aimed.abs, digits, where.day, target) } : homeOf(dir, value, digits, where.day, target, stay, stay);
   const made = withFile(dest, hooks, (model) => {
-    const entry = newEntry(found.at, found.by, found.note, found.chunks.filter((c) => !['at', 'by', 'note'].includes(c.key)), found.duration);
+    const entry = newEntry(found.at, found.by, found.note, found.chunks.filter((c) => !['at', 'by', 'note'].includes(c.key)), found.duration, found.audit);
     model.entries.push(entry);
     return record(entry, where.day, target, refOf(folder.label, path.basename(dest)), indexOf(model, entry));
   });

@@ -2,7 +2,7 @@
 // The gear's sheet on the page (docs/adr/0017): its two sections, the layout (menu and page side by
 // side from 760 px, else one at a time with a back button), and the pages of This board that write
 // config.yaml through POST /api/config, one line at a time or one whole list at a time (docs/adr/0018):
-// Logbook, Groups (with the Iterations switch and the groups found), Types (the switch, the Hierarchy
+// Logbook, Groups (with the Iterations switch and the groups found), Time tracking, Types (the switch, the Hierarchy
 // and Other types areas, Found on cards), Prefixes (editable, with idDigits) and Counters (read only).
 // Each shows the path it reads, with a Copy button. The rules (layout, Esc, what a switch sends, the
 // lists a change writes, the warnings) are settings.js; the server (settings-store.js) judges every
@@ -131,6 +131,41 @@ function settingsSwitch(key, label, on, o = {}) {
   return item;
 }
 
+// One choice of a few, as a row of buttons like the switch's: the pressed one is the value, a click on
+// another sends it. `choices` are { value, label, line }; the pressed one's line is shown under the row.
+function settingsChoice(key, label, choices, current, o = {}) {
+  const id = `pf-${key}-choice`;
+  const seg = settingsEl('span', 'prefs-seg');
+  seg.setAttribute('role', 'group');
+  seg.setAttribute('aria-labelledby', id);
+  for (const c of choices) {
+    const b = settingsMark(settingsEl('button', 'prefs-opt', c.label));
+    b.type = 'button';
+    b.dataset.fk = `${key}:${c.value}`;
+    b.dataset.switch = key;
+    b.dataset.value = c.value;
+    b.setAttribute('aria-pressed', String(c.value === current));
+    if (o.disabled) b.disabled = true;
+    b.addEventListener('click', () => { if (c.value !== current) o.set(c.value); });
+    seg.append(b);
+  }
+  const label_ = settingsEl('span', 'prefs-label', label);
+  label_.id = id;
+  const item = settingsEl('div', 'prefs-item');
+  const row = settingsEl('div', 'prefs-row');
+  row.append(label_, seg);
+  item.append(row);
+  const chosen = choices.find((c) => c.value === current);
+  if (chosen) {
+    const line = settingsEl('p', 'prefs-hint', chosen.line);
+    line.dataset.note = `${key}-line`;
+    item.append(line);
+  }
+  const err = settingsError(key);
+  if (err) item.append(err);
+  return item;
+}
+
 // A field with a Save button. `save(text)` runs on Save or Enter. A refused value stays in the field.
 function settingsField(key, label, value, o = {}) {
   const item = settingsEl('div', 'prefs-item');
@@ -223,6 +258,58 @@ function settingsLogbookNodes() {
     hint: 'noteDuration: the duration a new note starts with in the write bar, like 5m, 15m or 1h. A duration typed or picked for one note wins, and an untimed note has none. Empty removes the line.',
     save: (text) => settingsSave('noteDuration', text, settingsNoteDurationProblem(text), settingsNoteDurationBody(text, state.settings.version)),
   }));
+  return nodes;
+}
+
+// ---------- the Time tracking page ----------
+//
+// The switch (off by default; it needs the logbook), and only while it is on the counting lines and the
+// Work time switch, then the empty place the hours editor is drawn into (work-time-ui.js fills it).
+// Each control is one line of config.yaml, saved at once through the same route as the other pages.
+function settingsTimeNodes() {
+  const st = state.settings;
+  const time = st.time;
+  const lock = st.lock || null;
+  const needs = settingsTimeSwitchBlock(st);
+  const save = (key, value) => settingsSend(settingsTimeBody(key, value, state.settings.version), key);
+  const nodes = [
+    settingsEl('p', 'prefs-hint', 'The Time view adds up the logbook\'s notes by card and day. Off, the Web looks as it did before: no Time view anywhere.'),
+  ];
+  if (needs && !time.on) {
+    const note = settingsEl('p', 'prefs-note', needs);
+    note.dataset.note = 'time-needs-logbook';
+    nodes.push(note);
+  }
+  nodes.push(settingsSwitch('timeTracking', 'Time tracking', time.on, {
+    disabled: lock ? 'Locked' : needs && !time.on ? needs : null,
+    hint: 'timeTracking: true. Off removes the line and the Time view goes away; the notes stay as they are.',
+    set: (on) => save('timeTracking', on),
+  }));
+  if (!time.on) return nodes;
+  const dead = !!lock;
+  nodes.push(settingsField('timeBy', 'Whose notes count', time.by, {
+    placeholder: '@human; empty = everyone',
+    disabled: dead,
+    hint: 'timeBy: one handle. Only notes written by it add hours; a note by anyone else is left out. Empty removes the line, and every note counts.',
+    save: (text) => settingsSave('timeBy', text, settingsTimeHandleProblem(text), settingsTimeBody('timeBy', text, state.settings.version)),
+  }));
+  nodes.push(settingsField('timeMarks', 'Handles that only mark the card', settingsTimeMarksText(time.marks), {
+    placeholder: '@afk, @hitl; empty = none',
+    disabled: dead,
+    hint: 'timeMarks: handles whose notes show which card was being worked on but add no hours of their own; their duration is ignored. Separate them with commas.',
+    save: (text) => settingsSave('timeMarks', text, settingsTimeMarksProblem(text), settingsTimeBody('timeMarks', text, state.settings.version)),
+  }));
+  nodes.push(settingsChoice('timeFill', 'Fill', SETTINGS_TIME_FILLS, time.fill, { disabled: dead, set: (v) => save('timeFill', v) }));
+  nodes.push(settingsChoice('timeFillMode', 'Fill mode', SETTINGS_TIME_MODES, time.mode, { disabled: dead, set: (v) => save('timeFillMode', v) }));
+  nodes.push(settingsSwitch('workTime', 'Work time', time.workTime, {
+    disabled: dead ? 'Locked' : null,
+    hint: 'workTime: true. Filling stops at the hours you work. Off removes the line, and only notes stop a fill.',
+    set: (on) => save('workTime', on),
+  }));
+  const editor = settingsEl('div', 'wt-editor');
+  editor.id = 'work-time-editor';
+  if (time.workTime && typeof workTimeEditorFill === 'function') workTimeEditorFill(editor);
+  nodes.push(editor);
   return nodes;
 }
 
@@ -803,6 +890,7 @@ function settingsCountersNodes() {
 const settingsBoardPages = [
   { id: 'logbook', title: 'Logbook', build: settingsLogbookNodes },
   { id: 'groups', title: 'Groups', build: settingsGroupsNodes },
+  { id: 'time', title: 'Time tracking', build: settingsTimeNodes },
   { id: 'types', title: 'Types', build: settingsTypesNodes },
   { id: 'prefixes', title: 'Prefixes', build: settingsPrefixesNodes },
   { id: 'counters', title: 'Counters', build: settingsCountersNodes },

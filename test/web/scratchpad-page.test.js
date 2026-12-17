@@ -40,13 +40,13 @@ test('the gear gains a Scratchpad page right after the Logbook\'s, through the h
   vm.createContext(sandbox);
   vm.runInContext(`${read('settings-ui.js')}\nthis.pages = settingsBoardPages;`, sandbox);
   vm.runInContext(ui, sandbox);
-  assert.deepStrictEqual(JSON.parse(JSON.stringify(sandbox.pages.map((p) => p.id))), ['logbook', 'scratchpad', 'groups', 'types', 'prefixes', 'counters', 'snapshot']);
+  assert.deepStrictEqual(JSON.parse(JSON.stringify(sandbox.pages.map((p) => p.id))), ['logbook', 'scratchpad', 'groups', 'time', 'types', 'prefixes', 'counters', 'snapshot']);
   assert.strictEqual(sandbox.pages[1].title, 'Scratchpad');
 });
 
 test('the page keeps what the board payload says in state.scratchpad, seeded null', () => {
   assert.match(appSrc, /state\.scratchpad = data\.scratchpad \|\| null;/);
-  assert.match(appSrc, /groups: null, scratchpad: null, iterations: false, settings: null, archiveHeld: null \};/);
+  assert.match(appSrc, /groups: null, scratchpad: null, iterations: false, settings: null, workTime: null, archiveHeld: null \};/);
 });
 
 test('the palette takes its tabs from noteTabs and draws the Scratchpad tab from scratchPanel', () => {

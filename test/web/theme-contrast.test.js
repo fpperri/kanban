@@ -540,11 +540,32 @@ function dimmers(rules) {
   return out;
 }
 
+// A tint is an empty layer behind its box: it holds no text, and the box's label and edge are outside it at full strength.
+const TINT_LAYERS = ['.tc-span::before', '.tc-span.tc-tied::before'];
+
+test('the tint layers are empty boxes behind their own element, none of them stale, and the filled block\'s edge is at full strength', () => {
+  assert.deepStrictEqual(dimmers(RULES).filter((s) => /^\.tc-/.test(s)), TINT_LAYERS);
+  const layer = RULES.find((r) => r.selectors.includes('.tc-span::before')).body;
+  assert.match(layer, /content: "";/);
+  assert.match(layer, /z-index: -1;/);
+  assert.match(RULES.find((r) => r.selectors.includes('.tc-span')).body, /border-left: 3px dashed var\(--c\);/);
+});
+
+test('the Time Calendar keeps its grounds: plain under today\'s fills and the usual time, full ink on a hovered note, an outline for the hovered quarter', () => {
+  const body = (sel) => RULES.filter((r) => r.selectors.includes(sel)).map((r) => r.body).join(' ');
+  assert.match(body('.tc-today .tc-span'), /background-color: var\(--paper\);/);
+  assert.match(body('.tc-ghost-time'), /background: var\(--paper\);/);
+  for (const state of [':hover', ':focus-visible']) {
+    for (const part of ['.tc-time', '.tc-len']) assert.match(body(`.tc-note${state} ${part}`), /color: var\(--ink\);/, `${state} ${part}`);
+  }
+  assert.match(body('.tc .cal-quarter-hover'), /background: none; box-shadow: inset 0 0 0 1px var\(--[a-z-]+\);/);
+});
+
 test('no rule dims live text or a resting mark with opacity, fill-opacity or stroke-opacity, the Graph\'s included', () => {
   // Disabled and dragging states are transient; the prompt-fallback titles are italic text on their own ground
   // (the Map's, the Calendar's and the board's alike).
   const NOT_TEXT = /:disabled|\.dragging|--prompt-fallback/;
-  const offenders = dimmers(RULES).filter((s) => !NOT_TEXT.test(s) && !(s in GRAPH_KEEPS));
+  const offenders = dimmers(RULES).filter((s) => !NOT_TEXT.test(s) && !(s in GRAPH_KEEPS) && !TINT_LAYERS.includes(s));
   assert.deepStrictEqual(offenders, []);
 });
 
@@ -624,6 +645,31 @@ function ratioOfColours(fg, bg) {
   const a = lum(over(fg, bg));
   const b = lum(bg);
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
+// Pointing at a filled block lights it, so the hovered quarter's outline is read on the lit tint as well as on the resting one.
+// Both opacities and the outline's colour come from app.css, so a stronger fill is measured here too.
+for (const [name, set] of [['light', LIGHT], ['dark', DARK]]) {
+  test(`${name}: the Time Calendar's hovered quarter clears ${UI}:1 on every card colour's fill, resting and lit, and on empty time`, () => {
+    const tok = tokenIn(declsFor('.tc .cal-quarter-hover')['box-shadow'], 'the hovered quarter\'s outline');
+    const outline = colourOf(set, tok);
+    const hues = Object.keys(set).filter((t) => /^--hash-[a-z]$/.test(t));
+    assert.strictEqual(hues.length, 8);
+    const under = (ground, what) => {
+      const r = ratioOfColours(outline, ground);
+      assert.ok(r >= UI, `${tok} on ${what} is ${r.toFixed(2)}:1, under ${UI}`);
+    };
+    for (const plain of ['--paper', '--raised']) {
+      const ground = colourOf(set, plain);
+      under(ground, plain);
+      for (const layer of TINT_LAYERS) {
+        const opacity = Number(declsFor(layer).opacity);
+        assert.ok(opacity > 0 && opacity < 1, `${layer} has no opacity to measure`);
+        for (const hue of hues) under(over([...colourOf(set, hue).slice(0, 3), opacity], ground), `${hue} at ${opacity} over ${plain}`);
+      }
+    }
+    under(over(colourOf(set, '--today-wash'), colourOf(set, '--paper')), 'today\'s column');
+  });
 }
 
 for (const [name, set] of [['light', LIGHT], ['dark', DARK]]) {

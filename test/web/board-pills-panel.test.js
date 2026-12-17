@@ -178,10 +178,10 @@ test('a status pill turned off lowers the counts of the board pills by the cards
   const s = await openPanelPage({ board: makeBoard(), view: 'map' });
   const count = (label) => Number(s.byLabel(label).children[1].textContent);
   assert.deepStrictEqual([count('next'), count('next-up'), count('grill')], [2, 2, 2]);
-  s.page.run("toggleMapStatusFilter('done')");
+  s.page.run("toggleStatusFilter('done')");
   assert.deepStrictEqual([count('next'), count('next-up')], [1, 1], 'card 6 is done');
   assert.deepStrictEqual([count('grill'), count('assignee:@human')], [2, 2], 'a pill with no done card is not lowered');
-  s.page.run("toggleMapStatusFilter('done')");
+  s.page.run("toggleStatusFilter('done')");
   assert.deepStrictEqual([count('next'), count('next-up'), count('grill')], [2, 2, 2]);
 });
 

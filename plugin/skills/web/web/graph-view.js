@@ -108,7 +108,6 @@ let graphLayoutKind = null;
 let graphDepsSwitch = null;
 let graphLanesSwitch = null;
 let graphParentsSwitch = null;
-let graphStatusFilter = null;
 let graphFanOptions = null;
 // Set when the option panel opened or closed: the next draw frames the cards again in the
 // width it left, unless the person has moved the view.
@@ -291,38 +290,6 @@ function graphInfoSet(on) {
   catch (e) { /* storage unavailable: the choice just won't persist this session */ }
 }
 
-function graphLoadFilter() {
-  if (graphStatusFilter) return graphStatusFilter;
-  let saved = null;
-  try {
-    const raw = localStorage.getItem(storageKey(state.projectName, 'graph.statusFilter'));
-    if (raw) saved = JSON.parse(raw);
-  } catch (e) { saved = null; }
-  graphStatusFilter = mergeGanttStatusFilter(saved, boardColumnIds());
-  return graphStatusFilter;
-}
-
-function graphSaveFilter() {
-  try { localStorage.setItem(storageKey(state.projectName, 'graph.statusFilter'), JSON.stringify(graphStatusFilter)); }
-  catch (e) { /* storage unavailable — the filter just won't persist this session */ }
-}
-
-function graphToggleFilter(col) {
-  const filter = graphLoadFilter();
-  if (!Object.prototype.hasOwnProperty.call(filter, col)) return;
-  filter[col] = !filter[col];
-  graphSaveFilter();
-  renderBoard(); // a status pill changes the cards the selection can reach, as in the other views
-}
-
-function graphSoloFilter(col) {
-  const filter = graphLoadFilter();
-  if (!Object.prototype.hasOwnProperty.call(filter, col)) return;
-  Object.assign(filter, soloStatusFilter(filter, boardColumnIds(), col));
-  graphSaveFilter();
-  renderBoard();
-}
-
 // The fan's options: one browser choice for the board,
 // merged with the defaults when read, so a value this version does not offer, or storage
 // that refuses, reads as the default (graph-model.js).
@@ -375,7 +342,6 @@ function resetGraphViewState() {
   graphDepsSwitch = null;
   graphLanesSwitch = null;
   graphParentsSwitch = null;
-  graphStatusFilter = null;
   graphFanOptions = null;
   graphRefitNext = false;
   graphViews.clear();
@@ -1131,7 +1097,7 @@ function renderGraphView() {
   graphRefitNext = false;
   try {
     kind = graphLoadLayout();
-    filter = graphLoadFilter();
+    filter = loadStatusFilter();
     fanOptions = kind === 'hierarchy' ? graphLoadOptions() : null;
     const pool = state.active.concat(state.archived);
     const visibleIds = graphVisibleIds(pool, currentGraphQueryEffect().visibleIds, filter, boardStatuses());

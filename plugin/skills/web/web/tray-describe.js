@@ -57,6 +57,14 @@ const trayDescribeModule = (() => {
     return `, now ${day} ${when}`;
   }
 
+  // A note's Audit, in the words the Time view's Audit uses: what it was set to, and in a longer edit what was added.
+  const AUDIT_WORDS = {
+    ignored: (where) => `set a note ${where} not to count`,
+    fine: (where) => `marked a note ${where} as fine`,
+    null: (where) => `put back a note ${where}`,
+  };
+  const AUDIT_SUFFIX = { ignored: 'not to count', fine: 'marked as fine', null: 'put back' };
+
   const entry = (method, template, marker, pattern, words) => ({ key: `${method} ${template}`, method, marker, pattern, words });
   const at = (template) => new RegExp(`^${template.replace(/:id/g, '([^/]+)').replace(/\//g, '\\/')}$`);
 
@@ -85,8 +93,12 @@ const trayDescribeModule = (() => {
     }),
 
     entry('POST', '/api/notes', "method === 'POST' && p === '/api/notes')", at('/api/notes'), (m, body) => addedNote(body)),
-    entry('PATCH', '/api/notes', "method === 'PATCH' && p === '/api/notes'", at('/api/notes'),
-      (m, body) => `edited a note ${refTarget(body) ? `on ${refTarget(body)}` : `of ${(body.ref && body.ref.day) || 'the board'}`}${noteNow(body)}`),
+    entry('PATCH', '/api/notes', "method === 'PATCH' && p === '/api/notes'", at('/api/notes'), (m, body) => {
+      const where = refTarget(body) ? `on ${refTarget(body)}` : `of ${(body.ref && body.ref.day) || 'the board'}`;
+      const judged = 'audit' in body;
+      if (judged && Object.keys(body).every((k) => k === 'ref' || k === 'audit')) return AUDIT_WORDS[body.audit] ? AUDIT_WORDS[body.audit](where) : `changed the audit of a note ${where}`;
+      return `edited a note ${where}${noteNow(body)}${judged && AUDIT_SUFFIX[body.audit] ? ` (${AUDIT_SUFFIX[body.audit]})` : ''}`;
+    }),
     entry('DELETE', '/api/notes', "method === 'DELETE' && p === '/api/notes'", at('/api/notes'),
       (m, body) => `deleted a note ${refTarget(body) ? `on ${refTarget(body)}` : `of ${(body.ref && body.ref.day) || 'the board'}`}`),
     entry('POST', '/api/notes/assign', "method === 'POST' && p === '/api/notes/assign'", at('/api/notes/assign'),
@@ -113,6 +125,9 @@ const trayDescribeModule = (() => {
 
     entry('POST', '/api/config', "method === 'POST' && p === '/api/config'", at('/api/config'),
       (m, body) => `changed the setting ${body.key || body.block || 'of the board'} (a desk job)`),
+
+    entry('POST', '/api/work-time', "method === 'POST' && p === '/api/work-time'", at('/api/work-time'),
+      (m, body) => (typeof body.day === 'string' ? `changed the work time of ${body.day} (a desk job)` : 'changed the usual work time (a desk job)')),
 
     entry('POST', '/api/groups', "!gm[1] && method === 'POST'", at('/api/groups'),
       (m, body, rec) => (rec && rec.temp ? `created group ${rec.temp} ${quoted(body.name)}` : `created a group ${quoted(body.name)}`)),

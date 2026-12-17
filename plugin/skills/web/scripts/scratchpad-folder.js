@@ -28,7 +28,7 @@ const sp = require('./scratchpad-store');
 const cs = require('./card-store');
 const crypto = require('crypto');
 const { within, real, TYPES } = require('./card-images');
-const { StatusError, versionOf } = require('./store-common');
+const { StatusError, versionOf, replaceFile } = require('./store-common');
 
 const MAX_TEXT = sp.MAX_PAD; // in bytes, for a read and for what a save would write
 const UTF8 = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true });
@@ -294,7 +294,7 @@ function writeOver(abs, text) {
   const tmp = `${abs}.${process.pid}.${crypto.randomBytes(6).toString('hex')}.tmp`;
   try {
     fs.writeFileSync(tmp, text, { flag: 'wx' });
-    fs.renameSync(tmp, abs);
+    replaceFile(tmp, abs);
   } catch (e) {
     try { fs.unlinkSync(tmp); } catch (_) { /* never made, or already renamed */ }
     throw e;

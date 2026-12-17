@@ -78,7 +78,7 @@ function expected(view, match, archive) {
   const all = match === null ? everything : match;
   if (view === 'graph') return (archive ? everything : ACTIVE).slice().sort((a, b) => a - b);
   if (view === 'board') return all.slice().sort((a, b) => a - b);
-  if (view === 'map') return match === null ? null : match.slice().sort((a, b) => a - b);
+  if (view === 'map' && archive && match === null) return null;
   if (archive) return all.slice().sort((a, b) => a - b);
   return all.filter((id) => ACTIVE.includes(id)).sort((a, b) => a - b);
 }
@@ -88,9 +88,7 @@ async function openView(name, { archive = false } = {}) {
   const stored = { 'kanban.kanban.view.mode': v.mode, 'kanban.kanban.columns.collapsed': JSON.stringify({ archive: false }) };
   if (v.subview) stored['kanban.kanban.calendar.subview'] = v.subview;
   if (archive) {
-    stored['kanban.kanban.gantt.statusFilter'] = JSON.stringify({ archive: true });
-    stored['kanban.kanban.calendar.statusFilter'] = JSON.stringify({ archive: true });
-    stored['kanban.kanban.graph.statusFilter'] = JSON.stringify({ archive: true });
+    stored['kanban.kanban.statusFilter'] = JSON.stringify({ archive: true });
   }
   const page = await loadPage({ board: BOARD, stored }).start();
   assert.deepStrictEqual(page.failures.map((e) => e.message), [], 'the page starts without an error');
@@ -130,7 +128,7 @@ function shown(name, seen, archive) {
 const expectedGraphAll = (archive) => (archive ? ACTIVE.concat(BOARD.archived.map((c) => c.id)) : ACTIVE).sort((a, b) => a - b);
 
 for (const name of Object.keys(VIEWS)) {
-  for (const archive of name === 'board' || name === 'map' ? [false] : [false, true]) {
+  for (const archive of name === 'board' ? [false] : [false, true]) {
     const what = name === 'graph' ? 'keeps drawing every card, for a query with no slice: term' : 'shows, for each query, the cards it showed before';
     test(`${name}${archive ? ' with Archive on' : ''} ${what}`, async () => {
       const { page, seen } = await openView(name, { archive });

@@ -123,7 +123,9 @@ test('picking All cards or another iteration repaints the views, keeps the pick 
   page.run(`viewMode = 'board'`);
   assert.deepStrictEqual(sorted(page.run('viewCardIds(true)')), ['2', '5'], 'the Board shows its expanded columns: the Archive column, with member 9, is folded');
   page.run(`viewMode = 'map'`);
-  assert.deepStrictEqual(sorted(page.run('viewCardIds(true)')), ['2', '5', '9'], 'the Map reaches an archived member');
+  assert.deepStrictEqual(sorted(page.run('viewCardIds(true)')), ['2', '5'], 'the Map leaves the archive out to start');
+  page.run(`toggleStatusFilter('archive')`);
+  assert.deepStrictEqual(sorted(page.run('viewCardIds(true)')), ['2', '5', '9'], 'with the Archive pill on it reaches an archived member');
 });
 
 test('a pick kept in this browser wins over the running iteration, All cards included', async () => {

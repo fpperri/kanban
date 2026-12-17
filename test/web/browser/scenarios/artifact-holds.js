@@ -7,8 +7,7 @@
 // wide, with the words visible in the text (not in a title) and inside the screen. Each step waits on what the
 // page shows, never on a fixed sleep.
 //
-// Page globals this scenario reads (listed in test/web/browser-globals.test.js): setView, state, loadMapStatusFilter,
-// loadGanttStatusFilter, loadBoard.
+// Page globals this scenario reads (listed in test/web/browser-globals.test.js): setView, state, loadStatusFilter, loadBoard.
 
 const fs = require('fs');
 const os = require('os');
@@ -56,17 +55,17 @@ module.exports = {
       check('the Gantt draws its Archive pill', await waitFor(`!!${PILL}`, 6000));
       check('it says it is not in this page, in its text', await waitFor(`/not in this page/.test(${PILL_TEXT})`, 6000), await ev(PILL_TEXT));
       check('it is announced as disabled and not as pressed', await ev(`${PILL}.getAttribute('aria-disabled')==='true'&&!${PILL}.hasAttribute('aria-pressed')&&!${PILL}.classList.contains('off')`));
-      const before = await ev(`JSON.stringify(loadGanttStatusFilter())+${STORED}`);
+      const before = await ev(`JSON.stringify(loadStatusFilter())+${STORED}`);
       await ev(`${PILL}.click()`);
       await ev(`${PILL}.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}))`);
-      check('pressing it, or right-clicking it, changes neither the filter nor what is stored', (await ev(`JSON.stringify(loadGanttStatusFilter())+${STORED}`)) === before);
+      check('pressing it, or right-clicking it, changes neither the filter nor what is stored', (await ev(`JSON.stringify(loadStatusFilter())+${STORED}`)) === before);
       check('the other status pills carry no note', await ev(`[...document.querySelectorAll('#search-statuses .status-pill:not([data-col=archive])')].every((p)=>!p.querySelector('.pill-note').textContent&&!p.hasAttribute('aria-disabled'))`));
       await ev(`setView('map')`);
       check('the Map draws its Archive pill, which says it is not in this page', await waitFor(`!!${PILL}&&/not in this page/.test(${PILL_TEXT})`, 6000), await ev(PILL_TEXT));
-      const mapBefore = await ev(`JSON.stringify(loadMapStatusFilter())+${STORED}`);
+      const mapBefore = await ev(`JSON.stringify(loadStatusFilter())+${STORED}`);
       await ev(`${PILL}.click()`);
       await ev(`${PILL}.dispatchEvent(new MouseEvent('contextmenu',{bubbles:true,cancelable:true}))`);
-      check('pressing it in the Map changes neither the filter nor what is stored', (await ev(`JSON.stringify(loadMapStatusFilter())+${STORED}`)) === mapBefore);
+      check('pressing it in the Map changes neither the filter nor what is stored', (await ev(`JSON.stringify(loadStatusFilter())+${STORED}`)) === mapBefore);
       await ev(`setView('board')`);
       check('the collapsed Archive strip says it is not in this page, not a bare 0', await waitFor(STRIP('not in this page', 'not in this page'), 6000), await ev(`document.querySelector('${COL}').title+'|'+document.querySelector('${COL} .column-count').textContent`));
       await ev(`document.querySelector('#board .column[data-col=archive] .column-toggle').getAttribute('aria-expanded')==='false'&&document.querySelector('#board .column[data-col=archive] .column-toggle').click()`);
@@ -94,9 +93,9 @@ module.exports = {
       check('pressing it switches the archive on', await waitFor(`${PILL}.getAttribute('aria-pressed')==='true'`, 6000));
       await ev(`${PILL}.click()`);
       await ev(`setView('map')`);
-      check('the Map pill gives the count and shows the archive to start', await waitFor(`!!${PILL}&&/2 of 3/.test(${PILL_TEXT})&&${PILL}.getAttribute('aria-pressed')==='true'`, 6000), await ev(PILL_TEXT));
+      check('the Map pill gives the count and starts with the archive off, as the Gantt does', await waitFor(`!!${PILL}&&/2 of 3/.test(${PILL_TEXT})&&${PILL}.getAttribute('aria-pressed')==='false'`, 6000), await ev(PILL_TEXT));
       await ev(`${PILL}.click()`);
-      check('pressing it in the Map switches the archive off', await waitFor(`${PILL}.getAttribute('aria-pressed')==='false'`, 6000));
+      check('pressing it in the Map switches the archive on', await waitFor(`${PILL}.getAttribute('aria-pressed')==='true'`, 6000));
       await ev(`${PILL}.click()`);
       await ev(`setView('board')`);
       await ev(`document.querySelector('${COL} .column-toggle').getAttribute('aria-expanded')==='true'&&document.querySelector('${COL} .column-toggle').click()`);

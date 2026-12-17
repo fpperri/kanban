@@ -159,7 +159,7 @@ const typingAt = html.indexOf('<div id="search-typing"');
 const typing = html.slice(typingAt, html.indexOf('</div>', typingAt) + 6);
 const boxes = [...typing.matchAll(/<label[^>]*>\s*<input[^>]*>[^<]*<\/label>/g)].map((m) => m[0]);
 
-test('the Typing isolates section holds a labelled checkbox for each view, in the order of the views, the Graph last, under a fold control like the other sections', () => {
+test('the Typing isolates section holds a labelled checkbox for each view, in the order of the views, the Time view last, under a fold control like the other sections', () => {
   assert.ok(typingAt > html.indexOf('id="isolate-switch"'), 'it sits after the switch');
   const sectionAt = html.indexOf('<section id="search-typing-section"');
   assert.ok(sectionAt > html.indexOf('class="search-divider"') && sectionAt < typingAt, 'in a section of its own after the divider');
@@ -170,12 +170,12 @@ test('the Typing isolates section holds a labelled checkbox for each view, in th
   assert.match(fold, />Typing isolates<\/button>/);
   assert.strictEqual(attr(typing.match(/<div[^>]*>/)[0], 'role'), 'group');
   assert.strictEqual(attr(typing.match(/<div[^>]*>/)[0], 'aria-labelledby'), 'search-typing-fold');
-  assert.deepStrictEqual(boxes.map((b) => attr(b.match(/<input[^>]*>/)[0], 'data-typing-view')), ['board', 'calendar', 'gantt', 'map', 'graph']);
-  assert.deepStrictEqual(boxes.map((b) => b.replace(/<[^>]*>/g, '').trim()), ['Board', 'Calendar', 'Gantt', 'Map', 'Graph']);
+  assert.deepStrictEqual(boxes.map((b) => attr(b.match(/<input[^>]*>/)[0], 'data-typing-view')), ['board', 'calendar', 'gantt', 'map', 'graph', 'time']);
+  assert.deepStrictEqual(boxes.map((b) => b.replace(/<[^>]*>/g, '').trim()), ['Board', 'Calendar', 'Gantt', 'Map', 'Graph', 'Time']);
 });
 
 test('each checkbox is a checkbox that never clears a selection, holds no poll, and carries no style or handler', () => {
-  assert.strictEqual(boxes.length, 5);
+  assert.strictEqual(boxes.length, 6);
   for (const b of boxes) {
     const input = b.match(/<input[^>]*>/)[0];
     assert.strictEqual(attr(input, 'type'), 'checkbox');

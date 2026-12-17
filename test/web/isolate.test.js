@@ -1096,7 +1096,7 @@ test('the Typing isolates choice of a view is set by its checkbox, kept per boar
   assert.strictEqual(s.page.run("typingIsolatesIn('board')"), false);
   assert.strictEqual(s.page.run("typingIsolatesIn('graph')"), true);
   const kept = JSON.parse(s.kept['kanban.kanban.typing.isolates']);
-  assert.deepStrictEqual(kept, { board: false, map: true, calendar: true, gantt: true, graph: true });
+  assert.deepStrictEqual(kept, { board: false, map: true, calendar: true, gantt: true, graph: true, time: true });
   assert.strictEqual('typingIsolates' in JSON.parse(s.kept['kanban.kanban.prefs']), false, 'the choice has a key of its own and is not in the preferences entry');
   s.type('tags:ui');
   assert.strictEqual(s.isolate(), null, 'the Board now lights what is typed');

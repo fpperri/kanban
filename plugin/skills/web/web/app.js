@@ -1,5 +1,5 @@
 'use strict';
-const state = { active: [], archived: [], projectName: '', boardDir: '', notifications: [], priorities: [], tags: [], statuses: [], assignees: [], types: [], hierarchy: [], typesOn: true, pills: [], archivePackages: [], logbook: null, todos: null, groups: null, scratchpad: null, iterations: false, settings: null, archiveHeld: null }; // logbook seeded null (the board keeps none until a payload says so); hierarchy and pills seeded empty — slices, the tier fan and the pill row read them before the first /api/board response lands. assignees seeded empty — renderBoard's Assignee sort reads it before the first /api/board response lands. boardDir seeded empty — copyBoardPath toasts honestly on a pre-first-poll click.
+const state = { active: [], archived: [], projectName: '', boardDir: '', notifications: [], priorities: [], tags: [], statuses: [], assignees: [], types: [], hierarchy: [], typesOn: true, pills: [], archivePackages: [], logbook: null, todos: null, groups: null, scratchpad: null, iterations: false, settings: null, workTime: null, archiveHeld: null }; // logbook seeded null (the board keeps none until a payload says so); hierarchy and pills seeded empty — slices, the tier fan and the pill row read them before the first /api/board response lands. assignees seeded empty — renderBoard's Assignee sort reads it before the first /api/board response lands. boardDir seeded empty — copyBoardPath toasts honestly on a pre-first-poll click.
 
 const $ = (sel) => document.querySelector(sel);
 
@@ -26,9 +26,7 @@ function applyStatuses(list) {
   collapsedColumns = null;
   columnSort = null;
   columnSortPicks = null;
-  mapStatusFilter = null; // keyed by the same column set
-  ganttStatusFilter = null; // keyed by the LIVE statuses (no archive), same invalidation rule
-  calendarStatusFilter = null; // same LIVE-statuses key as the gantt's
+  statusFilter = null; // keyed by the same column set
   resetGraphViewState(); // the graph's per-board memos too
 }
 
@@ -181,154 +179,56 @@ function toggleColumnSortDirection(col) {
   pickSort(col, { field: current.field, direction: current.direction === 'asc' ? 'desc' : 'asc' });
 }
 
-// Which columns' cards the MAP shows — one toggle per column
-// (statuses in column order + archive, the location pseudo-column). Pure
-// rules (defaults/merge/card→toggle mapping) live in column-state.js; same
-// memoize-once-mutate-in-place discipline as collapsedColumns/columnSort
-// above, own feature key, so the choice survives every renderBoard() call
-// (manual, poll, drag, toggle, search) and page reloads, per board.
-let mapStatusFilter = null;
+// Which statuses the Map, the Gantt, the Calendar and the Graph show: one set for the board, one
+// toggle per status in column order plus the Archive pseudo-pill, every status on and Archive off to
+// start. The Board has no pills. Pure rules live in column-state.js; the memo is mutated in place so
+// the choice survives every renderBoard() call and page reloads, per board.
+let statusFilter = null;
 
-function loadMapStatusFilter() {
-  if (mapStatusFilter) return mapStatusFilter;
-  let saved = null;
+function readOldStatusFilter(view) {
   try {
-    const raw = localStorage.getItem(storageKey(state.projectName, 'map.statusFilter'));
-    if (raw) saved = JSON.parse(raw);
-  } catch (e) { saved = null; } // corrupt/inaccessible storage — fall back to all-ON
-  mapStatusFilter = mergeMapStatusFilter(saved, boardColumnIds()); // merge against the board's current column set, same as collapse/sort
-  return mapStatusFilter;
+    const raw = localStorage.getItem(storageKey(state.projectName, `${view}.statusFilter`));
+    return raw ? JSON.parse(raw) : null;
+  } catch (e) { return null; }
 }
 
-function saveMapStatusFilter() {
-  try { localStorage.setItem(storageKey(state.projectName, 'map.statusFilter'), JSON.stringify(mapStatusFilter)); }
-  catch (e) { /* storage unavailable/full — filter choice just won't persist this session */ }
-}
-
-function toggleMapStatusFilter(col) {
-  const filter = loadMapStatusFilter();
-  if (!(col in filter)) return; // stale data-col from a column set that just changed under the row — ignore
-  filter[col] = !filter[col];
-  saveMapStatusFilter();
-  renderBoard();
-}
-
-// Right-click SOLO — that pill on, every other off; right-click
-// again on an already-soloed pill restores all ON ("viceversa"). The pure
-// rule (soloStatusFilter, column-state.js) is shared by all three views;
-// this wrapper mirrors toggleMapStatusFilter's load/mutate-in-place/save/
-// render shape exactly.
-function soloMapStatusFilter(col) {
-  const filter = loadMapStatusFilter();
-  Object.assign(filter, soloStatusFilter(filter, boardColumnIds(), col));
-  saveMapStatusFilter();
-  renderBoard();
-}
-
-// Which statuses the GANTT shows — one toggle per board status in
-// column order, all ON by default, plus
-// an Archive pseudo-pill, same id list as the map's
-// row (boardColumnIds(): statuses + archive) — but DEFAULT OFF, unlike every
-// live status and unlike the map's own Archive pill (always ON — the
-// map has always included archived cards): the base gantt view must stay
-// exactly live-only until a human opts in. That one different default is why
-// this reuses mergeGanttStatusFilter (its own archive-off-by-default merge
-// helper, column-state.js) rather than the map's mergeMapStatusFilter, which
-// would default the archive key to true. Same memoize-once-mutate-in-place
-// discipline as mapStatusFilter above, so the choice survives every
-// renderGanttView() call (manual, poll, drag, toggle, search) and page
-// reloads, per board.
-let ganttStatusFilter = null;
-
-function loadGanttStatusFilter() {
-  if (ganttStatusFilter) return ganttStatusFilter;
+function loadStatusFilter() {
+  if (statusFilter) return statusFilter;
   let saved = null;
+  let old = null;
   try {
-    const raw = localStorage.getItem(storageKey(state.projectName, 'gantt.statusFilter'));
+    const raw = localStorage.getItem(storageKey(state.projectName, 'statusFilter'));
     if (raw) saved = JSON.parse(raw);
-  } catch (e) { saved = null; } // corrupt/inaccessible storage — fall back to defaults (archive OFF)
-  ganttStatusFilter = mergeGanttStatusFilter(saved, boardColumnIds()); // statuses + archive, archive-off-by-default merge — a stale saved value with no 'archive' key fills in OFF, never ON
-  return ganttStatusFilter;
+  } catch (e) { saved = null; } // corrupt/inaccessible storage: fall back to the defaults
+  if (!saved || typeof saved !== 'object') {
+    old = {};
+    for (const view of STATUS_FILTER_OLD_VIEWS) old[view] = readOldStatusFilter(view);
+  }
+  const start = startStatusFilter(saved, old, loadViewMode(), boardColumnIds());
+  statusFilter = start.filter;
+  if (start.fromOld) saveStatusFilter();
+  return statusFilter;
 }
 
-function saveGanttStatusFilter() {
-  try { localStorage.setItem(storageKey(state.projectName, 'gantt.statusFilter'), JSON.stringify(ganttStatusFilter)); }
-  catch (e) { /* storage unavailable/full — filter choice just won't persist this session */ }
+function saveStatusFilter() {
+  try { localStorage.setItem(storageKey(state.projectName, 'statusFilter'), JSON.stringify(statusFilter)); }
+  catch (e) { /* storage unavailable/full: the filter choice just won't persist this session */ }
 }
 
-function toggleGanttStatusFilter(col) {
-  const filter = loadGanttStatusFilter();
-  if (!(col in filter)) return; // stale data-col from a status list that just changed under the row — ignore
+function toggleStatusFilter(col) {
+  const filter = loadStatusFilter();
+  if (!(col in filter)) return; // stale data-col from a status list that just changed under the row: ignore
   filter[col] = !filter[col];
-  saveGanttStatusFilter();
+  saveStatusFilter();
   renderBoard();
 }
 
-// Right-click SOLO, gantt-scoped — same rule/shape as
-// soloMapStatusFilter above, own filter + id list. The id
-// list includes Archive (boardColumnIds), so soloing a status turns
-// Archive off too (every-other-off), soloing Archive shows archived cards
-// only, and right-clicking the already-soloed Archive pill restores all —
-// soloStatusFilter is fully generic over its id list.
-function soloGanttStatusFilter(col) {
-  const filter = loadGanttStatusFilter();
+// Right-click SOLO: that pill on, every other off; right-click again on the soloed pill restores
+// all. The pure rule is soloStatusFilter (column-state.js).
+function soloStatusPill(col) {
+  const filter = loadStatusFilter();
   Object.assign(filter, soloStatusFilter(filter, boardColumnIds(), col));
-  saveGanttStatusFilter();
-  renderBoard();
-}
-
-// Which LIVE statuses the CALENDAR shows — one toggle per board
-// status in column order, all ON by default, plus an Archive
-// pseudo-pill, same id list as the gantt's row (boardColumnIds(): statuses +
-// archive) and the same DEFAULT OFF as the gantt (not the map's always-ON):
-// the base calendar view must stay exactly live-only until a human opts in.
-// That default is why this reuses mergeGanttStatusFilter (its own
-// archive-off-by-default merge helper, column-state.js), not the map's
-// mergeMapStatusFilter (which would default the archive key to true). The
-// calendar doesn't bucket cards into board columns any more than the gantt
-// does (a chip renders off cardSchedule/dueMarker, not a column lookup), so
-// it reuses ganttFilterVisibleIds verbatim (see renderCalendarMonthGrid/
-// renderCalendarTimeGrid below) rather than growing a third near-identical
-// visible-ids helper. Same memoize-once-mutate-in-place discipline as
-// mapStatusFilter/ganttStatusFilter above, own feature key, so the choice
-// survives every renderCalendarView() call (manual, poll, drag, toggle,
-// search, sub-view switch) and page reloads, per board.
-let calendarStatusFilter = null;
-
-function loadCalendarStatusFilter() {
-  if (calendarStatusFilter) return calendarStatusFilter;
-  let saved = null;
-  try {
-    const raw = localStorage.getItem(storageKey(state.projectName, 'calendar.statusFilter'));
-    if (raw) saved = JSON.parse(raw);
-  } catch (e) { saved = null; } // corrupt/inaccessible storage — fall back to defaults (archive OFF)
-  calendarStatusFilter = mergeGanttStatusFilter(saved, boardColumnIds()); // statuses + archive, archive-off-by-default merge — a stale saved value with no 'archive' key fills in OFF, never ON
-  return calendarStatusFilter;
-}
-
-function saveCalendarStatusFilter() {
-  try { localStorage.setItem(storageKey(state.projectName, 'calendar.statusFilter'), JSON.stringify(calendarStatusFilter)); }
-  catch (e) { /* storage unavailable/full — filter choice just won't persist this session */ }
-}
-
-function toggleCalendarStatusFilter(col) {
-  const filter = loadCalendarStatusFilter();
-  if (!(col in filter)) return; // stale data-col from a status list that just changed under the row — ignore
-  filter[col] = !filter[col];
-  saveCalendarStatusFilter();
-  renderBoard();
-}
-
-// Right-click SOLO, calendar-scoped — same rule/shape as
-// soloGanttStatusFilter above. The id list is boardColumnIds()
-// (statuses + Archive), so soloing a status turns Archive off too, soloing
-// Archive shows archived cards only, and right-clicking the already-soloed
-// Archive pill restores all — soloStatusFilter is fully generic over
-// its id list.
-function soloCalendarStatusFilter(col) {
-  const filter = loadCalendarStatusFilter();
-  Object.assign(filter, soloStatusFilter(filter, boardColumnIds(), col));
-  saveCalendarStatusFilter();
+  saveStatusFilter();
   renderBoard();
 }
 
@@ -906,11 +806,11 @@ function viewCardIds(withSearch) {
   const mode = loadViewMode();
   let visible;
   if (mode === 'graph') {
-    visible = graphVisibleIds(pool, withSearch ? currentGraphQueryEffect().visibleIds : null, graphLoadFilter(), boardStatuses(), graphLeftOut(pool));
-  } else if (mode === 'map') {
-    visible = intersectVisibleIds(searchIds, mapFilterVisibleIds(pool, loadMapStatusFilter(), state.statuses));
+    visible = graphVisibleIds(pool, withSearch ? currentGraphQueryEffect().visibleIds : null, loadStatusFilter(), boardStatuses(), graphLeftOut(pool));
+  } else if (mode === 'map' || mode === 'time') {
+    visible = intersectVisibleIds(searchIds, mapFilterVisibleIds(pool, loadStatusFilter(), state.statuses));
   } else if (mode === 'gantt' || mode === 'calendar') {
-    const shown = viewShownCards(timelineViewInput(mode === 'gantt' ? loadGanttStatusFilter() : loadCalendarStatusFilter(), searchIds));
+    const shown = viewShownCards(timelineViewInput(loadStatusFilter(), searchIds));
     visible = new Set(shown.live.concat(shown.archived).filter(cardIsScheduled).map((c) => c.id));
   } else {
     const collapsed = onPhoneLayout() ? {} : loadCollapsedColumns(); // the phone Board draws a status collapsed on the desktop
@@ -957,13 +857,16 @@ function cardsBeforeSearch() {
 // view is active, with zero changes to any of them.
 let viewMode = null;
 
+// The Time view, while time tracking is off, is the Board: a saved or linked `time` falls back to it at
+// every read, and what is saved stays saved, so the view is back when the switch is turned on.
 function loadViewMode() {
-  if (viewMode) return viewMode;
-  let saved = null;
-  try { saved = localStorage.getItem(storageKey(state.projectName, 'view.mode')); }
-  catch (e) { saved = null; } // corrupt/inaccessible storage — fall back to board
-  viewMode = mergeViewMode(saved);
-  return viewMode;
+  if (!viewMode) {
+    let saved = null;
+    try { saved = localStorage.getItem(storageKey(state.projectName, 'view.mode')); }
+    catch (e) { saved = null; } // corrupt/inaccessible storage — fall back to board
+    viewMode = mergeViewMode(saved);
+  }
+  return viewMode === 'time' && !timeTrackingOn() ? 'board' : viewMode;
 }
 
 function saveViewMode() {
@@ -1178,7 +1081,7 @@ function openLeavesNote(cards, status) {
 // no redraw, and no jump of the Calendar or the Gantt to another date range.
 function setView(mode) {
   const from = loadViewMode();
-  const to = VIEW_TABLE.some((v) => v.id === mode) ? mode : 'board';
+  const to = viewsShown().some((v) => v.id === mode) ? mode : 'board';
   if (to === from) return;
   viewMode = to;
   saveViewMode();
@@ -1211,7 +1114,7 @@ function toggleView(mode) {
 // One mode→container map for everything that needs "which element hosts
 // this view" — applyViewMode's hide/show and visibleCardIds' range scope
 // — so a sixth view is one entry here, not two edits.
-const VIEW_CONTAINERS = { board: '#board', map: '#map-view', calendar: '#calendar-view', gantt: '#gantt-view', graph: '#graph-view' };
+const VIEW_CONTAINERS = { board: '#board', map: '#map-view', calendar: '#calendar-view', gantt: '#gantt-view', graph: '#graph-view', time: '#time-view' };
 
 // The views, in the order the header and the phone's view bar list them: id, the
 // button's word, the line icon (view-icons.js) it wears. The active view's button
@@ -1223,13 +1126,20 @@ const VIEW_TABLE = [
   { id: 'gantt', label: 'Gantt', icon: 'gantt' },
   { id: 'map', label: 'Map view', icon: 'map' },
   { id: 'graph', label: 'Graph', icon: 'graph' },
+  { id: 'time', label: 'Time', icon: 'time' },
 ];
+
+// The views a person can go to now: every one in the table, the Time view only while time tracking is on.
+function viewsShown() {
+  return VIEW_TABLE.filter((v) => v.id !== 'time' || timeTrackingOn());
+}
 
 // What each view's button shows in a mode: label, icon, pressed. The Board's own entry
 // never reads "Board view"; an unknown mode is the Board.
 function viewButtonsModel(mode) {
-  const current = VIEW_TABLE.some((v) => v.id === mode) ? mode : 'board';
-  return VIEW_TABLE.map((v) => {
+  const shown = viewsShown();
+  const current = shown.some((v) => v.id === mode) ? mode : 'board';
+  return shown.map((v) => {
     const active = v.id === current;
     const away = active && v.id !== 'board';
     return { id: v.id, label: away ? 'Board view' : v.label, icon: away ? 'board' : v.icon, pressed: active };
@@ -1265,6 +1175,7 @@ function paintViewButtons(mode) {
   const rows = new Map(viewButtonsModel(mode).map((r) => [r.id, r]));
   for (const el of document.querySelectorAll('[data-view-toggle], #view-bar [data-view]')) {
     const row = rows.get(el.dataset.view);
+    if (el.dataset.view === 'time' && el.classList.contains('hidden') === !!row) el.classList.toggle('hidden', !row); // the Time view's buttons show while time tracking is on
     if (!row) continue;
     const pressed = String(row.pressed);
     if (el.getAttribute('aria-pressed') !== pressed) el.setAttribute('aria-pressed', pressed);
@@ -1300,6 +1211,7 @@ function applyViewMode() {
   if (mode === 'map') renderMapView();
   if (mode === 'calendar') renderCalendarView();
   if (mode === 'gantt') renderGanttView();
+  if (mode === 'time') renderTimeView();
   if (mode === 'graph') renderGraphView();
   else graph3dRelease(); // the 3D Hierarchy's scene and its animation frame go with the Graph
 }
@@ -1574,7 +1486,7 @@ function renderMapView() {
   // visibleIds, so a card either filter hides is not drawn.
   // The rule (incl. either side's null "not filtering" pass-through) is
   // column-state.js's intersectVisibleIds — pure and unit-pinned, not glue.
-  const statusIds = mapFilterVisibleIds(allCards, loadMapStatusFilter(), state.statuses);
+  const statusIds = mapFilterVisibleIds(allCards, loadStatusFilter(), state.statuses);
   const visibleIds = intersectVisibleIds(searchIds, statusIds);
   const rel = buildRelationsGraph(allCards, visibleIds, nestingCtx());
 
@@ -1587,7 +1499,7 @@ function renderMapView() {
   }
 
   // Each section's collapse state persists per board (memoize-once-
-  // mutate-in-place, same as loadMapStatusFilter above), so it survives every
+  // mutate-in-place, same as loadStatusFilter above), so it survives every
   // renderMapView() call — manual, poll, drag, toggle, search.
   const sections = loadMapSectionsCollapsed();
   const view = mapShapeRelations(rel, options);
@@ -2177,7 +2089,7 @@ function applyProjectName(name) {
     prefsMemo = null; // the preferences entry too
     typingIsolatesMemo = null; // typing.isolates too
     iterationUi.choice = undefined; // the iteration pick too
-    mapStatusFilter = null; // map.statusFilter too
+    statusFilter = null; // statusFilter too
     calendarSubview = null; // calendar.subview too
     calendarNotes = null; // calendar.notes too
     calendarNotesWidth = CAL_NOTES_UNREAD; // calendar.notesWidth too
@@ -2186,8 +2098,6 @@ function applyProjectName(name) {
     mapZoom = null; // map.zoom too
     mapOptions = null; // map.options too
     hoverShowMemo = null; // hover.show too
-    ganttStatusFilter = null; // gantt.statusFilter too — applyStatuses' own reset doesn't fire on a pure rename with an unchanged status list
-    calendarStatusFilter = null; // calendar.statusFilter too, same reasoning
     resetGraphViewState(); // graph memos too
   }
   state.projectName = next;
@@ -2230,11 +2140,13 @@ function applyQueued(source) {
 
 // A page built with a Snapshot query says it in the header, so it is plain which cards it carries. The server's
 // board load has no such field and the label stays hidden.
+let snapshotQueryNow = ''; // the query the page was built with, '' for the desk's page and a page built with none
 function applySnapshotQuery(snapshot) {
   const built = snapshot && snapshot.archiveHeld ? snapshot.archiveHeld : null;
   // What the page holds now: the archived cards it has, of the archive's total with the page's own archives
   // added and its restores taken off. It runs after state.archived is set, on every board load.
   state.archiveHeld = built ? { carried: state.archived.length, total: built.total + state.archived.length - built.carried } : null;
+  snapshotQueryNow = snapshot && typeof snapshot.query === 'string' ? snapshot.query : '';
   const el = $('#snapshot-query');
   const label = snapshot && snapshot.label ? snapshot.label : '';
   el.textContent = label;
@@ -2314,6 +2226,7 @@ function applyBoardData(data) {
   state.archivePackages = data.archivePackages || []; // archive popup's combobox reads it live; defensive || for an old server without the field
   state.groups = data.groups || null; // { folder, list, skipped, folders, prefixes } when config.yaml has a groups: line, else null and nothing of it shows (groups.js, groups-ui.js); read by the card tiles and the search, so before renderBoard
   state.settings = data.settings || null; // the config the gear's This board pages show (settings-ui.js); null until the first payload
+  state.workTime = data.workTime || null; // the hours of work-time.yaml ({ hours, changed, version }) the Time view stops filling at; null while time tracking is off
   state.source = data.source || null; // where the board is answered from, and whether it holds pictures (markdown-images.js)
   applyQueued(data.source);
   applySnapshotQuery(data.snapshot);
@@ -4375,6 +4288,7 @@ function goToSearchMatch() {
 //   handler independently ignores clicks landing on buttons);
 window.addEventListener('DOMContentLoaded', () => {
   $('#map-toggle-btn').addEventListener('click', () => toggleView('map'));
+  $('#time-toggle-btn').addEventListener('click', () => toggleView('time'));
   fillViewBar();
   for (const btn of document.querySelectorAll('#view-bar [data-view]')) btn.addEventListener('click', () => setView(btn.dataset.view));
   $('#map-view').addEventListener('click', (e) => {
@@ -4985,7 +4899,7 @@ function timelineViewInput(filter, searchIds) {
 }
 
 function calendarViewInput(match = currentSearchMatch()) {
-  return timelineViewInput(loadCalendarStatusFilter(), withIterationCut(match.ids));
+  return timelineViewInput(loadStatusFilter(), withIterationCut(match.ids));
 }
 
 function renderCalendarView() {
@@ -5025,7 +4939,7 @@ function renderCalendarView() {
   container.appendChild(controls);
   // No status pill row here: the search panel's Statuses section keeps the
   // recover-from-empty guarantee. Both branches below (month and every
-  // sub-view) read the same loadCalendarStatusFilter().
+  // sub-view) read the same loadStatusFilter().
 
   if (subview === 'month') renderCalendarMonthGrid(container);
   else renderCalendarTimeGrid(container, subview, keepScroll);
@@ -5051,7 +4965,7 @@ function renderCalendarMonthGrid(container) {
   // doesn't bucket cards into board columns any more than the gantt's group
   // rows do — a card whose status has no pill just stays ungoverned by any
   // toggle, rather than folding into a first-column pill that isn't its own.
-  const statusIds = ganttFilterVisibleIds(state.active, loadCalendarStatusFilter(), boardStatuses());
+  const statusIds = ganttFilterVisibleIds(state.active, loadStatusFilter(), boardStatuses());
   const visibleIds = intersectVisibleIds(searchIds, statusIds);
   const cards = visibleIds ? state.active.filter((c) => visibleIds.has(c.id)) : state.active;
   // The Archive pill's OWN boolean (=== true, not !== false) decides
@@ -5059,7 +4973,7 @@ function renderCalendarMonthGrid(container) {
   // missing/stale/false value must never render archived chips. Archived
   // cards aren't governed by the live status pills (same as the gantt's
   // Archive group), only by search + this one pill.
-  const archiveOn = loadCalendarStatusFilter().archive === true;
+  const archiveOn = loadStatusFilter().archive === true;
   const allCards = archiveOn
     ? cards.concat(searchIds ? state.archived.filter((c) => searchIds.has(c.id)) : state.archived)
     : cards;
@@ -5179,10 +5093,10 @@ function renderCalendarTimeGrid(container, subview, keepMin) {
   // live+archived search pool and Archive-pill composition as the month
   // grid too, so the toggle applies to both grids alike.
   const searchIds = withIterationCut(currentSearchMatch().ids);
-  const statusIds = ganttFilterVisibleIds(state.active, loadCalendarStatusFilter(), boardStatuses());
+  const statusIds = ganttFilterVisibleIds(state.active, loadStatusFilter(), boardStatuses());
   const visibleIds = intersectVisibleIds(searchIds, statusIds);
   const cards = visibleIds ? state.active.filter((c) => visibleIds.has(c.id)) : state.active;
-  const archiveOn = loadCalendarStatusFilter().archive === true;
+  const archiveOn = loadStatusFilter().archive === true;
   const allCards = archiveOn
     ? cards.concat(searchIds ? state.archived.filter((c) => searchIds.has(c.id)) : state.archived)
     : cards;
@@ -6085,7 +5999,7 @@ function ganttBarEl(bar, win, dayPx) {
 // What renderGanttView composes before it draws, as the jump needs it: the same shape as
 // calendarViewInput, over the Gantt's status filter (timelineViewInput).
 function ganttViewInput(match = currentSearchMatch()) {
-  return timelineViewInput(loadGanttStatusFilter(), withIterationCut(match.ids));
+  return timelineViewInput(loadStatusFilter(), withIterationCut(match.ids));
 }
 
 function renderGanttView() {
@@ -6129,7 +6043,7 @@ function renderGanttView() {
   // unlisted one its own separate group row, unrelated to any board column;
   // ganttFilterVisibleIds is the gantt's own rule, matching that grouping — a
   // status with no pill is never governed by one.
-  const statusIds = ganttFilterVisibleIds(state.active, loadGanttStatusFilter(), boardStatuses());
+  const statusIds = ganttFilterVisibleIds(state.active, loadStatusFilter(), boardStatuses());
   const visibleIds = intersectVisibleIds(searchIds, statusIds);
   const cards = visibleIds ? state.active.filter((c) => visibleIds.has(c.id)) : state.active;
   const groups = ganttGroups(cards, boardStatuses()); // group order follows the configured column list; a filtered-out status simply has no bucket, so its group row drops entirely (no ghost semantics — the gantt has no dependency edges)
@@ -6140,7 +6054,7 @@ function renderGanttView() {
   // more group is appended AFTER the live status groups just computed above —
   // same "location after live columns" placement as the board's Archive
   // column — search-filtered the same way the live groups were.
-  const archiveOn = loadGanttStatusFilter().archive === true;
+  const archiveOn = loadStatusFilter().archive === true;
   if (archiveOn) {
     const archivedCards = searchIds ? state.archived.filter((c) => searchIds.has(c.id)) : state.archived;
     const archiveGroup = ganttArchiveGroup(archivedCards);
