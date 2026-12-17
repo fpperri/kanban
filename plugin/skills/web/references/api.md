@@ -8,6 +8,10 @@ The server serves `/vendor/<library>/<file>` for the five files it names (`VENDO
 
 A package name must be one plain path component; a nested path or a `.`/`..` hop is refused with a 400.
 
+### POST /api/cards/<id>/rename
+
+An explicit rename (a plain `PATCH` of `title` still changes the H1 alone). The body is `{ title, dryRun, fixLinks, version }`. With `dryRun: true` the answer is `{ plan }` and nothing is written; the plan holds `file` (`{ from, to }`), `folders` (each `{ kinds, from, to, merge, children, files, expect }`), `links` (the other places that name the old file, each `{ file, count, fixed }`), `ownLinks`, `staleTitles`, `groups`, `warnings`, `errors` and a `version` (the card's text as it was planned), all paths relative to the board folder. Without `dryRun` it renames and answers `{ ok, plan, verify, notification }`: `ok` is false when a check of `verify.checks` failed, and the journal stays. `fixLinks: true` rewrites the links to the old file name; `version` from a plan refuses (409) a card that has changed since. A title that is empty is a 400, a card that is not there a 404, and a plan with `errors` (nothing to rename, a name a merge would overwrite), an unfinished journal or a changed card a 409.
+
 ### DELETE /api/cards/<id> and DELETE /api/groups/<id>
 
 The server's `DELETE /api/cards/<id>` and `DELETE /api/groups/<id>` take `{ logbook, scratchpad, todos, members, memberLogbook, memberScratchpad, memberTodos }` in the body, each only when `true` (the member boxes count only with `members`), and answer what went (`groups`, `deleted`, `kept`, `swept`, `membersSwept`).

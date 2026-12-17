@@ -117,18 +117,21 @@ const has = (object, key) => Object.prototype.hasOwnProperty.call(object, key);
 const listOf = (names) => (names.length < 2 ? names.join('') : `${names.slice(0, -1).join(', ')} and ${names[names.length - 1]}`);
 
 const CARD_EDIT = /^\/api\/cards\/([^/?]+)$/;
+const CARD_RENAME = /^\/api\/cards\/([^/?]+)\/rename$/;
+const cardPathOf = (at) => CARD_EDIT.exec(at) || CARD_RENAME.exec(at);
+const isCardEdit = (method, at) => (method === 'PATCH' && CARD_EDIT.test(at)) || (method === 'POST' && CARD_RENAME.test(at));
 const valueOf = (card, key) => (card[key] === undefined ? null : card[key]);
 const cardKey = (segment) => ids.idKey(segment) || segment;
 const poisonKey = (p, field) => {
   const at = String(p).split('?')[0];
-  const m = CARD_EDIT.exec(at);
+  const m = cardPathOf(at);
   return `${m ? `/api/cards/${cardKey(m[1])}` : at}\u0000${field}`;
 };
 
 // The fields a card edit named a before value for, with the card path they sit on, or null for any other record.
 function editedFields(record) {
   const c = record.change;
-  if (!record.before || typeof record.before !== 'object' || String(c.method).toUpperCase() !== 'PATCH' || !CARD_EDIT.test(String(c.path).split('?')[0])) return null;
+  if (!record.before || typeof record.before !== 'object' || !isCardEdit(String(c.method).toUpperCase(), String(c.path).split('?')[0])) return null;
   return Object.keys(record.before);
 }
 
@@ -149,7 +152,7 @@ function staleness(route, record, path, known, poisoned) {
   if (missing.length) return null;
   const read = route('GET', '/api/board', {});
   if (!read || read.status !== 200) return null;
-  const key = cardKey(CARD_EDIT.exec(path.split('?')[0])[1]);
+  const key = cardKey(cardPathOf(path.split('?')[0])[1]);
   const card = read.body.active.concat(read.body.archived).find((c) => cardKey(String(c.id)) === key);
   if (!card) return null;
   const changed = fields.filter((f) => JSON.stringify(valueOf(card, f)) !== JSON.stringify(held.body[f] === undefined ? null : held.body[f]));

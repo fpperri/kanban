@@ -25,3 +25,19 @@ test('the settings.paths section names every key the settings carry under paths'
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test('the rename route section names the body keys and the plan keys the route answers', () => {
+  const { makeRoute } = require('../../plugin/skills/web/scripts/route');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'api-docs-rename-'));
+  try {
+    fs.writeFileSync(path.join(dir, 'config.yaml'), 'name: x\n');
+    fs.writeFileSync(path.join(dir, '0001.one.card.md'), '---\nid: 1\nstatus: todo\n---\n\n# One\n');
+    const section_ = section(api, '### POST /api/cards/<id>/rename', '\n### ');
+    const res = makeRoute(dir)('POST', '/api/cards/1/rename', { title: 'Two', dryRun: true });
+    assert.strictEqual(res.status, 200);
+    for (const key of Object.keys(res.body.plan).filter((k) => !['id', 'board', 'oldTitle', 'newTitle', 'changed', 'fixLinks'].includes(k))) assert.ok(section_.includes(`\`${key}\``), `the section names ${key}`);
+    for (const key of ['title', 'dryRun', 'fixLinks', 'version']) assert.ok(section_.includes(key), `the section names the body key ${key}`);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

@@ -16,6 +16,7 @@ const SAMPLES = {
   'POST /api/cards': ['/api/cards', { title: 'Made in the page', status: 'todo' }, { temp: 'n1' }, 'created card n1 "Made in the page"'],
   'PATCH /api/cards/:id': ['/api/cards/412', { status: 'doing' }, {}, 'moved #412 to doing'],
   'POST /api/cards/:id/archive': ['/api/cards/412/archive', {}, {}, 'archived #412'],
+  'POST /api/cards/:id/rename': ['/api/cards/412/rename', { title: 'New title', fixLinks: true }, {}, 'renamed #412 to "New title", its file and note folders following and the links to it fixed'],
   'POST /api/cards/:id/restore': ['/api/cards/412/restore', {}, {}, 'restored #412'],
   'POST /api/cards/:id/reorder': ['/api/cards/412/reorder', { prev: '3', next: '7' }, {}, 'reordered #412 between #3 and #7'],
   'DELETE /api/cards/:id': ['/api/cards/412', { logbook: true, todos: true }, {}, 'deleted #412 with its notes and todos'],

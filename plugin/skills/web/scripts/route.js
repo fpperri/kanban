@@ -16,6 +16,7 @@ const spf = require('./scratchpad-folder');
 const td = require('./todo-store');
 const gs = require('./group-store');
 const del = require('./delete-store');
+const rn = require('./rename-store');
 const cfg = require('./config-store');
 const settings = require('./settings-store');
 const wt = require('./work-time-store');
@@ -180,7 +181,7 @@ function makeRoute(dir, { homeUrl = null } = {}) {
         throw e;
       }
     }
-    const m = p.match(new RegExp(`^/api/cards/(${ids.ID_SOURCE})(/archive|/restore|/detail|/reorder|/image)?$`));
+    const m = p.match(new RegExp(`^/api/cards/(${ids.ID_SOURCE})(/archive|/restore|/detail|/reorder|/image|/rename)?$`));
     if (m) {
       const id = ids.idKey(m[1]); // the whole id; null when the digits run past what an id holds
       if (id === null || !cs.findCardFile(dir, id)) return { status: 404, body: { error: `no card #${m[1]}` } };
@@ -217,6 +218,12 @@ function makeRoute(dir, { homeUrl = null } = {}) {
           if (e.name === 'PackageError') return { status: 400, body: { error: e.message } };
           throw e;
         }
+      }
+      // An explicit rename (rename-store.js): the file name and the note folders follow the title. dryRun
+      // answers the plan and writes nothing; version, from a plan, refuses a card changed since (409).
+      if (method === 'POST' && m[2] === '/rename') {
+        if (body.dryRun === true) return ok({ plan: rn.plan(dir, id, body.title, { fixLinks: body.fixLinks === true }) });
+        return ok(rn.apply(dir, id, body.title, { fixLinks: body.fixLinks === true, version: body.version }));
       }
       if (method === 'POST' && m[2] === '/restore') return ok(cs.toJSON(cs.restoreCard(dir, id)));
       // Each card is written on its own, with no transaction across them: a

@@ -204,6 +204,17 @@ test('each command the skill and the README show runs a script that exists and k
   assert.deepStrictEqual([...scripts].sort(), ['apply-starter.js', 'migrate_epic_to_type.sh']);
 });
 
+test('the Scripts list names the rename script and the flags it knows', () => {
+  const line = skill.split('\n').find((l) => l.startsWith('- `rename_card.js'));
+  assert.ok(line, 'the Scripts list has rename_card.js');
+  const file = path.join(ROOT, 'plugin', 'skills', 'kanban', 'scripts', 'rename_card.js');
+  assert.ok(fs.existsSync(file));
+  const source = fs.readFileSync(file, 'utf8');
+  for (const [flag] of line.matchAll(/--[\w-]+/g)) assert.ok(source.includes(`'${flag}'`), `rename_card.js knows ${flag}`);
+  for (const flag of ['--id', '--title', '--apply', '--fix-links', '--resume', '--undo', '--verify']) assert.ok(line.includes(flag), `the entry names ${flag}`);
+  assert.ok(line.includes('.rename-<id>.journal.json'));
+});
+
 test('every file in the kanban skill\'s references folder is one the body sends an agent to', () => {
   const files = fs.readdirSync(path.join(ROOT, 'plugin', 'skills', 'kanban', 'references')).filter((f) => f.endsWith('.md')).sort();
   assert.deepStrictEqual(files, ['archive-packages.md', 'config.md', 'groups.md', 'nesting.md', 'notes-kit.md', 'notifications.md']);
