@@ -205,7 +205,7 @@ const LIST_KEYS = ['priorities', 'tags', 'statuses', 'hierarchy'];
 
 const DEFAULT_ID_DIGITS = 4;
 
-// A handle as the time lines take one: `@` and the plain word after it (`@human`, `@claude-afk`).
+// A handle as the time lines take one: `@` and the plain word after it (`@human`, `@afk-2`).
 const HANDLE = /^@[\p{L}\p{N}_.-]+$/u;
 const isHandle = (text) => HANDLE.test(text);
 const TIME_FILLS = ['open', 'all'];
