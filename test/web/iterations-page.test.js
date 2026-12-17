@@ -183,6 +183,29 @@ test('the Calendar moves to the picked iteration\'s first day when the person pi
   assert.strictEqual(page.run(`iterationDayShader()('2026-09-30')`), false, 'All cards shades nothing');
 });
 
+test('a pick on the Calendar lands the window on the picked iteration\'s cards, with or without dates, and back again', async () => {
+  const board = boardWith();
+  board.active = [card('2', { start_date: '2026-10-01', end_date: '2026-10-01' }), card('3', { start_date: '2026-10-21', end_date: '2026-10-21' }), card('4', { start_date: '2026-11-18', end_date: '2026-11-18' })];
+  board.archived = [];
+  board.groups.list = [
+    group('I1', 'zephyr-1', 'iteration', '2026-09-28', '2026-10-09', ['2']),
+    group('I2', 'zephyr-2', 'iteration', '2026-10-12', '2026-10-23', ['3']),
+    group('I3', 'zephyr-3', 'iteration', '', '', ['4']),
+  ];
+  const page = await pageOn({ board });
+  page.run(`viewMode = 'calendar'; calendarSubview = 'week'`);
+  const inWindow = (day) => { const r = page.run(`calendarVisibleRange(loadCalendarSubview(), currentCalendarAnchor())`); return r.startDay <= day && day <= r.endDay; };
+  const pick = (value) => { page.sel.value = value; page.sel.fire('change'); };
+  pick('I1');
+  assert.ok(inWindow('2026-10-01'), 'I1: its card on the 1st is in the window');
+  pick('I2');
+  assert.ok(inWindow('2026-10-21'), 'I2: its card on the 21st is in the window, not only its first day');
+  pick('I3');
+  assert.ok(inWindow('2026-11-18'), 'I3 has no dates: the window still moves to its card');
+  pick('I1');
+  assert.ok(inWindow('2026-10-01'), 'back on I1: its card is in the window again');
+});
+
 test('the dropdown is a header control that keeps the selection and holds the refresh while it is focused', () => {
   const fs = require('node:fs');
   const path = require('node:path');

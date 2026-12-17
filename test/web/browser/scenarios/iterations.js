@@ -105,7 +105,9 @@ module.exports = {
     await shot('iteration-calendar');
     check('iterations: picking All cards shades nothing', await pick('') && await waitFor(`document.querySelectorAll('#calendar-view .in-iteration').length===0`, 3000));
     check('iterations: picking zephyr-2 moves the Calendar to its first day', await pick('I2') && await waitFor(`calendarAnchor==='2026-10-12'`, 3000), await ev(`String(calendarAnchor)`));
-    check('iterations: picking zephyr-1 moves the Calendar to its first day', await pick('I1') && await waitFor(`calendarAnchor==='2026-09-28'`, 3000), await ev(`String(calendarAnchor)`));
+    check('iterations: picking zephyr-1 moves the Calendar to its first day, then on to the day of its nearest card', await pick('I1') && await waitFor(`calendarAnchor==='2026-10-15'`, 3000), await ev(`String(calendarAnchor)`));
+    const calIds = `[...document.querySelectorAll('#calendar-view .card-el')].map((e)=>e.dataset.id)`;
+    check('iterations: the Calendar draws zephyr-1\'s cards at once after the pick, and none of zephyr-2\'s', await waitFor(`(()=>{const ids=${calIds};return ids.length>0&&!ids.some((id)=>${JSON.stringify(I2_CARDS.split(','))}.includes(id))})()`, 3000), await ev(`${calIds}.join()+' '+calendarAnchor`));
 
     // --- New iteration... ------------------------------------------------------------------------------------------------------------
     await open('/?view=board');

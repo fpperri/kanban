@@ -120,5 +120,6 @@ window.addEventListener('DOMContentLoaded', () => {
     const span = iterationSpan(iterationList(groupsList()).find((g) => g.id === value));
     if (span) calendarAnchorTo(span.start);
     renderBoard();
+    moveViewToNearestMatch();
   });
 });
