@@ -18,6 +18,7 @@ const { localToday, now } = require('../web/days');
 // field, reused here rather than forked (see the field's own writer note in
 // updateCard below for why it needs real escaping, unlike blocked/review).
 const { quote, unquote } = require('./yaml-list');
+const { replaceFile } = require('./store-common');
 
 // values[k] = substring after the FIRST ':' (including its leading space), kept verbatim.
 function parseFrontmatter(raw) {
@@ -522,7 +523,7 @@ function updateCard(dir, id, changes) {
 function writeAtomic(file, content) {
   const tmp = `${file}.tmp`;
   fs.writeFileSync(tmp, content);
-  fs.renameSync(tmp, file);
+  replaceFile(tmp, file);
 }
 
 function uniqueFilePath(dir, slug) {

@@ -94,6 +94,7 @@ const { unquote, quote, scalar } = require('./yaml-list');
 const ids = require('../web/ids');
 const durations = require('../web/durations');
 const { checkVars, resolvePaths } = require('./path-vars');
+const { replaceFile } = require('./store-common');
 
 const FILE = 'config.yaml';
 
@@ -470,7 +471,7 @@ function writeConfig(dir, config) {
   const file = configFile(dir);
   const tmp = `${file}.tmp`;
   fs.writeFileSync(tmp, serializeConfig(config));
-  fs.renameSync(tmp, file);
+  replaceFile(tmp, file);
   return config;
 }
 
@@ -521,7 +522,7 @@ function writeConfigLine(dir, key, value, after = null) {
   }
   const tmp = `${file}.tmp`;
   fs.writeFileSync(tmp, out);
-  fs.renameSync(tmp, file);
+  replaceFile(tmp, file);
 }
 
 // The top-level keys in the order the config documents them, and the one table of where a key goes
@@ -591,7 +592,7 @@ function writeConfigBlock(dir, key, lines) {
   }
   const tmp = `${file}.tmp`;
   fs.writeFileSync(tmp, out);
-  fs.renameSync(tmp, file);
+  replaceFile(tmp, file);
 }
 
 function renderCounters(counters) {
