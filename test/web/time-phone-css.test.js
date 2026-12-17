@@ -96,3 +96,12 @@ test('a filled span\'s label sits on a plain ground from the tokens, not on the 
   assert.match(ground, /^var\(--(surface|paper)\)$/);
   assert.doesNotMatch(CSS.match(/\.tc-span-label[^}]*}/)[0], /color-mix|opacity/);
 });
+
+test('a filled span\'s label is as wide as its words and lies over the hovered quarter\'s outline', () => {
+  assert.strictEqual(lastDecl(CSS, '.tc-span-label', 'width'), 'fit-content');
+  assert.strictEqual(lastDecl(CSS, '.tc-span-label', 'max-width'), '100%');
+  assert.strictEqual(lastDecl(CSS, '.tc-span-label', 'position'), 'relative');
+  const z = (sel) => Number(lastDecl(CSS, sel, 'z-index'));
+  assert.ok(z('.tc-span-label') > z('.tc .tc-span .cal-quarter-hover'), 'the outline passes behind the words');
+  assert.ok(z('.tc .tc-span .cal-quarter-hover') > z('.tc-span::before'), 'and over the tint');
+});

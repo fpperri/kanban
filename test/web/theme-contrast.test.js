@@ -558,7 +558,7 @@ test('the Time Calendar keeps its grounds: plain under today\'s fills and the us
   for (const state of [':hover', ':focus-visible']) {
     for (const part of ['.tc-time', '.tc-len']) assert.match(body(`.tc-note${state} ${part}`), /color: var\(--ink\);/, `${state} ${part}`);
   }
-  assert.match(body('.tc .cal-quarter-hover'), /background: none; box-shadow: inset 0 0 0 1px var\(--accent\);/);
+  assert.match(body('.tc .cal-quarter-hover'), /background: none; box-shadow: inset 0 0 0 1px var\(--[a-z-]+\);/);
 });
 
 test('no rule dims live text or a resting mark with opacity, fill-opacity or stroke-opacity, the Graph\'s included', () => {
@@ -645,6 +645,31 @@ function ratioOfColours(fg, bg) {
   const a = lum(over(fg, bg));
   const b = lum(bg);
   return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
+}
+
+// Pointing at a filled block lights it, so the hovered quarter's outline is read on the lit tint as well as on the resting one.
+// Both opacities and the outline's colour come from app.css, so a stronger fill is measured here too.
+for (const [name, set] of [['light', LIGHT], ['dark', DARK]]) {
+  test(`${name}: the Time Calendar's hovered quarter clears ${UI}:1 on every card colour's fill, resting and lit, and on empty time`, () => {
+    const tok = tokenIn(declsFor('.tc .cal-quarter-hover')['box-shadow'], 'the hovered quarter\'s outline');
+    const outline = colourOf(set, tok);
+    const hues = Object.keys(set).filter((t) => /^--hash-[a-z]$/.test(t));
+    assert.strictEqual(hues.length, 8);
+    const under = (ground, what) => {
+      const r = ratioOfColours(outline, ground);
+      assert.ok(r >= UI, `${tok} on ${what} is ${r.toFixed(2)}:1, under ${UI}`);
+    };
+    for (const plain of ['--paper', '--raised']) {
+      const ground = colourOf(set, plain);
+      under(ground, plain);
+      for (const layer of TINT_LAYERS) {
+        const opacity = Number(declsFor(layer).opacity);
+        assert.ok(opacity > 0 && opacity < 1, `${layer} has no opacity to measure`);
+        for (const hue of hues) under(over([...colourOf(set, hue).slice(0, 3), opacity], ground), `${hue} at ${opacity} over ${plain}`);
+      }
+    }
+    under(over(colourOf(set, '--today-wash'), colourOf(set, '--paper')), 'today\'s column');
+  });
 }
 
 for (const [name, set] of [['light', LIGHT], ['dark', DARK]]) {

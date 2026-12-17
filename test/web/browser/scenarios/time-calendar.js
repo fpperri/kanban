@@ -287,6 +287,14 @@ module.exports = {
     const onFill = await pointAt('2026-10-12', filled);
     await mouse('mouseMoved', onFill.x, onFill.y, { button: 'none', clickCount: 0 });
     check('time-calendar: over filled time the outline has no ground, so the words keep theirs', await waitFor(`!!${hover}&&getComputedStyle(${hover}).backgroundColor==='rgba(0, 0, 0, 0)'`, 3000));
+    check('time-calendar: over filled time the outline marks its quarter hour across the whole column', await ev(`(()=>{const q=${hover},c=q.closest('.tc-col'),a=q.getBoundingClientRect(),b=c.getBoundingClientRect();return Math.abs(a.top-b.top-kanbanTimeCalendar.tcScale().yOf(noteQuarterMin(${filled})))<1&&Math.abs(a.left-b.left-c.clientLeft)<1&&Math.abs(a.right-b.right)<1})()`), await ev(`(()=>{const q=${hover},a=q.getBoundingClientRect(),b=q.closest('.tc-col').getBoundingClientRect();return JSON.stringify([a.top-b.top,a.left-b.left,a.right-b.right])})()`));
+    const onLabel = await ev(`(()=>{const l=[...document.querySelectorAll('#time-view .tc-span-label')].find((e)=>{const r=e.getBoundingClientRect();return r.top>0&&r.bottom<innerHeight&&document.elementFromPoint(r.left+r.width/2,r.bottom-4)===e});if(!l)return null;const r=l.getBoundingClientRect();return {x:r.left+r.width/2,y:r.bottom-4,fits:r.width<l.parentElement.clientWidth}})()`);
+    check('time-calendar: a fill\'s label is only as wide as its words', !!onLabel && onLabel.fits, JSON.stringify(onLabel));
+    if (onLabel) {
+      await mouse('mouseMoved', onLabel.x, onLabel.y, { button: 'none', clickCount: 0 });
+      check('time-calendar: the outline passes behind a fill\'s label', await waitFor(`(()=>{const q=${hover};if(!q||!q.parentElement.matches('.tc-span'))return false;q.style.pointerEvents='auto';const top=document.elementFromPoint(${onLabel.x},${onLabel.y});q.style.pointerEvents='';return !!top&&top.matches('.tc-span-label')})()`, 3000));
+    }
+    await mouse('mouseMoved', onFill.x, onFill.y, { button: 'none', clickCount: 0 });
     await click(onFill.x, onFill.y);
     check('time-calendar: a click on filled time opens the palette at that quarter hour too', await waitFor(`${palUp}&&${PAL}.querySelector('.np-time').value===kanbanDurations.hhmm(noteQuarterMin(${filled}))`, 4000), await ev(`(${PAL}.querySelector('.np-time')||{}).value`));
     await key('Escape');

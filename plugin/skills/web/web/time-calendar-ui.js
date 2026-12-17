@@ -405,7 +405,8 @@ function tcUnhover(root) {
   for (const el of root.querySelectorAll('.cal-quarter-hover')) el.remove();
 }
 
-// The quarter hour a click would take is outlined under the pointer.
+// The quarter hour a click would take is outlined under the pointer. Over filled time the outline lies inside the fill,
+// so that it passes behind the label and never through its words.
 function tcOnHover(e) {
   const col = isDragging ? null : tcEmptyCol(e.target);
   let el = col && col.querySelector('.cal-quarter-hover');
@@ -413,10 +414,12 @@ function tcOnHover(e) {
     tcUnhover(tcUi.root);
     if (!col) return;
     el = timeEl('div', 'cal-quarter-hover');
-    col.append(el);
   }
+  const span = e.target.closest('.tc-span');
+  const home = span || col;
+  if (el.parentElement !== home) home.append(el);
   const q = noteQuarterMin(tcMinIn(col, e));
-  el.style.top = `${TC_SCALE.yOf(q)}px`;
+  el.style.top = `${TC_SCALE.yOf(q) - (span ? parseFloat(span.style.top) + 1 : 0)}px`;
   el.style.height = `${TC_SCALE.span(q, q + 15)}px`;
 }
 

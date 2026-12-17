@@ -2310,7 +2310,7 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
 .tc-off { position: absolute; left: 0; right: 0; background: var(--raised); pointer-events: none; }
 .tc-nowline { position: absolute; left: 0; right: 0; height: 2px; background: var(--accent); z-index: 4; pointer-events: none; }
 .tc-span { position: absolute; left: 2px; right: 2px; z-index: 1; box-sizing: border-box; overflow: visible; border: 1px dashed var(--c); border-left: 3px dashed var(--c); border-radius: .15rem; font-size: 0.7rem; line-height: 1.3; }
-.tc-span-label { display: block; overflow: hidden; padding: 1px 4px; background: var(--surface); color: var(--mut); white-space: nowrap; text-overflow: ellipsis; }
+.tc-span-label { display: block; position: relative; z-index: 1; box-sizing: border-box; width: fit-content; max-width: 100%; overflow: hidden; padding: 1px 4px; background: var(--surface); color: var(--mut); white-space: nowrap; text-overflow: ellipsis; }
 .tc-span-handle { position: absolute; left: 0; right: 0; height: 8px; cursor: ns-resize; touch-action: none; z-index: 2; }
 .tc-span-handle.top { top: 0; }
 .tc-span-handle.bottom { bottom: 0; }
@@ -2328,7 +2328,8 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
 .tc-col { cursor: pointer; }
 .tc-moving .tc-col { overflow: visible; } /* a note held over another day's column is still in its own */
 .tc-moving .tc-note.dragging { cursor: grabbing; }
-.tc .cal-quarter-hover { z-index: 2; background: none; box-shadow: inset 0 0 0 1px var(--accent); } /* an outline: the regular Calendar's wash is lost on today's, and would be a new ground under a fill's label */
+.tc .cal-quarter-hover { z-index: 2; background: none; box-shadow: inset 0 0 0 1px var(--accent-strong); } /* an outline: the regular Calendar's wash is lost on today's, and would be a new ground under a fill's label */
+.tc .tc-span .cal-quarter-hover { left: -5px; right: -3px; z-index: 0; } /* drawn inside the fill, behind its label, and out over its inset and borders to the column's full width */
 .tc-note.tc-tied { box-shadow: 0 0 0 2px var(--c); }
 .tc-note.tc-chip .tc-words { white-space: nowrap; text-overflow: ellipsis; }
 .tc-words { display: block; overflow: hidden; }
