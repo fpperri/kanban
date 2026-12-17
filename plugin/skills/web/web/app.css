@@ -2203,7 +2203,7 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
 .tv-legend { display: inline-flex; align-items: center; gap: 5px; color: var(--mut); font-size: 0.8em; }
 .tv-swatch { display: inline-block; width: 26px; height: 6px; border-radius: .15rem; }
 .tv-bar-logged { background: var(--accent); }
-.tv-bar-filled { background: repeating-linear-gradient(135deg, var(--accent-wash) 0 3px, transparent 3px 6px); box-shadow: inset 0 0 0 1px var(--accent); }
+.tv-bar-filled { background: var(--accent-wash); box-shadow: inset 0 0 0 1px var(--accent); }
 .tv-scroll { overflow-x: auto; max-width: 100%; border: 1px solid var(--line-soft); border-radius: .2rem; }
 .tv-table { border-collapse: separate; border-spacing: 0; width: 100%; min-width: max-content; font-variant-numeric: tabular-nums; }
 .tv-table th, .tv-table td { padding: 6px 10px; border-bottom: 1px solid var(--line-soft); text-align: right; white-space: nowrap; font-weight: 400; }
@@ -2223,8 +2223,8 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
 .tv-hours { color: var(--ink); }
 .tv-hours.tv-all-filled { font-style: italic; }
 .tv-filled { display: block; margin-top: 2px; color: var(--mut); font-size: 0.75em; font-weight: 400; font-style: italic; }
-.tv-cell .tv-bar { display: flex; height: 4px; min-width: 36px; margin-top: 3px; border-radius: .15rem; overflow: hidden; background: var(--line-soft); }
-.tv-cell .tv-bar i { display: block; height: 100%; min-width: 2px; }
+.tv-cell .tv-bar, .tc-sum .tv-bar { display: flex; height: 4px; min-width: 36px; margin-top: 3px; border-radius: .15rem; overflow: hidden; background: var(--line-soft); }
+.tv-cell .tv-bar i, .tc-sum .tv-bar i { display: block; height: 100%; min-width: 2px; }
 .tv-total { font-weight: 700; }
 .tv-none { text-align: center !important; color: var(--mut); padding: 18px 10px !important; }
 .tv-looks { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin-top: 12px; padding: 8px 12px; border: 1px solid var(--line-soft); border-radius: .2rem; }
@@ -2291,7 +2291,13 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
 .tc-day:hover { color: var(--accent); background: transparent; }
 .tc-wd { font-size: 0.8em; text-transform: uppercase; letter-spacing: 0.08em; color: var(--mut); }
 .tc-dn { font-weight: 700; color: var(--ink); }
-.tc-total { font-variant-numeric: tabular-nums; color: var(--mut); min-height: 1.2em; }
+.tc-sum { display: block; width: min(100%, 7.5em); min-height: 1.2em; text-align: center; font-variant-numeric: tabular-nums; }
+.tc-dayhead .tv-hours { font-weight: 600; }
+.tc-dayhead .tv-filled { font-size: 0.9em; }
+.tc-whole { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+.tc-whole .tc-sum { width: 7.5em; }
+.tc-whole .tv-hours { font-weight: 700; }
+.tc-whole-name { color: var(--mut); font-size: 0.85em; }
 .tc-changed { display: inline-flex; align-items: center; gap: 4px; }
 .tc-tag { color: var(--crit); font-weight: 600; }
 .tc-undo, .tc-add { padding: 0 2px; background: none; border: 0; border-bottom: 1px dotted currentColor; border-radius: 0; color: var(--accent); font: inherit; }
@@ -2303,13 +2309,18 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
 .tc-col.tc-today { background-color: var(--today-wash); }
 .tc-off { position: absolute; left: 0; right: 0; background: var(--raised); pointer-events: none; }
 .tc-nowline { position: absolute; left: 0; right: 0; height: 2px; background: var(--accent); z-index: 4; pointer-events: none; }
-.tc-span { position: absolute; left: 2px; right: 2px; z-index: 1; box-sizing: border-box; overflow: visible; border: 1px dashed var(--c); border-left: 3px dashed var(--c); border-radius: .15rem; background: repeating-linear-gradient(135deg, var(--c) 0 1px, transparent 1px 10px); font-size: 0.7rem; line-height: 1.3; }
+.tc-span { position: absolute; left: 2px; right: 2px; z-index: 1; box-sizing: border-box; overflow: visible; border: 1px dashed var(--line-strong); border-left: 3px dashed var(--c); border-radius: .15rem; font-size: 0.7rem; line-height: 1.3; }
 .tc-span-label { display: block; overflow: hidden; padding: 1px 4px; background: var(--surface); color: var(--mut); white-space: nowrap; text-overflow: ellipsis; }
 .tc-span-handle { position: absolute; left: 0; right: 0; height: 8px; cursor: ns-resize; touch-action: none; z-index: 2; }
 .tc-span-handle.top { top: 0; }
 .tc-span-handle.bottom { bottom: 0; }
 .tc-span-handle:hover { background: var(--handle-wash); }
-.tc-span.tc-tied { background: repeating-linear-gradient(135deg, var(--c) 0 1px, transparent 1px 5px); }
+/* The card's colour as a see-through layer of its own, under the label, so the label and the left edge keep their full strength. */
+.tc-span::before { content: ""; position: absolute; inset: 0; z-index: -1; background: var(--c); opacity: 0.1; pointer-events: none; }
+.tc-span.tc-tied { border-color: var(--c); }
+.tc-span.tc-tied::before { opacity: 0.2; }
+/* Today's wash would turn a card's tint into another card's, so a fill of today lies on the plain ground (its hour lines: tcGround). */
+.tc-today .tc-span { background-color: var(--paper); }
 .tc-span.tc-under .tc-span-label { padding-top: 21px; }
 .tc-note { position: absolute; z-index: 3; box-sizing: border-box; overflow: hidden; padding: 1px 5px; background: var(--surface); border: 1px solid var(--line-strong); border-left: 3px solid var(--c); border-radius: .15rem; box-shadow: var(--shadow); color: var(--ink); font-size: 0.75rem; line-height: 1.3; cursor: pointer; user-select: none; }
 .tc-note:hover, .tc-note:focus-visible { background: var(--hover-wash); border-color: var(--line-strong); border-left-color: var(--c); }
@@ -2319,6 +2330,7 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
 .tc-words { display: block; overflow: hidden; }
 .tc-time { font-variant-numeric: tabular-nums; color: var(--mut); }
 .tc-len { color: var(--mut); }
+.tc-note:hover .tc-time, .tc-note:hover .tc-len, .tc-note:focus-visible .tc-time, .tc-note:focus-visible .tc-len { color: var(--ink); }
 .tc-mark { box-shadow: none; border-style: dotted; border-color: var(--c); border-left-style: solid; border-left-width: 3px; }
 .tc-glyph { color: var(--c); }
 .tc-out { outline: 1px dotted var(--warn); outline-offset: 1px; }
@@ -2341,7 +2353,7 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
 .tc-line.up .tc-line-time { top: 14px; }
 .tc-line:hover .tc-line-time, .tc-line:focus-visible .tc-line-time, .tc-line.drag .tc-line-time, .tc-line.moved .tc-line-time { visibility: visible; }
 .tc-ghost { position: absolute; left: 0; right: 0; z-index: 4; height: 2px; background: repeating-linear-gradient(to right, var(--mut) 0 6px, transparent 6px 10px); pointer-events: none; }
-.tc-ghost-time { position: absolute; left: 3px; top: 1px; color: var(--mut); font-size: 0.7rem; line-height: 1.3; }
+.tc-ghost-time { position: absolute; left: 3px; top: 1px; padding: 0 3px; background: var(--paper); color: var(--mut); font-size: 0.7rem; line-height: 1.3; }
 .tc-drag-label { position: absolute; right: 2px; z-index: 9; transform: translateY(-100%); padding: 0 5px; background: var(--surface); border: 1px solid var(--accent); border-radius: .15rem; color: var(--ink); font-size: 0.75rem; font-variant-numeric: tabular-nums; pointer-events: none; }
 @media (max-width: 759.98px) {
   .tc-scroll { --tc-gutter: 38px; max-height: max(320px, calc(100dvh - 330px)); }

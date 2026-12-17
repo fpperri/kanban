@@ -255,11 +255,9 @@ const timeEl = (tag, className, text) => {
   return el;
 };
 
-// One cell's hours: logged and filled time together, as the Calendar's day heads add them, then how much of it was
-// filled, small, when it is a part only, and a bar that shows the share of each. Hours that are all filled are italic.
-function timeCellEl(tag, cell, extra) {
-  const el = timeEl(tag, `tv-cell${extra ? ` ${extra}` : ''}`);
-  if (!cell || (!cell.logged && !cell.filled)) { el.classList.add('tv-empty'); return el; }
+// Hours drawn into `el`, the same in a Summary cell and in the Calendar's totals: logged and filled time together, then a bar and how
+// much of it was filled, small. The bar shows the share of each; hours that are all filled are italic and say so.
+function timeHoursInto(el, cell) {
   const words = kanbanTimeModel.timeCellText(cell);
   el.title = words;
   el.append(timeEl('span', `tv-hours${cell.logged ? '' : ' tv-all-filled'}`, kanbanTimeModel.timeHours(cell.logged + cell.filled)));
@@ -272,8 +270,14 @@ function timeCellEl(tag, cell, extra) {
     bar.append(seg);
   }
   el.append(bar);
-  if (cell.logged && cell.filled) el.append(timeEl('span', 'tv-filled', `${kanbanTimeModel.timeHours(cell.filled)} filled`));
+  if (cell.filled) el.append(timeEl('span', 'tv-filled', cell.logged ? `${kanbanTimeModel.timeHours(cell.filled)} filled` : 'all filled'));
   return el;
+}
+
+function timeCellEl(tag, cell, extra) {
+  const el = timeEl(tag, `tv-cell${extra ? ` ${extra}` : ''}`);
+  if (!cell || (!cell.logged && !cell.filled)) { el.classList.add('tv-empty'); return el; }
+  return timeHoursInto(el, cell);
 }
 
 function timeSummaryMarkdown(ctx) {

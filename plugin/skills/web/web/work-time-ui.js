@@ -17,7 +17,7 @@
 // This script reads app.js's and the other page scripts' globals at the moment it runs, never when it
 // loads: $, state, escapeHtml, localTodayStr, prefsStorage, timeSaves, and the work-time*.js modules.
 
-const workTimeUi = { project: null, look: 'steps', openDays: false, openWd: false, picked: null, error: '', drag: null, tail: Promise.resolve() };
+const workTimeUi = { project: null, look: 'strip', openDays: false, openWd: false, picked: null, error: '', drag: null, tail: Promise.resolve() };
 
 const WORK_TIME_STEP = 15;
 

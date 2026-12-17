@@ -540,11 +540,22 @@ function dimmers(rules) {
   return out;
 }
 
+// A tint is an empty layer behind its box: it holds no text, and the box's label and edge are outside it at full strength.
+const TINT_LAYERS = ['.tc-span::before', '.tc-span.tc-tied::before'];
+
+test('the tint layers are empty boxes behind their own element, none of them stale, and the filled block\'s edge is at full strength', () => {
+  assert.deepStrictEqual(dimmers(RULES).filter((s) => /^\.tc-/.test(s)), TINT_LAYERS);
+  const layer = RULES.find((r) => r.selectors.includes('.tc-span::before')).body;
+  assert.match(layer, /content: "";/);
+  assert.match(layer, /z-index: -1;/);
+  assert.match(RULES.find((r) => r.selectors.includes('.tc-span')).body, /border-left: 3px dashed var\(--c\);/);
+});
+
 test('no rule dims live text or a resting mark with opacity, fill-opacity or stroke-opacity, the Graph\'s included', () => {
   // Disabled and dragging states are transient; the prompt-fallback titles are italic text on their own ground
   // (the Map's, the Calendar's and the board's alike).
   const NOT_TEXT = /:disabled|\.dragging|--prompt-fallback/;
-  const offenders = dimmers(RULES).filter((s) => !NOT_TEXT.test(s) && !(s in GRAPH_KEEPS));
+  const offenders = dimmers(RULES).filter((s) => !NOT_TEXT.test(s) && !(s in GRAPH_KEEPS) && !TINT_LAYERS.includes(s));
   assert.deepStrictEqual(offenders, []);
 });
 

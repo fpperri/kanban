@@ -52,7 +52,7 @@ const html = (page) => page.run('workTimeHtml()');
 const settle = async (page) => { await page.run('workTimeUi.tail'); await page.settle(); };
 
 test('Steps draw the quick form, the lunch, + range and the two folds, with the words of the contract', async () => {
-  const page = await pageOn();
+  const page = await pageOn({ stored: { 'kanban.plan.work-time.look': 'steps' } });
   const out = html(page);
   assert.match(out, /Usual hours, every week/);
   assert.match(out, /What you set here repeats every week, from this week on\. These are the first hours you set, so past weeks use them too\./);
@@ -76,7 +76,7 @@ test('with hours from an earlier week the page says past weeks stay as they were
 });
 
 test('the folds open to the days and to the weekdays, each worked weekday with its ranges, + range and Back to usual hours', async () => {
-  const page = await pageOn({ workTime: { hours: [{ from: MONDAY, usual: USUAL, days: [1, 2, 3, 4, 5], own: { 5: [[540, 720]] } }], changed: {}, version: 'v1' } });
+  const page = await pageOn({ workTime: { hours: [{ from: MONDAY, usual: USUAL, days: [1, 2, 3, 4, 5], own: { 5: [[540, 720]] } }], changed: {}, version: 'v1' }, stored: { 'kanban.plan.work-time.look': 'steps' } });
   page.run('workTimeUi.openDays = true; workTimeUi.openWd = true');
   const out = html(page);
   assert.match(out, /Different hours on some weekdays \(Fri\)/);
@@ -132,14 +132,14 @@ test('a day that is off draws its row without a bar, and a day with its own hour
   assert.match(out, /data-row="5"><button[^>]*>Fri<\/button><div class="wt-track" data-key="5"><div class="wt-bar"[^>]*aria-label="Every Friday 09:00 to 12:00"[^>]*><\/div>(?:<div class="wt-grab"[^>]*><\/div>){2}<\/div><button[^>]*>\+<\/button><\/div><div class="wt-back"><button[^>]*aria-label="Every Friday: back to usual hours"/);
 });
 
-test('the look is kept in the browser and starts as Steps', async () => {
+test('the look is kept in the browser and starts as Week strip', async () => {
   const stored = {};
   const page = await pageOn({ stored });
-  assert.strictEqual(page.run('workTimeUi.look'), 'steps');
-  page.run("workTimeUi.look = 'strip'; kanbanWorkTimeEdit.hoursLookSave(prefsStorage(), state.projectName, workTimeUi.look)");
-  assert.strictEqual(stored['kanban.plan.work-time.look'], 'strip');
+  assert.strictEqual(page.run('workTimeUi.look'), 'strip');
+  page.run("workTimeUi.look = 'steps'; kanbanWorkTimeEdit.hoursLookSave(prefsStorage(), state.projectName, workTimeUi.look)");
+  assert.strictEqual(stored['kanban.plan.work-time.look'], 'steps');
   const again = await pageOn({ stored });
-  assert.strictEqual(again.run('workTimeUi.look'), 'strip');
+  assert.strictEqual(again.run('workTimeUi.look'), 'steps');
 });
 
 test('a change posts the hours from this week\'s Monday through the Time view\'s saves, and says what it did with the first-hours sentence', async () => {
@@ -204,6 +204,8 @@ test('a locked sheet, as in a built page, sends nothing and draws its controls d
   page.run("workTimeChange({ do: 'day', weekday: 6, on: true })");
   await settle(page);
   assert.deepStrictEqual(page.calls, []);
+  assert.match(html(page), /data-wk="add:usual"[^>]*disabled/);
+  page.run("workTimeUi.look = 'steps'");
   const out = html(page);
   assert.match(out, /aria-label="Work starts" [^>]*disabled/);
   assert.match(out, /disabled[^>]*>\+ range/);
@@ -242,10 +244,10 @@ test('the docs name the browser key of the look and the files of the editor the 
   const internals = read('plugin', 'skills', 'web', 'references', 'internals.md');
   const seen = {};
   const storage = { getItem: (k) => (k in seen ? seen[k] : null), setItem: (k, v) => { seen[k] = v; }, removeItem: (k) => { delete seen[k]; } };
-  require('../../plugin/skills/web/web/work-time-edit').hoursLookSave(storage, 'plan', 'strip');
+  require('../../plugin/skills/web/web/work-time-edit').hoursLookSave(storage, 'plan', 'steps');
   const [key] = Object.keys(seen);
   assert.ok(time.includes(`\`${key.replace(/^kanban\.plan\./, '')}\``), `time.md names ${key}`);
-  assert.strictEqual(seen[key], 'strip');
+  assert.strictEqual(seen[key], 'steps');
   const html = require('node:fs').readFileSync(require('node:path').join(__dirname, '..', '..', 'plugin', 'skills', 'web', 'web', 'app.html'), 'utf8');
   for (const file of ['work-time-edit.js', 'work-time-ui.js']) {
     assert.ok(internals.includes(`\`${file}\``), `internals.md names ${file}`);

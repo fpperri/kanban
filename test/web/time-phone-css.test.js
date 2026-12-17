@@ -91,7 +91,7 @@ test('on the phone the group tag is never squeezed: it sits whole on its own lin
   assert.strictEqual(lastDecl(PHONE, '.tv-kind-tag', 'width'), 'max-content');
 });
 
-test('a filled span\'s label sits on a plain ground from the tokens, not on the hatch', () => {
+test('a filled span\'s label sits on a plain ground from the tokens, not on the tint', () => {
   const ground = lastDecl(CSS, '.tc-span-label', 'background');
   assert.match(ground, /^var\(--(surface|paper)\)$/);
   assert.doesNotMatch(CSS.match(/\.tc-span-label[^}]*}/)[0], /color-mix|opacity/);

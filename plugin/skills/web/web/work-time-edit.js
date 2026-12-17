@@ -228,11 +228,11 @@ const workTimeEditModule = (() => {
 
   const hoursLookLoad = (storage, projectName) => {
     const raw = columnState.boardPrefLoad(storage, projectName, LOOK_FEATURE);
-    return LOOKS.includes(raw) ? raw : 'steps';
+    return LOOKS.includes(raw) ? raw : 'strip';
   };
 
   const hoursLookSave = (storage, projectName, look) => {
-    columnState.boardPrefSave(storage, projectName, LOOK_FEATURE, look === 'strip' ? 'strip' : null);
+    columnState.boardPrefSave(storage, projectName, LOOK_FEATURE, look === 'steps' ? 'steps' : null);
   };
 
   return {

@@ -92,6 +92,9 @@ module.exports = {
     await setToday();
     check('there is no work-time.yaml to start from', !fs.existsSync(hoursPath));
     check('the gear\'s Time tracking page draws the editor under the Work time switch', await openGear(false));
+    check('the editor opens on Week strip, and Steps is a click away', await ev(pressed('[data-wt="look"][data-v="strip"]')) && await ev(count('.wt-track')) === 8);
+    await clickOn(`${EDITOR} [data-wt="look"][data-v="steps"]`);
+    await waitFor(pressed('[data-wt="look"][data-v="steps"]'), 2000);
     check('it names the hours and offers Steps and Week strip, Steps pressed', await ev(`document.querySelector('${EDITOR} .wt-title').textContent`) === 'Usual hours, every week'
       && await ev(pressed('[data-wt="look"][data-v="steps"]')) && !(await ev(pressed('[data-wt="look"][data-v="strip"]'))));
     check('it says what repeats and that these are the first hours, and where one day is changed', await ev(`[...document.querySelectorAll('${EDITOR} .prefs-hint')].map((p)=>p.textContent).slice(0,2).join('|')`)
@@ -172,7 +175,7 @@ module.exports = {
     check('the look is Steps after the reload, and Week strip is a click away', await reopen(null) && await ev(pressed('[data-wt="look"][data-v="steps"]')));
     await clickOn(`${EDITOR} [data-wt="look"][data-v="strip"]`);
     check('Week strip draws a row for Usual and one for each weekday, a bar for each range', await waitFor(`${count('.wt-track')}===8&&${count('.wt-bar')}===2+5*2`, 3000), await ev(count('.wt-bar')));
-    check('the look is kept in the browser', await ev(`localStorage.getItem(${JSON.stringify(KEY)})`) === 'strip');
+    check('the look is the one a browser starts with, so nothing is kept for it', await ev(`localStorage.getItem(${JSON.stringify(KEY)})`) === null);
     check('both looks are the same hours: the strip shows the usual hours the steps wrote', await ev(`document.querySelector('${EDITOR} ${bar('usual', 1)}').getAttribute('aria-label')`) === 'Usual hours 13:00 to 16:30');
     await ev(`document.querySelector('${EDITOR} .wt-box').scrollIntoView({block:'start'})`);
     await page.shot('strip');

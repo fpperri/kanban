@@ -84,9 +84,9 @@ module.exports = {
     check('time: twelve day columns', await ev(dayCols) === 12, await ev(dayCols));
     check('time: the rows are the cards of the iteration with notes, the group and the loose notes', await ev(rowsOf) === '3,7,15,22,I2,', await ev(rowsOf));
     check('time: a note with a length is logged time', await ev(cellOf('3', '2026-10-12')) === '1h30m|', await ev(cellOf('3', '2026-10-12')));
-    check('time: an open-ended note is filled time', await ev(cellOf('7', '2026-10-12')) === '2h30m|', await ev(cellOf('7', '2026-10-12')));
+    check('time: an open-ended note is filled time', await ev(cellOf('7', '2026-10-12')) === '2h30m|all filled', await ev(cellOf('7', '2026-10-12')));
     check('time: a cell that is all filled is italic, one that is logged is not', await ev(`(()=>{const h=(t)=>document.querySelector('#time-view .tv-row[data-target="'+t+'"] .tv-hours');return h('7').classList.contains('tv-all-filled')&&getComputedStyle(h('7')).fontStyle==='italic'&&getComputedStyle(h('3')).fontStyle==='normal'})()`));
-    check('time: today fills to now', await ev(cellOf('15', TODAY)) === '30m|', await ev(cellOf('15', TODAY)));
+    check('time: today fills to now', await ev(cellOf('15', TODAY)) === '30m|all filled', await ev(cellOf('15', TODAY)));
     check('time: the group has a row of its own', await ev(cellOf('I2', '2026-10-14')) === '30m|', await ev(cellOf('I2', '2026-10-14')));
     check('time: the loose notes have a row of their own', await ev(cellOf('', '2026-10-12')) === '15m|', await ev(cellOf('', '2026-10-12')));
     check('time: a card\'s total', await ev(totalOf('7')) === '4h45m|2h30m filled', await ev(totalOf('7')));
@@ -137,6 +137,8 @@ module.exports = {
     await waitFor(`!document.getElementById('prefs-sheet').classList.contains('hidden')`, 3000);
     await waitFor(`document.querySelector('.prefs-sheet').getAnimations().length===0`, 3000);
     await clickOn('.prefs-menu-item[data-page="board:time"]');
+    await waitFor(`!!document.querySelector('${EDITOR} [data-wt="look"][data-v="steps"]')`, 4000);
+    await clickOn(`${EDITOR} [data-wt="look"][data-v="steps"]`);
     check('time: the gear shows the hours editor', await waitFor(`!!document.querySelector('${EDITOR} input[aria-label="Work ends"]')`, 4000));
     await clickOn(`${EDITOR} input[aria-label="Work ends"]`);
     await ev(`document.querySelector('${EDITOR} input[aria-label="Work ends"]').select()`);

@@ -102,12 +102,21 @@ function tcFilledLabel(line, span, height) {
   return `#${tcTargetKey(line.note) || '-'} ${span.side === 'after' ? 'goes on' : 'before its note'} · ${filled}`;
 }
 
-function tcSpanEl(line, index, span, spanIndex, color) {
+// A fill of today covers the column's hour lines (app.css), so it carries them itself, moved up by where it starts.
+function tcGround(el, top) {
+  el.style.backgroundImage = hourLinesCss(TC_SCALE, 'var(--line-soft)');
+  el.style.backgroundSize = `100% ${TC_SCALE.total}px`;
+  el.style.backgroundRepeat = 'no-repeat';
+  el.style.backgroundPosition = `0 ${-(top + 1)}px`;
+}
+
+function tcSpanEl(line, index, span, spanIndex, color, today) {
   const under = span.side === 'after' && span.from === line.start;
   const el = timeEl('div', `tc-span ${span.side}${under ? ' tc-under' : ''}`);
   const height = TC_SCALE.span(span.from, span.to);
   el.style.setProperty('--c', color);
   el.style.top = `${TC_SCALE.yOf(span.from)}px`;
+  if (today) tcGround(el, TC_SCALE.yOf(span.from));
   el.style.height = `${height}px`;
   el.dataset.tie = String(index);
   el.title = `${tcNoteName(line.note)}, filled ${kanbanDurations.hhmm(span.from)} to ${kanbanDurations.hhmm(span.to)}${span.logs ? ': drag its far edge to log it' : ''}`;
@@ -185,8 +194,10 @@ function tcHeadEl(ctx, day, workOn) {
   open.title = `${kanbanTimeRange.timeDayLong(day, true)}: open this day in Audit`;
   open.append(timeEl('span', 'tc-wd', parts.weekday), timeEl('span', 'tc-dn', parts.date));
   head.append(open);
-  const minutes = kanbanTimeCount.timeDayTotal(lines).total;
-  head.append(timeEl('span', 'tc-total', minutes ? kanbanTimeModel.timeHours(minutes) : ''));
+  const hours = kanbanTimeCount.timeDayTotal(lines);
+  const sum = timeEl('span', 'tc-sum');
+  if (hours.total) timeHoursInto(sum, hours);
+  head.append(sum);
   if (workOn) {
     const ranges = ctx.rangesOf(day);
     if (kanbanTimeCalendar.tcDayChanged(ctx.workTime, day)) {
@@ -230,7 +241,7 @@ function tcColEl(ctx, day, workOn) {
     tcDrawWork(col, day, kanbanTimeCalendar.tcWorkLines(ranges, ctx.usualOf(day), kanbanTimeCalendar.tcDayChanged(ctx.workTime, day)));
   }
   for (const line of lines) {
-    kanbanTimeCalendar.tcSpans(line).forEach((span, i) => col.append(tcSpanEl(line, all.indexOf(line), span, i, tcColorOf(line.note))));
+    kanbanTimeCalendar.tcSpans(line).forEach((span, i) => col.append(tcSpanEl(line, all.indexOf(line), span, i, tcColorOf(line.note), day === ctx.today)));
   }
   for (const item of kanbanTimeCalendar.tcLayout(lines, TC_SCALE)) col.append(tcNoteEl(item, all.indexOf(item.line), workOn));
   if (day === ctx.today && ctx.now !== null) {
@@ -302,6 +313,12 @@ function renderTimeCalendar(container, ctx) {
   const legend = timeEl('span', 'tv-legend');
   legend.append(timeEl('i', 'tv-swatch tv-bar-logged'), ' logged with a duration ', timeEl('i', 'tv-swatch tv-bar-filled'), ' filled from the gap until the next note');
   tools.append(legend);
+  const total = kanbanTimeModel.timeSummary(ctx.days, ctx.split).total;
+  if (total.logged || total.filled) {
+    const whole = timeEl('span', 'tc-whole');
+    whole.append(timeEl('span', 'tc-whole-name', `Total, ${ctx.days.length} ${ctx.days.length === 1 ? 'day' : 'days'}`), timeHoursInto(timeEl('span', 'tc-sum'), total));
+    tools.append(whole);
+  }
   root.append(tools);
   if (workOn) {
     const hint = timeEl('p', 'tc-hint');
@@ -544,6 +561,7 @@ function tcMoveSpan(d, min) {
   if (to === null) return;
   const [from, till] = d.span.side === 'after' ? [d.span.from, Math.max(d.span.from, to)] : [Math.min(d.span.to, to), d.span.to];
   d.shown.style.top = `${TC_SCALE.yOf(from)}px`;
+  if (d.kind === 'span' && d.day === tcUi.ctx.today) tcGround(d.shown, TC_SCALE.yOf(from));
   d.shown.style.height = `${Math.max(2, TC_SCALE.span(from, till))}px`;
   d.shown.classList.add('dragging');
   tcLabelAt(d, to);
@@ -567,6 +585,7 @@ function tcUndraw(d) {
   } else if (d.shown) {
     d.shown.classList.remove('dragging');
     d.shown.style.top = d.base.top;
+    if (d.kind === 'span' && d.day === tcUi.ctx.today) tcGround(d.shown, parseFloat(d.base.top));
     d.shown.style.height = d.base.height;
   }
 }

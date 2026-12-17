@@ -164,6 +164,6 @@ test('a Summary cell leads with logged and filled time together, the number the 
   treePage(page);
   const texts = (cell) => { page.ctx.cellForTest = cell; return run(page, "(() => { const e = timeCellEl('td', cellForTest); return [e.querySelector('.tv-hours').textContent, (e.querySelector('.tv-filled') || {}).textContent || null, e.querySelector('.tv-hours').classList.contains('tv-all-filled')]; })()"); };
   assert.deepStrictEqual(texts({ logged: 105, filled: 330 }), ['7h15m', '5h30m filled', false]);
-  assert.deepStrictEqual(texts({ logged: 0, filled: 150 }), ['2h30m', null, true]);
+  assert.deepStrictEqual(texts({ logged: 0, filled: 150 }), ['2h30m', 'all filled', true]);
   assert.deepStrictEqual(texts({ logged: 90, filled: 0 }), ['1h30m', null, false]);
 });

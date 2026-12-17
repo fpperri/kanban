@@ -240,16 +240,16 @@ test('a time a person types reads as hours and minutes, on a phone\'s number pad
 test('the look, Steps or Week strip, is kept for a board in the browser and starts as Steps', () => {
   const seen = {};
   const storage = { getItem: (k) => (k in seen ? seen[k] : null), setItem: (k, v) => { seen[k] = v; }, removeItem: (k) => { delete seen[k]; } };
-  assert.strictEqual(e.hoursLookLoad(storage, 'plan'), 'steps');
-  e.hoursLookSave(storage, 'plan', 'strip');
-  assert.deepStrictEqual(Object.keys(seen), ['kanban.plan.work-time.look']);
   assert.strictEqual(e.hoursLookLoad(storage, 'plan'), 'strip');
-  assert.strictEqual(e.hoursLookLoad(storage, 'other'), 'steps');
-  seen['kanban.plan.work-time.look'] = 'carousel';
-  assert.strictEqual(e.hoursLookLoad(storage, 'plan'), 'steps');
   e.hoursLookSave(storage, 'plan', 'steps');
+  assert.deepStrictEqual(Object.keys(seen), ['kanban.plan.work-time.look']);
   assert.strictEqual(e.hoursLookLoad(storage, 'plan'), 'steps');
-  assert.strictEqual(e.hoursLookLoad({ getItem() { throw new Error('blocked'); } }, 'plan'), 'steps');
+  assert.strictEqual(e.hoursLookLoad(storage, 'other'), 'strip');
+  seen['kanban.plan.work-time.look'] = 'carousel';
+  assert.strictEqual(e.hoursLookLoad(storage, 'plan'), 'strip');
+  e.hoursLookSave(storage, 'plan', 'strip');
+  assert.strictEqual(e.hoursLookLoad(storage, 'plan'), 'strip');
+  assert.strictEqual(e.hoursLookLoad({ getItem() { throw new Error('blocked'); } }, 'plan'), 'strip');
 });
 
 test('a place along the strip reads as minutes of the day, inside the strip\'s scale', () => {
