@@ -400,7 +400,7 @@ function tcUnhover(root) {
   for (const el of root.querySelectorAll('.cal-quarter-hover')) el.remove();
 }
 
-// The quarter hour a click would take lights under the pointer, as on the regular Calendar.
+// The quarter hour a click would take is outlined under the pointer.
 function tcOnHover(e) {
   const col = isDragging ? null : tcEmptyCol(e.target);
   let el = col && col.querySelector('.cal-quarter-hover');
@@ -411,7 +411,6 @@ function tcOnHover(e) {
     col.append(el);
   }
   const q = noteQuarterMin(tcMinIn(col, e));
-  el.classList.toggle('tc-over', !!e.target.closest('.tc-span'));
   el.style.top = `${TC_SCALE.yOf(q)}px`;
   el.style.height = `${TC_SCALE.span(q, q + 15)}px`;
 }

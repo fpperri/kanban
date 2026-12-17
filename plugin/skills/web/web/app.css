@@ -2329,7 +2329,7 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
 .tc-col { cursor: pointer; }
 .tc-moving .tc-col { overflow: visible; } /* a note held over another day's column is still in its own */
 .tc-moving .tc-note.dragging { cursor: grabbing; }
-.tc .cal-quarter-hover.tc-over { z-index: 2; background: none; box-shadow: inset 0 0 0 1px var(--accent); } /* over filled time an outline only, for its label keeps its ground */
+.tc .cal-quarter-hover { z-index: 2; background: none; box-shadow: inset 0 0 0 1px var(--accent); } /* an outline: the regular Calendar's wash is lost on today's, and would be a new ground under a fill's label */
 .tc-note.tc-tied { box-shadow: 0 0 0 2px var(--c); }
 .tc-note.tc-chip .tc-words { white-space: nowrap; text-overflow: ellipsis; }
 .tc-words { display: block; overflow: hidden; }

@@ -551,6 +551,16 @@ test('the tint layers are empty boxes behind their own element, none of them sta
   assert.match(RULES.find((r) => r.selectors.includes('.tc-span')).body, /border-left: 3px dashed var\(--c\);/);
 });
 
+test('the Time Calendar keeps its grounds: plain under today\'s fills and the usual time, full ink on a hovered note, an outline for the hovered quarter', () => {
+  const body = (sel) => RULES.filter((r) => r.selectors.includes(sel)).map((r) => r.body).join(' ');
+  assert.match(body('.tc-today .tc-span'), /background-color: var\(--paper\);/);
+  assert.match(body('.tc-ghost-time'), /background: var\(--paper\);/);
+  for (const state of [':hover', ':focus-visible']) {
+    for (const part of ['.tc-time', '.tc-len']) assert.match(body(`.tc-note${state} ${part}`), /color: var\(--ink\);/, `${state} ${part}`);
+  }
+  assert.match(body('.tc .cal-quarter-hover'), /background: none; box-shadow: inset 0 0 0 1px var\(--accent\);/);
+});
+
 test('no rule dims live text or a resting mark with opacity, fill-opacity or stroke-opacity, the Graph\'s included', () => {
   // Disabled and dragging states are transient; the prompt-fallback titles are italic text on their own ground
   // (the Map's, the Calendar's and the board's alike).
