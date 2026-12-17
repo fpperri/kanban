@@ -308,3 +308,12 @@ test('a file that turns up at the new name stops the rename before the old card 
   assert.strictEqual(text(dir, NEW), card(9, 'Intruder'));
   assert.ok(has(dir, '.rename-7.journal.json'));
 });
+
+test('fixLinks never rewrites a logbook note, and the stale title in it is only counted', () => {
+  const log = '.logbook/0005.sprint/0003.three/2026.12.01.0003.logbook.md';
+  const dir = board({ ...SEED, [log]: day('see [seven](0007.old-title.card.md)') });
+  const p = rn.plan(dir, 7, 'New title', { fixLinks: true });
+  assert.ok(!p.links.some((l) => l.file.startsWith('.logbook/')));
+  rn.apply(dir, 7, 'New title', { fixLinks: true });
+  assert.ok(text(dir, log).includes('(0007.old-title.card.md)'));
+});

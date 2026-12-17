@@ -127,7 +127,8 @@ function cardFolders(dir, id, config = cfg.readConfig(dir)) {
 }
 
 // Every text file that can name the card by its file name or its title: the other cards, the groups and
-// the notes of the three folders. [{ abs, links }] links being false for a file that is only counted.
+// the notes of the three folders. [{ abs, links }] links being false for a file that is only counted (the
+// logbook is history and is never rewritten).
 function referencingFiles(dir, config, own) {
   const seen = new Set([own]);
   const out = [];
@@ -143,7 +144,7 @@ function referencingFiles(dir, config, own) {
     const value = config.paths[key];
     if (!value) continue;
     for (const f of iter.readFolders(dir, value)) {
-      for (const abs of listFiles(f.abs)) if (/\.(md|txt)$/.test(abs)) add(abs, true);
+      for (const abs of listFiles(f.abs)) if (/\.(md|txt)$/.test(abs)) add(abs, key !== 'logbook');
     }
   }
   add(path.join(dir, 'notifications.md'), false);

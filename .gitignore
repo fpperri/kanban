@@ -6,3 +6,4 @@
 .claude/*
 skills-lock.json
 __pycache__/
+.rename-*.journal.json*
