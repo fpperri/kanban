@@ -121,5 +121,6 @@ window.addEventListener('DOMContentLoaded', () => {
     if (span) calendarAnchorTo(span.start);
     timeFollowIteration(value);
     renderBoard();
+    moveViewToNearestMatch();
   });
 });
