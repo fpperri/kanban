@@ -3843,6 +3843,7 @@ window.addEventListener('DOMContentLoaded', () => {
     // let this path reach doArchive on one even if that ever fails to apply.
     if (currentDetailId != null && !currentDetailArchived) doArchive(currentDetailId, { onSuccess: closeCard });
   });
+  $('#detail-rename-btn').addEventListener('click', () => { if (currentDetailId != null) openRename(currentDetailId); });
   $('#detail-delete-btn').addEventListener('click', () => {
     if (currentDetailId != null) doDelete(currentDetailId, { onSuccess: closeCard });
   });

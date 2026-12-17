@@ -204,7 +204,7 @@ const pageSourceModule = (() => {
     }
 
     async function answer(method, path, body) {
-      const write = method !== 'GET';
+      const write = method !== 'GET' && !(body && body.dryRun === true && /^\/api\/cards\/[^/]+\/rename$/.test(path.split('?')[0]));
       const deskReason = write ? deskJob({ method, path, body }) : null;
       if (deskReason) return reply(403, { error: deskReason });
       const at = canonical(ids.routePath(path));

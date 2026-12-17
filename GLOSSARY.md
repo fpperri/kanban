@@ -24,7 +24,7 @@ How a card is referred to in prose written for a human: one code span holding th
 _Avoid_: the title outside the span (`` `board#id` `` Title), bare `#N`, a paraphrase where the title belongs, `#N` for anything that is not a card.
 
 **Title**:
-The card's H1, the only stored name, and what a mention carries. It must identify the card out of context: a noun phrase of roughly seventy characters or fewer; an `area:` prefix is allowed but the remainder must stand alone. An AI that services a card may retitle it to meet this bar; done and archived cards keep their titles. The filename slug never follows a retitle.
+The card's H1, the only stored name, and what a mention carries. It must identify the card out of context: a noun phrase of roughly seventy characters or fewer; an `area:` prefix is allowed but the remainder must stand alone. An AI that services a card may retitle it to meet this bar; done and archived cards keep their titles. A title edit keeps the filename slug; an explicit rename (the card details' Rename, `POST /api/cards/:id/rename`, `rename_card.js`) moves the file name and the note folders to the new title, and leaves every id-keyed reference and the history as written (ADR 0028).
 _Avoid_: a prompt as a title, a verb-only fragment ("fix", "follow-up"), a second short-title or identifier field.
 
 **Narrative Entry Shape**:

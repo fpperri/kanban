@@ -1121,8 +1121,8 @@ the git root that holds the board, the nearest folder at or above it with a `.gi
 folder, or a file as in a git worktree); with none, the server names the path and that
 feature is off, as if its line were absent. `<card>` is the file name of the card or group a
 note, page or list is about, without its extension (`0007.fix-login`, `I0002.zephyr-2`); the
-folder is matched to its target by the id at the front of its name, so renaming the card keeps
-its folder, and a note about nothing drops the segment. With `<iteration>` and `<card>` side by
+folder is matched to its target by the id at the front of its name, so editing the card's title keeps
+its folder (an explicit **Rename** moves it, see ADR 0028), and a note about nothing drops the segment. With `<iteration>` and `<card>` side by
 side, a folder both could name (`work/0007.fix-login`, a card's folder with no iteration) is
 read once, as the kind its id says: an iteration's id makes it the iteration's, a card's or a
 group's makes it the card's. The gear does not write `vars:` and
@@ -1168,6 +1168,17 @@ scratchpad** is another, for a card or a group that has a page, and **Its todo l
 **Delete group…** opens the same popup for a group, with **Its member cards**, which lists the
 cards it would delete and names the ones another group holds, which it skips; ticking it
 offers, unticked, those members' logbooks, scratchpads and todo lists too. Archiving never opens it.
+
+**Rename.** The card details' **Rename** button (beside Edit) renames the card on purpose, which a title edit
+does not: an edit changes the H1 only and the file name and note folders keep their old slug. It opens a popup
+with the title, **Show plan** (or Enter) asks the server for a dry run and draws the plan: the title and the
+file name before and after, each note folder that moves with its file count (a merge says so), the links in the
+card's own body that follow the folder, the links to the old file name elsewhere (left as written unless
+**Rewrite the links...** is ticked) and the warnings (a done or archived card renames where it is). Nothing is
+written until **Rename**; Cancel, Esc and a click away write nothing. After it the details show the new title,
+the card keeps its place, the toast names both titles and the bell holds one notification with both full mentions,
+the file move, the folder moves with counts and the verify result. A page that carries its board queues the rename
+as one change; its dry run queues nothing. ADR 0028.
 
 **Delete, more** — permanently removes the card file, after the **delete popup** (the tile's and the detail's Delete…, and the right-click menu's Delete on one card or on a selection: one popup for the whole selection, so it asks once). The popup says what goes, and says which groups lose the card: its id always leaves every group's list, so no group points at a gone card. **Its scratchpad** (only when the board keeps scratchpads and the card has a page, or **Their scratchpads** with the count over a selection) deletes its page, and unticked the page stays: the kanban never deletes one otherwise. **Its todo list** (only when the board keeps todo lists and the card has one, or **Their todo lists** over a selection) is the third, the same way. A group's popup (the Group tab's **Delete group…**) deletes the group file and offers the same logbook, scratchpad and todo list boxes, plus **Its member cards**: the list shows each member it would delete and names the members another group holds as skipped, with the groups that hold them, and only the others are deleted. Ticking it offers, each unticked, **Their logbooks**, **Their scratchpads** and **Their todo lists**, counted over the members it would delete; unticked, those files stay.
 

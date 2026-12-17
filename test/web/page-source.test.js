@@ -308,3 +308,15 @@ test('a copy of one todo list edit, then another edit to the same list, leaves t
   assert.strictEqual(after.queued, 1);
   assert.strictEqual(guard.leaving(after, src.fingerprint()), 'unsent');
 });
+
+test('a rename dry run answers the plan and queues nothing; the rename itself queues one change', async () => {
+  const src = open(memoryStorage());
+  const dry = await src.request('POST', '/api/cards/3/rename', { title: 'Three renamed', dryRun: true });
+  assert.strictEqual(dry.status, 200);
+  assert.strictEqual(dry.json.plan.file.to, '0003.three-renamed.card.md');
+  assert.deepStrictEqual(src.records(), []);
+  const done = await src.request('POST', '/api/cards/3/rename', { title: 'Three renamed', version: dry.json.plan.version });
+  assert.strictEqual(done.status, 200);
+  assert.strictEqual(src.records().length, 1);
+  assert.strictEqual(src.records()[0].change.path, '/api/cards/3/rename');
+});
