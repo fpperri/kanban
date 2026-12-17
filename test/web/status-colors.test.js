@@ -124,11 +124,11 @@ test('the map node border is one neutral weight for every status — status move
   for (const status of ['backlog', 'todo', 'doing', 'done', 'unknown']) {
     assert.ok(!css.includes(`.map-node.status-${status} rect`), `no more per-status rect stroke rule: ${status}`);
   }
-  // Untouched: selection glow, external dashing, the back-edge amber, and
+  // Untouched: selection glow, external dashing, the loop line's red, and
   // archive's own border mute all keep their existing treatments.
   assert.match(css, /\.map-node\.selected\s*\{[^}]*filter:\s*drop-shadow/, 'selection glow untouched');
   assert.match(css, /\.map-node\.external rect\s*\{[^}]*stroke-dasharray/, 'external-node dashing');
-  assert.match(css, /\.map-edge\.back-edge\s*\{[^}]*stroke:\s*var\(--id-waiting\)/, 'cycle back-edge amber untouched');
+  assert.match(css, /\.map-edge\.back-edge\s*\{[^}]*stroke:\s*var\(--blocked-ink\)/, 'the loop line is red');
   assert.ok(css.includes('.map-node.archived rect { stroke: var(--st-archive);'), 'archive dimming (the border exception) untouched');
 });
 

@@ -207,8 +207,8 @@ test('a row is ordered by status before cards are placed, and parent lines are d
   const body = fn('buildMapSvg');
   assert.match(body, /mapOrderRow\(ids, graph, draw\.order, draw\.statuses\)/);
   assert.match(body, /mapRowPositions\(layers, heights, draw\.align, MAP_DIMS\)/);
-  assert.match(body, /buildParentLinesSvg\(graph, pos, layer, draw\.parent\)/);
-  assert.ok(body.indexOf('map-arrow') < body.indexOf('buildParentLinesSvg('), 'lines after arrows');
+  assert.match(body, /buildParentLinesSvg\(graph, pos, layer, draw\.parent, heads\)/);
+  assert.ok(body.indexOf('mapDependencyPaths(') < body.indexOf('buildParentLinesSvg('), 'lines after arrows');
 });
 
 test('the SVG\'s rich rows and roll-up segments are painted after the markup lands, which the CSP needs', () => {
