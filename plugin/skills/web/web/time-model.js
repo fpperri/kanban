@@ -90,7 +90,9 @@ const timeModelModule = (() => {
     return [`${range.timeDayLong(look.day)} ${note.at || 'untimed'}`, label, [...reasons, ...(target === '' ? [excerpt] : [])].filter(Boolean).join(', ')].filter(Boolean).join(' · ');
   }
 
-  const cell = (text) => String(text).replace(/\|/g, '\\|').replace(/\r?\n/g, ' ');
+  // A cell shows its text as written: a tag is shown, not run, and a written entity stays as typed.
+  const plain = (text) => String(text).replace(/&(?=#?\w+;)/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/\r?\n/g, ' ');
+  const cell = (text) => plain(text).replace(/\|/g, '\\|');
 
   // The Summary as Markdown to paste into a report. `o`: { title, dayLabel(day) (a column head), labelOf(row) (a
   // row's name), looks (timeLooks's answer), lookLabel(look) (one look in words), cardCounts }. The table has
@@ -100,7 +102,7 @@ const timeModelModule = (() => {
   function timeMarkdown(summary, o = {}) {
     const heads = ['Card', ...summary.days.map((d) => (o.dayLabel ? o.dayLabel(d) : d)), 'Total'];
     const lines = [];
-    if (o.title) lines.push(`## ${o.title}`, '');
+    if (o.title) lines.push(`## ${plain(o.title)}`, '');
     lines.push(`| ${heads.map(cell).join(' | ')} |`, `| ${['---', ...summary.days.map(() => '---:'), '---:'].join(' | ')} |`);
     for (const row of summary.rows) {
       lines.push(`| ${[o.labelOf ? o.labelOf(row) : row.target, ...summary.days.map((d) => timeCellText(row.days[d])), timeCellText(row)].map(cell).join(' | ')} |`);
@@ -114,7 +116,7 @@ const timeModelModule = (() => {
     const looks = o.looks || [];
     if (looks.length) {
       lines.push('', `Needs a look (${looks.length}):`);
-      for (const look of looks) lines.push(`- ${o.lookLabel ? o.lookLabel(look) : `${look.day}: ${look.why.join(', ')}`}`);
+      for (const look of looks) lines.push(`- ${plain(o.lookLabel ? o.lookLabel(look) : `${look.day}: ${look.why.join(', ')}`)}`);
     }
     return `${lines.join('\n')}\n`;
   }

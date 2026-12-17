@@ -97,3 +97,48 @@ test('It\'s fine and Don\'t count save through the view\'s save, saying what hap
   assert.deepStrictEqual(run(page, 'window.__sent'), [['PATCH', '/api/notes', 'fine'], ['PATCH', '/api/notes', 'ignored']]);
   assert.deepStrictEqual(run(page, 'window.__said'), ['Marked as fine. Tue 15 Dec stays at 4h.', 'Not counted. Tue 15 Dec goes from 4h to 3h30m.']);
 });
+
+// A small stand-in tree for the part to draw into, so the test can see what the part asked the page to scroll.
+function treePage(page) {
+  const scrolled = [];
+  const make = (tag) => {
+    const classes = new Set();
+    const el = {
+      tag, children: [], dataset: {}, style: {}, listeners: {}, parent: null, textContent: '',
+      classList: { add: (c) => classes.add(c), remove: (c) => classes.delete(c), contains: (c) => classes.has(c), toggle: (c, on) => { if (on === undefined ? !classes.has(c) : on) classes.add(c); else classes.delete(c); } },
+      set className(v) { classes.clear(); String(v).split(/\s+/).filter(Boolean).forEach((c) => classes.add(c)); },
+      get className() { return [...classes].join(' '); },
+      append(...kids) { for (const k of kids) { if (typeof k === 'string') continue; k.parent = el; el.children.push(k); } },
+      addEventListener() {},
+      setAttribute() {},
+      querySelector(sel) { return el.querySelectorAll(sel)[0] || null; },
+      querySelectorAll(sel) {
+        const want = sel.split('.').filter(Boolean);
+        const out = [];
+        const walk = (n) => { for (const k of n.children) { if (want.every((c) => k.classList.contains(c))) out.push(k); walk(k); } };
+        walk(el);
+        return out;
+      },
+      getBoundingClientRect: () => ({ left: 0, top: 0, width: 0, height: 0 }),
+      scrollIntoView() { scrolled.push(el.dataset.day); },
+      focus() {},
+    };
+    return el;
+  };
+  page.ctx.document.createElement = make;
+  return { scrolled, container: make('div') };
+}
+
+test('a redraw of the same day leaves the scroll alone; a change of day brings its button into view', async () => {
+  const page = await pageOn();
+  const { scrolled, container } = treePage(page);
+  const draw = (focusDay) => { page.ctx.focusDayForTest = focusDay; page.run('renderTimeAudit(timeAuditHost, { ...timeContext(), focusDay: focusDayForTest })'); };
+  page.ctx.timeAuditHost = container;
+  draw('2026-12-14');
+  assert.deepStrictEqual(scrolled, ['2026-12-14'], 'the first draw shows the picked day');
+  draw('2026-12-14');
+  draw('2026-12-14');
+  assert.deepStrictEqual(scrolled, ['2026-12-14'], 'a save or a poll that redraws the same day scrolls nothing');
+  draw('2026-12-15');
+  assert.deepStrictEqual(scrolled, ['2026-12-14', '2026-12-15'], 'another day is brought into view');
+});

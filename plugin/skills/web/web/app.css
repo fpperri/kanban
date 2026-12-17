@@ -2268,6 +2268,7 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
   .tv-outside { margin-left: 0; width: 100%; }
   .tv-table .tv-rowhead { max-width: 9em; }
   .tv-card { max-width: 9em; }
+  .tv-kind-tag { display: block; width: max-content; margin: 2px 0 0; }
 }
 /* --- The Time view's Calendar (time-calendar-ui.js): a column for each day of up to seven, one on the phone. A note is a
    chip or a block in its card's colour (--c, one of the --hash tokens); the time filled behind it is the same colour,
@@ -2299,14 +2300,14 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
 .tc-off { position: absolute; left: 0; right: 0; background: var(--raised); pointer-events: none; }
 .tc-nowline { position: absolute; left: 0; right: 0; height: 2px; background: var(--accent); z-index: 4; pointer-events: none; }
 .tc-span { position: absolute; left: 2px; right: 2px; z-index: 1; box-sizing: border-box; overflow: visible; border: 1px dashed var(--c); border-left: 3px dashed var(--c); border-radius: .15rem; background: repeating-linear-gradient(135deg, var(--c) 0 1px, transparent 1px 10px); font-size: 0.7rem; line-height: 1.3; }
-.tc-span-label { display: block; overflow: hidden; padding: 1px 4px; color: var(--mut); white-space: nowrap; text-overflow: ellipsis; }
+.tc-span-label { display: block; overflow: hidden; padding: 1px 4px; background: var(--surface); color: var(--mut); white-space: nowrap; text-overflow: ellipsis; }
 .tc-span-handle { position: absolute; left: 0; right: 0; height: 8px; cursor: ns-resize; touch-action: none; z-index: 2; }
 .tc-span-handle.top { top: 0; }
 .tc-span-handle.bottom { bottom: 0; }
 .tc-span-handle:hover { background: var(--handle-wash); }
 .tc-span.tc-tied { background: repeating-linear-gradient(135deg, var(--c) 0 1px, transparent 1px 5px); }
 .tc-span.tc-under .tc-span-label { padding-top: 21px; }
-.tc-note { position: absolute; z-index: 3; box-sizing: border-box; overflow: hidden; padding: 1px 5px; background: var(--surface); border: 1px solid var(--line-strong); border-left: 3px solid var(--c); border-radius: .15rem; box-shadow: var(--shadow); color: var(--ink); font-size: 0.75rem; line-height: 1.3; cursor: pointer; touch-action: none; user-select: none; }
+.tc-note { position: absolute; z-index: 3; box-sizing: border-box; overflow: hidden; padding: 1px 5px; background: var(--surface); border: 1px solid var(--line-strong); border-left: 3px solid var(--c); border-radius: .15rem; box-shadow: var(--shadow); color: var(--ink); font-size: 0.75rem; line-height: 1.3; cursor: pointer; user-select: none; }
 .tc-note:hover, .tc-note:focus-visible { background: var(--hover-wash); border-color: var(--line-strong); border-left-color: var(--c); }
 .tc-note:focus-visible { outline: 2px solid var(--accent); }
 .tc-note.tc-tied { box-shadow: 0 0 0 2px var(--c); }
@@ -2345,10 +2346,19 @@ code.mention.same:focus-visible { outline: 2px solid var(--mention); outline-off
   .tc-line::after { top: 28px; }
   .tc-line.up::after { top: 0; }
   .tc-line:not(.up):hover::after, .tc-line:not(.up):focus-visible::after, .tc-line:not(.up).drag::after { top: 26px; }
-  .tc-line-time { top: 0; visibility: visible; }
-  .tc-line.up .tc-line-time { top: 30px; }
+  .tc-line-time { top: 31px; visibility: visible; }
+  .tc-line.up .tc-line-time { top: -16px; }
   .tc-handle { height: 8px; }
   .tc-span-handle { height: 16px; }
+}
+/* A finger takes the edge of a note by a taller handle, which gives way to the note's own height so that the middle of a
+   short note stays a tap that opens the palette. The edge reaches out past the note, so a chip of 18px still has one a
+   finger can take. */
+@media (pointer: coarse) {
+  .tc-note { overflow: visible; }
+  .tc-note .tc-handle, .tc-note.tc-chip .tc-handle { height: calc(16px + min(10px, 33%)); }
+  .tc-note .tc-handle.top { top: -16px; }
+  .tc-note .tc-handle.bottom { bottom: -16px; }
 }
 body.notes-docked main#board, body.notes-docked .map-view, body.notes-docked .calendar-view, body.notes-docked .gantt-view, body.notes-docked .graph-view, body.notes-docked .time-view { margin-right: var(--np-dock-w); }
 /* The palette's place (notes-palette.js notesDockSync, notes-place.js): Right is the dock above; Left is the same dock on the

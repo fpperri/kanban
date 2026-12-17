@@ -85,3 +85,29 @@ test('a draw while a drag is held drops it and lets the poll go', async () => {
   assert.strictEqual(page.run('tcUi.drag'), null);
   assert.strictEqual(page.run('isDragging'), false);
 });
+
+const heldEdge = (moved) => `tcUi.drag = { kind: 'edge', moved: ${moved}, el: { releasePointerCapture() {} }, col: { querySelector: () => null }, shown: { classList: { remove() {} }, style: {} }, base: { top: '', height: '' }, pointerId: 1 }; isDragging = true;`;
+const swallowed = (page) => page.run("(() => { let stopped = false; tcOnSwallow({ preventDefault() {}, stopPropagation() { stopped = true; } }); return stopped; })()");
+
+test('Escape during an edge drag, then the release, swallows the click that follows; the next click is its own', async () => {
+  const page = await pageOn();
+  page.run(heldEdge(true));
+  page.run("tcOnEscape({ key: 'Escape', preventDefault() {}, stopPropagation() {} })");
+  assert.strictEqual(page.run('tcUi.drag'), null);
+  page.run('tcOnUp({ pointerId: 1 }, true)');
+  assert.strictEqual(swallowed(page), true, 'the click after the release opens nothing');
+  assert.strictEqual(swallowed(page), false, 'the next click is a real one');
+});
+
+test('Escape before the drag moved leaves the click alone, and a later press forgets an Escape that was never released', async () => {
+  const page = await pageOn();
+  page.run(heldEdge(false));
+  page.run("tcOnEscape({ key: 'Escape', preventDefault() {}, stopPropagation() {} })");
+  page.run('tcOnUp({ pointerId: 1 }, true)');
+  assert.strictEqual(swallowed(page), false);
+  page.run(heldEdge(true));
+  page.run("tcOnEscape({ key: 'Escape', preventDefault() {}, stopPropagation() {} })");
+  page.run("tcOnDown({ button: 0, target: { closest: () => null } })");
+  page.run('tcOnUp({ pointerId: 1 }, true)');
+  assert.strictEqual(swallowed(page), false);
+});

@@ -12,7 +12,7 @@
 
 // What the part holds in this page: the note being assigned (its file and place), whether Already looked at is
 // open, and whether an assign is on its way.
-const timeAuditUi = { assigning: '', openDone: false, busy: false };
+const timeAuditUi = { assigning: '', openDone: false, busy: false, shownDay: null };
 
 const auditKey = (note) => `${note.file}|${note.index}`;
 const auditTarget = (note) => {
@@ -306,8 +306,17 @@ function renderTimeAudit(container, ctx) {
   if (done.length) root.append(auditLooked(ctx, done));
   container.append(root);
 
+  // The strip is centred on the picked day on every draw (it moves nothing but the strip); the page scrolls to the strip
+  // only when the day changed, so a save or a poll that redraws the same day leaves the reader where they are.
   const active = root.querySelector('.tv-aud-day.active');
-  if (active && active.scrollIntoView) active.scrollIntoView({ block: 'nearest', inline: 'center' });
+  const strip = root.querySelector('.tv-aud-strip');
+  if (active && strip && active.getBoundingClientRect) {
+    const a = active.getBoundingClientRect();
+    const s = strip.getBoundingClientRect();
+    strip.scrollLeft += a.left + a.width / 2 - (s.left + s.width / 2);
+  }
+  if (active && picked !== timeAuditUi.shownDay && active.scrollIntoView) active.scrollIntoView({ block: 'nearest', inline: 'center' });
+  timeAuditUi.shownDay = picked || null;
 }
 
 kanbanTimeParts.register('audit', {

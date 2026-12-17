@@ -16,7 +16,7 @@
 // part was sent to that the window has gone to, the grid's scroll, the context of the last draw, the drag in
 // hand, the line to focus once drawn, the saves of the keys in line and whether the click after a drag is to be
 // swallowed.
-const tcUi = { key: '', from: 0, seenDay: null, scrollTop: null, ctx: null, root: null, phone: null, drag: null, refocus: null, chain: Promise.resolve(), suppress: false };
+const tcUi = { key: '', from: 0, seenDay: null, scrollTop: null, ctx: null, root: null, phone: null, drag: null, escaped: null, refocus: null, chain: Promise.resolve(), suppress: false };
 
 const TC_SCALE = kanbanTimeCalendar.tcScale();
 
@@ -456,6 +456,7 @@ function tcPointerMin(d, e) {
 
 function tcOnDown(e) {
   if (e.button !== 0 || tcUi.drag || !tcUi.ctx) return;
+  tcUi.escaped = null;
   const line = e.target.closest('.tc-line');
   const grip = e.target.closest('.tc-handle, .tc-span-handle');
   const el = line || grip;
@@ -582,16 +583,26 @@ function tcOnEscape(e) {
   e.preventDefault();
   e.stopPropagation();
   tcEndDrag(d);
-  if (d.moved) tcUndraw(d);
+  if (d.moved) { tcUndraw(d); tcUi.escaped = d.pointerId; }
+}
+
+// The click that follows the release of a drag that moved opens nothing.
+function tcHoldClick() {
+  tcUi.suppress = true;
+  setTimeout(() => { tcUi.suppress = false; }, 50);
 }
 
 function tcOnUp(e, commit) {
   const d = tcUi.drag;
+  if (!d && tcUi.escaped !== null && e.pointerId === tcUi.escaped) {
+    tcUi.escaped = null;
+    tcHoldClick();
+    return;
+  }
   if (!d || e.pointerId !== d.pointerId) return;
   tcEndDrag(d);
   if (!d.moved) return;
-  tcUi.suppress = true;
-  setTimeout(() => { tcUi.suppress = false; }, 50);
+  tcHoldClick();
   if (!commit) { tcUndraw(d); return; }
   const ctx = tcUi.ctx;
   const saved = d.kind === 'line' ? tcDropLine(ctx, d) : tcDropEdge(ctx, d);

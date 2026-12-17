@@ -194,3 +194,20 @@ test('the Markdown of a page built without part of the board says so', () => {
   assert.ok(text.includes(`**${words}**`));
   assert.ok(!markdownOf(m.timeSummary(DAYS, count.timeSplit(rows, null)), { built: '' }).includes('built without'));
 });
+
+test('a title with HTML tags in it is pasted as its literal text, and an ordinary title is unchanged', () => {
+  const { rows } = board();
+  const text = markdownOf(m.timeSummary(DAYS, count.timeSplit(rows, null)), { labelOf: (row) => (row.target === '3' ? '#3 Fix <img src=x onerror=alert(1)> & <b>bold</b> | pipe' : '#7 R&D (plan) 3 > 2') });
+  assert.doesNotMatch(text, /<img|<b>/);
+  assert.match(text, /\| #3 Fix &lt;img src=x onerror=alert\(1\)&gt; & &lt;b&gt;bold&lt;\/b&gt; \\\| pipe \|/);
+  assert.match(text, /\| #7 R&D \(plan\) 3 &gt; 2 \|/);
+});
+
+test('the range heading and the Needs a look list paste a title as its literal text too', () => {
+  const { rows } = board();
+  const summary = m.timeSummary(DAYS, count.timeSplit(rows, null));
+  const text = m.timeMarkdown(summary, { title: 'Time, <i>sprint</i> | a', looks: [{ day: DAYS[0], why: ['x'] }], lookLabel: () => '#7 Fix <b>bold</b> & <script>x</script>' });
+  assert.doesNotMatch(text, /<i>|<b>|<script>/);
+  assert.match(text, /^## Time, &lt;i&gt;sprint&lt;\/i&gt; \| a$/m);
+  assert.match(text, /^- #7 Fix &lt;b&gt;bold&lt;\/b&gt; & &lt;script&gt;x&lt;\/script&gt;$/m);
+});
