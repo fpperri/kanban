@@ -16,7 +16,7 @@ Previous and next step by the range's own length (a week, an iteration, or the t
 
 A row for each card with notes in the range (its `#id` and title, a click opens the card's details), a row for each group with notes of its own, and a row for **No card**, the loose notes. A column for each day, the first column pinned while the days scroll sideways. A day's header goes to the Audit part with that day, through the registry (`ctx.goTo('audit', day)`); until a part named `audit` is registered the click does nothing. The last column and the last row are the totals.
 
-A cell shows the **logged time** (the note's duration) and, apart from it, the **filled time** (italic, with a plus after a logged number): a note with a time and no duration fills from its time to the next counted note of the day, stopped by the day's work time and, on today, by now. A bar under the numbers shows the share of each. The counting, the handles it counts and the fill rules are the six lines of `config.yaml` (`plugin/skills/kanban/references/config.md`).
+A cell shows its hours in one number, the **logged time** (the note's duration) and the **filled time** together, the same number as the Calendar's day heads. When only a part of it is filled, that part is said small under it (`5h30m filled`); hours that are all filled are italic. Filled time is: a note with a time and no duration fills from its time to the next counted note of the day, stopped by the day's work time and, on today, by now. A bar under the numbers shows the share of each. The counting, the handles it counts and the fill rules are the six lines of `config.yaml` (`plugin/skills/kanban/references/config.md`).
 
 Under the table, **Needs a look** lists the notes with no card and the notes outside work time, except those marked `audit: fine`. **Copy as Markdown** puts the table, its totals and that list on the clipboard.
 
@@ -52,7 +52,7 @@ The poll does not draw over a field of the view that has the focus, or text sele
 
 ## The Audit part
 
-**Audit** is the third part, the one a day's header in Summary goes to. A strip of the range's days comes first, a day's button with how many notes on it need a look; the day picked is the one asked for (a day's header, a day button), else the first day with a look, else today. Under it, for the whole range:
+**Audit** is the third part, the one a day's header in Summary goes to. A strip of the range's days comes first, a day's button with how many notes on it need a look. Pressing a day (or a day's header in Summary or the Calendar) shows only that day in the lists below until it is pressed again or **Show every day** is; the badge on the Audit button still counts the whole range. With no day pressed the lists hold the whole range, and the ledger is the first day with a look, else today. The lists:
 
 - **Needs a look** lists a note about a card that lies outside work time, and a note that filling stretched past 2 hours (its logged and filled time together, with some of it filled). Each line says when, which card and why, quotes the note, says where its number came from, and has **It's fine** (the warning goes, the hours stay) and **Don't count** (the note is left out of the hours, and the note before it fills on).
 - **Notes about no card** lists the loose notes with **Assign to a card** (the page's card picker, then `POST /api/notes/assign`) and **Don't count**. A loose note's hours stay in the **No card** row until it has a card or is not counted.

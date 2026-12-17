@@ -1,6 +1,6 @@
 'use strict';
-// The Time view's Audit part on the page: a strip of the range's days, then what needs a look in the whole range
-// (the warnings, then the loose notes with Assign to a card and Don't count), the picked day's ledger with where
+// The Time view's Audit part on the page: a strip of the range's days, then what needs a look in the whole range, or
+// in the one day pressed in the strip until it is pressed again (the warnings, then the loose notes with Assign to a card and Don't count), the picked day's ledger with where
 // each number came from, and Already looked at with Put back. A click on a listed note opens the notes palette
 // on its card with that note selected. The rules are time-audit.js; the saves are the view's own (ctx.save.note,
 // time-parts.js), so each one says what it did to the day's total and can be undone; only an assign is sent here,
@@ -119,23 +119,24 @@ function auditAssignField(ctx, note, hours) {
 
 // ---------- drawing ----------
 
-function auditDayStrip(ctx, picked, looks) {
+// A day's button shows only that day in the lists below; pressed again, they show the whole range.
+function auditDayStrip(ctx, chosen, looks) {
   const strip = timeEl('div', 'tv-aud-strip');
   strip.setAttribute('role', 'group');
   strip.setAttribute('aria-label', 'Day');
   for (const day of ctx.days) {
     const parts = kanbanTimeRange.timeDayParts(day);
     const count = looks.filter((k) => k.day === day).length;
-    const b = timeEl('button', `cal-nav tv-aud-day${day === picked ? ' active' : ''}${day === ctx.today ? ' tv-now' : ''}`);
+    const b = timeEl('button', `cal-nav tv-aud-day${day === chosen ? ' active' : ''}${day === ctx.today ? ' tv-now' : ''}`);
     b.type = 'button';
     b.dataset.day = day;
     b.dataset.keepsSelection = '';
     b.dataset.holdsPoll = '';
-    b.setAttribute('aria-pressed', String(day === picked));
-    b.title = kanbanTimeRange.timeDayLong(day, true);
+    b.setAttribute('aria-pressed', String(day === chosen));
+    b.title = `${kanbanTimeRange.timeDayLong(day, true)}: ${day === chosen ? 'show every day again' : 'show this day only'}`;
     b.append(timeEl('span', 'tv-wd', parts.weekday), timeEl('span', 'tv-dn', parts.date));
     if (count) b.append(timeEl('span', 'tv-badge', String(count)));
-    b.addEventListener('click', () => ctx.goTo('audit', day));
+    b.addEventListener('click', () => ctx.goTo('audit', day === chosen ? null : day));
     strip.append(b);
   }
   return strip;
@@ -266,10 +267,12 @@ function auditLooked(ctx, done) {
 
 function renderTimeAudit(container, ctx) {
   const audit = kanbanTimeAudit;
-  const looks = audit.timeLooks(ctx.days, ctx.linesByDay, ctx.shown);
-  const done = audit.timeLooked(ctx.days, ctx.notesByDay, ctx.shown);
+  const allLooks = audit.timeLooks(ctx.days, ctx.linesByDay, ctx.shown);
+  const chosen = ctx.days.includes(ctx.focusDay) ? ctx.focusDay : null;
+  const looks = chosen ? allLooks.filter((k) => k.day === chosen) : allLooks;
+  const done = audit.timeLooked(chosen ? [chosen] : ctx.days, ctx.notesByDay, ctx.shown);
   const withNotes = ctx.days.filter((d) => (ctx.notesByDay[d] || []).length);
-  const picked = audit.timeAuditDay({ days: ctx.days, today: ctx.today, looks, withNotes, focusDay: ctx.focusDay });
+  const picked = audit.timeAuditDay({ days: ctx.days, today: ctx.today, looks: allLooks, withNotes, focusDay: ctx.focusDay });
   const root = timeEl('div', 'tv-audit');
 
   const ledgers = new Map();
@@ -279,19 +282,20 @@ function renderTimeAudit(container, ctx) {
   };
   const entryOf = (day, note) => ledgerOf(day).find((e) => e.note === note) || null;
 
-  if (picked) root.append(auditDayStrip(ctx, picked, looks));
+  if (picked) root.append(auditDayStrip(ctx, chosen, allLooks));
 
   const warnings = audit.timeWarnings(looks);
   const loose = audit.timeLoose(looks);
-  const first = auditSection(`Needs a look · ${looks.length}`, "Click a note to open it in the notes palette. It's fine clears the warning and the hours stay. Don't count takes the note's hours out, and the note before it fills on.", 'tv-aud-warnings');
+  const first = auditSection(`Needs a look${chosen ? `, ${kanbanTimeRange.timeDayLong(chosen)}` : ''} · ${looks.length}`, "Click a note to open it in the notes palette. It's fine clears the warning and the hours stay. Don't count takes the note's hours out, and the note before it fills on.", 'tv-aud-warnings');
   if (!ctx.time.workTime) first.append(timeEl('p', 'tv-aud-hint', 'Work time is off, so no note is outside it.'));
   if (warnings.length) {
     const list = timeEl('ul', 'tv-aud-list');
     for (const look of warnings) list.append(auditLookItem(ctx, look, entryOf));
     first.append(list);
   } else if (!loose.length) {
-    first.append(timeEl('p', 'tv-aud-none', 'Nothing needs a look in this range.'));
+    first.append(timeEl('p', 'tv-aud-none', chosen ? 'Nothing needs a look on this day.' : 'Nothing needs a look in this range.'));
   }
+  if (chosen) first.querySelector('.tv-aud-head').append(' ', auditButton('tv-aud-all', 'Show every day', '', () => ctx.goTo('audit', null)));
   root.append(first);
 
   if (loose.length) {
@@ -306,7 +310,7 @@ function renderTimeAudit(container, ctx) {
   if (done.length) root.append(auditLooked(ctx, done));
   container.append(root);
 
-  // The strip is centred on the picked day on every draw (it moves nothing but the strip); the page scrolls to the strip
+  // The strip is centred on the pressed day on every draw (it moves nothing but the strip); the page scrolls to the strip
   // only when the day changed, so a save or a poll that redraws the same day leaves the reader where they are.
   const active = root.querySelector('.tv-aud-day.active');
   const strip = root.querySelector('.tv-aud-strip');
@@ -315,8 +319,8 @@ function renderTimeAudit(container, ctx) {
     const s = strip.getBoundingClientRect();
     strip.scrollLeft += a.left + a.width / 2 - (s.left + s.width / 2);
   }
-  if (active && picked !== timeAuditUi.shownDay && active.scrollIntoView) active.scrollIntoView({ block: 'nearest', inline: 'center' });
-  timeAuditUi.shownDay = picked || null;
+  if (active && chosen !== timeAuditUi.shownDay && active.scrollIntoView) active.scrollIntoView({ block: 'nearest', inline: 'center' });
+  timeAuditUi.shownDay = chosen;
 }
 
 kanbanTimeParts.register('audit', {

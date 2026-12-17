@@ -62,7 +62,7 @@ module.exports = {
     await clickOn('#time-view .tv-part[data-part="audit"]');
     check('time-audit: Audit draws', await waitFor(AUDIT, 6000));
     check('time-audit: a button for each day of the range', await ev(count('.tv-aud-day')) === 12, String(await ev(count('.tv-aud-day'))));
-    check('time-audit: it opens on the first day with a look', await ev(`document.querySelector('#time-view .tv-aud-day.active').dataset.day`) === '2026-10-12' && /Mon 12 Oct/.test(await ev(ledgerHead)), await ev(ledgerHead));
+    check('time-audit: it opens on the first day with a look', await ev(count('.tv-aud-day.active')) === 0 && /Mon 12 Oct/.test(await ev(ledgerHead)), await ev(ledgerHead));
     check('time-audit: a day with looks shows how many', await ev(`document.querySelector('#time-view .tv-aud-day[data-day="2026-10-12"] .tv-badge').textContent`) === '3');
     check('time-audit: four warnings and two loose notes', await ev(count('.tv-aud-warnings .tv-aud-item')) === 4 && await ev(count('.tv-aud-loose-box .tv-aud-item')) === 2, `${await ev(count('.tv-aud-warnings .tv-aud-item'))} ${await ev(count('.tv-aud-loose-box .tv-aud-item'))}`);
     check('time-audit: a warning says when, which card and why', await ev(`${within('.tv-aud-warnings .tv-aud-item', 'vm patch window')}.querySelector('.tv-aud-note').textContent`) === 'Tue 13 Oct 03:45 · #7 Replace the flaky vendor sdk · outside work time' || /Tue 13 Oct 03:45 · #7 .* · outside work time/.test(await ev(`${within('.tv-aud-warnings .tv-aud-item', 'vm patch window')}.querySelector('.tv-aud-note').textContent`)));
@@ -138,6 +138,17 @@ module.exports = {
     // --- a day ----------------------------------------------------------------------------------------------
     await clickOn('#time-view .tv-aud-day[data-day="2026-10-14"]');
     check('time-audit: a day button draws that day\'s ledger', await waitFor(`/Wed 14 Oct/.test(${ledgerHead})&&!!${within('.tv-aud-line', 'iteration planning')}`, 5000), await ev(ledgerHead));
+    const itemDays = `[...new Set([...document.querySelectorAll('#time-view .tv-aud-item')].map((e)=>e.dataset.day))].join()`;
+    check('time-audit: the lists hold that day only, and say which', await ev(itemDays) === '2026-10-14' && /^Needs a look, Wed 14 Oct · 1/.test(await ev(`document.querySelector('#time-view .tv-aud-warnings .tv-aud-head').textContent`)), await ev(itemDays));
+    check('time-audit: the Audit button still counts the whole range', await ev(badge) === '6', await ev(badge));
+    await clickOn('#time-view .tv-aud-day[data-day="2026-10-14"]');
+    check('time-audit: pressed again, the lists hold every day', await waitFor(`${count('.tv-aud-item')}===6&&${count('.tv-aud-day.active')}===0`, 5000), await ev(itemDays));
+    await clickOn('#time-view .tv-aud-day[data-day="2026-10-16"]');
+    check('time-audit: a day with nothing to look at says so', await waitFor(`${count('.tv-aud-item')}===0&&/Nothing needs a look on this day/.test(document.querySelector('#time-view .tv-aud-warnings').textContent)`, 5000));
+    await clickOn('#time-view .tv-aud-all');
+    check('time-audit: Show every day brings the lists back', await waitFor(`${count('.tv-aud-item')}===6`, 5000));
+    await clickOn('#time-view .tv-aud-day[data-day="2026-10-14"]');
+    await waitFor(`/Wed 14 Oct/.test(${ledgerHead})`, 5000);
     await clickEl(`${within('.tv-aud-line', 'iteration planning')}.querySelector('.tv-aud-note')`);
     check('time-audit: a group\'s note opens the palette on the group', await waitFor(`${palette}&&notesUi.sub&&notesUi.sub.kind==='group'&&document.activeElement.textContent.includes('iteration planning')`, 5000), await ev(`JSON.stringify(notesUi.sub)`));
     await closePalette();

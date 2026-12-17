@@ -142,3 +142,28 @@ test('a redraw of the same day leaves the scroll alone; a change of day brings i
   draw('2026-12-15');
   assert.deepStrictEqual(scrolled, ['2026-12-14', '2026-12-15'], 'another day is brought into view');
 });
+
+test('a pressed day leaves only its own notes in the lists; with none pressed every day is there', async () => {
+  const page = await pageOn();
+  const { container } = treePage(page);
+  page.ctx.timeAuditHost = container;
+  const draw = (focusDay) => {
+    container.children.length = 0;
+    page.ctx.focusDayForTest = focusDay;
+    page.run('renderTimeAudit(timeAuditHost, { ...timeContext(), focusDay: focusDayForTest })');
+    return { days: container.querySelectorAll('.tv-aud-item').map((e) => e.dataset.day), pressed: container.querySelectorAll('.tv-aud-day.active').map((e) => e.dataset.day) };
+  };
+  assert.deepStrictEqual(draw(null), { days: ['2026-12-14', '2026-12-15', '2026-12-15'], pressed: [] });
+  assert.deepStrictEqual(draw('2026-12-14'), { days: ['2026-12-14'], pressed: ['2026-12-14'] });
+  assert.deepStrictEqual(draw('2026-12-16'), { days: [], pressed: ['2026-12-16'] });
+  assert.deepStrictEqual(draw('2027-01-05'), { days: ['2026-12-14', '2026-12-15', '2026-12-15'], pressed: [] }, 'a day outside the range is no day');
+});
+
+test('a Summary cell leads with logged and filled time together, the number the Calendar shows for the day', async () => {
+  const page = await pageOn();
+  treePage(page);
+  const texts = (cell) => { page.ctx.cellForTest = cell; return run(page, "(() => { const e = timeCellEl('td', cellForTest); return [e.querySelector('.tv-hours').textContent, (e.querySelector('.tv-filled') || {}).textContent || null, e.querySelector('.tv-hours').classList.contains('tv-all-filled')]; })()"); };
+  assert.deepStrictEqual(texts({ logged: 105, filled: 330 }), ['7h15m', '5h30m filled', false]);
+  assert.deepStrictEqual(texts({ logged: 0, filled: 150 }), ['2h30m', null, true]);
+  assert.deepStrictEqual(texts({ logged: 90, filled: 0 }), ['1h30m', null, false]);
+});

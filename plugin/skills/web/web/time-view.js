@@ -255,15 +255,14 @@ const timeEl = (tag, className, text) => {
   return el;
 };
 
-// One cell's hours: the logged time, then the filled time apart from it (italic, with a plus after a logged
-// number), and a bar under it that shows the share of each.
+// One cell's hours: logged and filled time together, as the Calendar's day heads add them, then how much of it was
+// filled, small, when it is a part only, and a bar that shows the share of each. Hours that are all filled are italic.
 function timeCellEl(tag, cell, extra) {
   const el = timeEl(tag, `tv-cell${extra ? ` ${extra}` : ''}`);
   if (!cell || (!cell.logged && !cell.filled)) { el.classList.add('tv-empty'); return el; }
   const words = kanbanTimeModel.timeCellText(cell);
   el.title = words;
-  if (cell.logged) el.append(timeEl('span', 'tv-logged', kanbanTimeModel.timeHours(cell.logged)));
-  if (cell.filled) el.append(timeEl('span', 'tv-filled', `${cell.logged ? '+' : ''}${kanbanTimeModel.timeHours(cell.filled)}`));
+  el.append(timeEl('span', `tv-hours${cell.logged ? '' : ' tv-all-filled'}`, kanbanTimeModel.timeHours(cell.logged + cell.filled)));
   const bar = timeEl('span', 'tv-bar');
   for (const [name, n] of [['tv-bar-logged', cell.logged], ['tv-bar-filled', cell.filled]]) {
     if (!n) continue;
@@ -273,6 +272,7 @@ function timeCellEl(tag, cell, extra) {
     bar.append(seg);
   }
   el.append(bar);
+  if (cell.logged && cell.filled) el.append(timeEl('span', 'tv-filled', `${kanbanTimeModel.timeHours(cell.filled)} filled`));
   return el;
 }
 

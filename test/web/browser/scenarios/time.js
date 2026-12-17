@@ -26,9 +26,9 @@ const READY = `${SHOWN('time-view')}&&document.querySelectorAll('#time-view .tv-
 const clockAt = `window.kanbanDays.setClock(()=>new Date(2026,9,15,10,30,10))`;
 const rowsOf = `[...document.querySelectorAll('#time-view .tv-row')].map((r)=>r.dataset.target).join()`;
 const dayCols = `document.querySelectorAll('#time-view .tv-day').length`;
-const cellOf = (target, day) => `(()=>{const r=document.querySelector('#time-view .tv-row[data-target="${target}"]');if(!r)return null;const i=[...document.querySelectorAll('#time-view .tv-day')].findIndex((b)=>b.dataset.day==='${day}');const c=r.children[i+1];if(!c)return null;const l=c.querySelector('.tv-logged'),f=c.querySelector('.tv-filled');return (l?l.textContent:'')+'|'+(f?f.textContent:'')})()`;
-const totalOf = (target) => `(()=>{const r=document.querySelector('#time-view .tv-row[data-target="${target}"]');const c=r.lastElementChild;const l=c.querySelector('.tv-logged'),f=c.querySelector('.tv-filled');return (l?l.textContent:'')+'|'+(f?f.textContent:'')})()`;
-const footTotal = `(()=>{const c=document.querySelector('#time-view .tv-totals').lastElementChild;const l=c.querySelector('.tv-logged'),f=c.querySelector('.tv-filled');return (l?l.textContent:'')+'|'+(f?f.textContent:'')})()`;
+const cellOf = (target, day) => `(()=>{const r=document.querySelector('#time-view .tv-row[data-target="${target}"]');if(!r)return null;const i=[...document.querySelectorAll('#time-view .tv-day')].findIndex((b)=>b.dataset.day==='${day}');const c=r.children[i+1];if(!c)return null;const l=c.querySelector('.tv-hours'),f=c.querySelector('.tv-filled');return (l?l.textContent:'')+'|'+(f?f.textContent:'')})()`;
+const totalOf = (target) => `(()=>{const r=document.querySelector('#time-view .tv-row[data-target="${target}"]');const c=r.lastElementChild;const l=c.querySelector('.tv-hours'),f=c.querySelector('.tv-filled');return (l?l.textContent:'')+'|'+(f?f.textContent:'')})()`;
+const footTotal = `(()=>{const c=document.querySelector('#time-view .tv-totals').lastElementChild;const l=c.querySelector('.tv-hours'),f=c.querySelector('.tv-filled');return (l?l.textContent:'')+'|'+(f?f.textContent:'')})()`;
 const label = `(document.querySelector('#time-view .tv-label')||{textContent:''}).textContent`;
 const outside = `(document.querySelector('#time-view .tv-outside')||{textContent:''}).textContent`;
 const warned = `!!document.querySelector('#time-view .tv-warn')`;
@@ -84,13 +84,13 @@ module.exports = {
     check('time: twelve day columns', await ev(dayCols) === 12, await ev(dayCols));
     check('time: the rows are the cards of the iteration with notes, the group and the loose notes', await ev(rowsOf) === '3,7,15,22,I2,', await ev(rowsOf));
     check('time: a note with a length is logged time', await ev(cellOf('3', '2026-10-12')) === '1h30m|', await ev(cellOf('3', '2026-10-12')));
-    check('time: an open-ended note is filled time, apart', await ev(cellOf('7', '2026-10-12')) === '|2h30m', await ev(cellOf('7', '2026-10-12')));
-    check('time: logged time and filled time of one cell are told apart', await ev(`(()=>{const r=document.querySelector('#time-view .tv-row[data-target="3"]');const c=[...r.querySelectorAll('td')].find((x)=>x.querySelector('.tv-logged')&&x.querySelector('.tv-filled'));return !!c})()`));
-    check('time: today fills to now', await ev(cellOf('15', TODAY)) === '|30m', await ev(cellOf('15', TODAY)));
+    check('time: an open-ended note is filled time', await ev(cellOf('7', '2026-10-12')) === '2h30m|', await ev(cellOf('7', '2026-10-12')));
+    check('time: a cell that is all filled is italic, one that is logged is not', await ev(`(()=>{const h=(t)=>document.querySelector('#time-view .tv-row[data-target="'+t+'"] .tv-hours');return h('7').classList.contains('tv-all-filled')&&getComputedStyle(h('7')).fontStyle==='italic'&&getComputedStyle(h('3')).fontStyle==='normal'})()`));
+    check('time: today fills to now', await ev(cellOf('15', TODAY)) === '30m|', await ev(cellOf('15', TODAY)));
     check('time: the group has a row of its own', await ev(cellOf('I2', '2026-10-14')) === '30m|', await ev(cellOf('I2', '2026-10-14')));
     check('time: the loose notes have a row of their own', await ev(cellOf('', '2026-10-12')) === '15m|', await ev(cellOf('', '2026-10-12')));
-    check('time: a card\'s total', await ev(totalOf('7')) === '2h15m|+2h30m', await ev(totalOf('7')));
-    check('time: the range\'s total', await ev(footTotal) === '6h5m|+12h30m', await ev(footTotal));
+    check('time: a card\'s total', await ev(totalOf('7')) === '4h45m|2h30m filled', await ev(totalOf('7')));
+    check('time: the range\'s total', await ev(footTotal) === '18h35m|12h30m filled', await ev(footTotal));
     check('time: the first column is pinned', await ev(`getComputedStyle(document.querySelector('#time-view .tv-rowhead')).position`) === 'sticky');
     check('time: the notes that need a look are listed: the loose ones, the one outside work time and the three that filling stretched past 2 hours', await ev(`(document.querySelector('#time-view .tv-looks-head')||{textContent:''}).textContent`) === 'Needs a look · 6', await ev(`(document.querySelector('#time-view .tv-looks-head')||{textContent:''}).textContent`));
 
