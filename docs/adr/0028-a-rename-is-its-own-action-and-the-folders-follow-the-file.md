@@ -15,10 +15,13 @@ several places and hoping nothing was missed.
 ## Decision
 
 **Renaming a card is an explicit action, apart from editing its title.** A plain
-title edit is as before: the H1 only, the file name unchanged. A rename is one
-module (`rename-store.js`) behind every surface: `POST /api/cards/:id/rename`
-(also replayed from the tray), the Rename button in the card details, and
-`rename_card.js` in the kanban skill.
+title edit is as before: the H1 only, the file name unchanged. On the web page a
+title edit that would change the file name asks first, in a popup with the plan:
+Rename renames, Keep file name (or Esc) saves the title alone. The form holds the
+new title back until that answer, so a rename's record names the title before
+and after. A rename is one module (`rename-store.js`) behind every surface:
+`POST /api/cards/:id/rename` (also replayed from the tray), the web page's
+offer after a title edit, and `rename_card.js` in the kanban skill.
 
 - **Plan first.** A dry run computes and writes nothing: the new file name, each
   note folder to move (merged into a folder of the same id that exists, refused

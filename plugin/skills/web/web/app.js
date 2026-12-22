@@ -2926,6 +2926,10 @@ async function submitModal(e) {
     body: $('#f-body').value,
   };
   if (state.typesOn !== false) payload.type = $('#f-type').value.trim(); // blank clears: the line is removed; types off sends none, and a write with no type leaves the line alone
+  // A new title is held back from this save: the rename offer after it saves the title, either with the
+  // file and folders (Rename) or alone (Keep file name), so a rename's record names both titles (ADR 0028).
+  const newTitle = before && payload.title && payload.title !== before.title ? payload.title : null;
+  if (newTitle) delete payload.title;
   try {
     let joined = '';
     if (id) await api('PATCH', `/api/cards/${id}`, payload);
@@ -2939,6 +2943,7 @@ async function submitModal(e) {
     const note = before && before.status !== 'done' ? openLeavesNote([before], payload.status) : '';
     if (note) toast(`${note}.`);
     else if (joined) toast(joined);
+    if (newTitle) await offerRename(id, newTitle);
   } catch (e2) {
     if (e2.status === 422) {
       toast(`Can't set doing — ${gate422Text(e2.data)}.`);
@@ -3843,7 +3848,6 @@ window.addEventListener('DOMContentLoaded', () => {
     // let this path reach doArchive on one even if that ever fails to apply.
     if (currentDetailId != null && !currentDetailArchived) doArchive(currentDetailId, { onSuccess: closeCard });
   });
-  $('#detail-rename-btn').addEventListener('click', () => { if (currentDetailId != null) openRename(currentDetailId); });
   $('#detail-delete-btn').addEventListener('click', () => {
     if (currentDetailId != null) doDelete(currentDetailId, { onSuccess: closeCard });
   });

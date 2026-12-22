@@ -1169,16 +1169,18 @@ scratchpad** is another, for a card or a group that has a page, and **Its todo l
 cards it would delete and names the ones another group holds, which it skips; ticking it
 offers, unticked, those members' logbooks, scratchpads and todo lists too. Archiving never opens it.
 
-**Rename.** The card details' **Rename** button (beside Edit) renames the card on purpose, which a title edit
-does not: an edit changes the H1 only and the file name and note folders keep their old slug. It opens a popup
-with the title, **Show plan** (or Enter) asks the server for a dry run and draws the plan: the title and the
-file name before and after, each note folder that moves with its file count (a merge says so), the links in the
-card's own body that follow the folder, the links to the old file name elsewhere (left as written unless
-**Rewrite the links...** is ticked) and the warnings (a done or archived card renames where it is). Nothing is
-written until **Rename**; Cancel, Esc and a click away write nothing. After it the details show the new title,
-the card keeps its place, the toast names both titles and the bell holds one notification with both full mentions,
-the file move, the folder moves with counts and the verify result. A page that carries its board queues the rename
-as one change; its dry run queues nothing. ADR 0028.
+**Rename.** A title edit in the edit form asks whether to rename the card to match. When the new title would
+leave the file name as it is, the title saves with no question. Otherwise the form saves its other fields, asks
+the server for a dry run, and a popup reads **Title changed. Rename the file and note folders to match?** above
+the plan: the title and the file name before and after, each note folder that moves with its file count (a merge
+says so), the links in the card's own body that follow the folder, the links to the old file name elsewhere
+(left as written unless **Rewrite the links...** is ticked) and the warnings (a done or archived card renames
+where it is). **Rename** saves the title, the file name and the folders in one; **Keep file name**, Esc and a
+click away save the title alone, and the file name and note folders keep their old slug. A dry run that fails
+saves the title alone and says why. After a rename the details show the new title, the card keeps its place,
+the toast names both titles and the bell holds one notification with both full mentions, the file move, the
+folder moves with counts and the verify result. A page that carries its board queues the rename as one change;
+its dry run queues nothing. There is no rename button. ADR 0028.
 
 **Delete, more** — permanently removes the card file, after the **delete popup** (the tile's and the detail's Delete…, and the right-click menu's Delete on one card or on a selection: one popup for the whole selection, so it asks once). The popup says what goes, and says which groups lose the card: its id always leaves every group's list, so no group points at a gone card. **Its scratchpad** (only when the board keeps scratchpads and the card has a page, or **Their scratchpads** with the count over a selection) deletes its page, and unticked the page stays: the kanban never deletes one otherwise. **Its todo list** (only when the board keeps todo lists and the card has one, or **Their todo lists** over a selection) is the third, the same way. A group's popup (the Group tab's **Delete group…**) deletes the group file and offers the same logbook, scratchpad and todo list boxes, plus **Its member cards**: the list shows each member it would delete and names the members another group holds as skipped, with the groups that hold them, and only the others are deleted. Ticking it offers, each unticked, **Their logbooks**, **Their scratchpads** and **Their todo lists**, counted over the members it would delete; unticked, those files stay.
 

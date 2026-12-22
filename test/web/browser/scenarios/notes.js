@@ -817,6 +817,9 @@ module.exports = {
     check('notes: e opens the form again from the returned details', await waitFor(`${FORM_UP}&&${DETAIL_SHUT}`, 3000));
     await ev(`(()=>{const t=document.getElementById('f-title');t.value='Port the zephyr schema, reviewed';t.dispatchEvent(new Event('input',{bubbles:true}))})()`);
     await key('s', { ctrl: true });
+    // the new title changes the file name, so the page offers a rename: Keep file name saves the title alone
+    check('notes: the rename offer shows after the title edit', await waitFor(`!document.getElementById('group-dialog').classList.contains('hidden')&&!!document.querySelector('[data-rename="keep"]')`, 5000));
+    await ev(`document.querySelector('[data-rename="keep"]').click()`);
     check('notes: Ctrl+S saves and returns to the details, showing what was saved, with the card still open', await waitFor(`${FORM_SHUT}&&${DETAIL_UP}&&${DETAIL_FOCUSED}&&${ON_CARD_7}&&document.getElementById('detail-title').textContent==='#7 Port the zephyr schema, reviewed'`, 5000), await ev(`document.getElementById('detail-title').textContent`));
     await key('Escape');
     check('notes: Esc on the returned details closes the card, as it does today', await waitFor(`${DETAIL_SHUT}&&!${ON_CARD_7}`, 3000), await ev('location.search'));

@@ -46,10 +46,12 @@ test('the summary names both titles and whether it verified', () => {
   assert.match(renameSummary({ plan: plan(), verify: { ok: false } }), /NOT verified/);
 });
 
-test('the page loads the rename scripts and wires the details button', () => {
+test('the page loads the rename scripts and offers a rename after a title edit, with no rename button', () => {
   const root = path.join(__dirname, '../../plugin/skills/web/web');
   const html = fs.readFileSync(path.join(root, 'app.html'), 'utf8');
   assert.ok(html.indexOf('/rename-plan.js') !== -1 && html.indexOf('/rename-plan.js') < html.indexOf('/rename-ui.js'));
-  assert.ok(html.includes('id="detail-rename-btn"'));
-  assert.match(fs.readFileSync(path.join(root, 'app.js'), 'utf8'), /#detail-rename-btn'\)\.addEventListener\('click'[^\n]*openRename\(currentDetailId\)/);
+  assert.ok(!html.includes('detail-rename-btn'));
+  const app = fs.readFileSync(path.join(root, 'app.js'), 'utf8');
+  assert.match(app, /if \(newTitle\) delete payload\.title;/);
+  assert.match(app, /if \(newTitle\) await offerRename\(id, newTitle\);/);
 });
