@@ -177,6 +177,35 @@ function notesTextNodes(text) {
   return nodes;
 }
 
+// A note's text in its row. A note with no Markdown in it is drawn as it was written; any other is drawn as
+// Markdown (markdown-ui.js), its own line breaks kept. In both a mention of a card of this board is a chip.
+function notesTextInto(el, text) {
+  if (mdIsPlain(text)) { el.append(...notesTextNodes(text)); return; }
+  el.classList.add('np-rich', 'detail-body');
+  markdownInto(el, text, { breaks: true });
+  notesChipMentions(el);
+}
+
+// The chips of a note drawn as Markdown. The renderer makes one of a mention in a code span, as a card's: one
+// that names a group opens the group. A mention written bare is a chip as well, as in a plain note, wherever it
+// is not inside code or a link.
+function notesChipMentions(el) {
+  for (const chip of el.querySelectorAll('code.mention.same')) {
+    const id = chip.dataset.cardId;
+    if (notesCard(id) !== null || notesGroup(id) === null) continue;
+    delete chip.dataset.cardId;
+    chip.dataset.groupId = id;
+  }
+  const walker = document.createTreeWalker(el, NodeFilter.SHOW_TEXT);
+  const texts = [];
+  while (walker.nextNode()) texts.push(walker.currentNode);
+  for (const node of texts) {
+    if (node.parentElement.closest('code, a, pre, button')) continue;
+    const nodes = notesTextNodes(node.data);
+    if (nodes.some((n) => n.nodeType === 1)) node.replaceWith(...nodes);
+  }
+}
+
 // ---------- the count on a card ----------
 
 function notesCounts() {
@@ -1346,8 +1375,8 @@ function notesRow(note, named = false, one = false) {
     const time = notesEl('span', `np-note-time${note.at || note.duration ? '' : ' untimed'}`, noteTimeLabel(note));
     const by = notesEl('span', 'np-note-by', note.by || '');
     by.title = note.by || '';
-    const text = notesEl('span', 'np-note-text');
-    text.append(...notesTextNodes(note.note));
+    const text = notesEl('div', 'np-note-text');
+    notesTextInto(text, note.note);
     row.replaceChildren(...(named && !one ? [time, by, notesTargetLabel(note.target, 'np-note-card', true), text] : [time, by, text]));
     if (sure) row.append(sureMark());
   };

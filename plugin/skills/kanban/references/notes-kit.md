@@ -25,6 +25,8 @@ entries:
 free markdown, kept as written
 ```
 
+The web's notes list draws a note's text as Markdown, each line break kept, so `**bold**`, a list or a link in a note shows as one. Write a note as plain words unless the mark helps the reader.
+
 **An audit** (optional, written after `note:`) is what the web's Time view made of a note: `audit: ignored` counts the note as if it were not there, `audit: fine` dismisses the warnings about it and its hours count. A note nobody judged has no `audit:` key, and any other value is a key the board does not know: kept as written, read as none. Write neither: they are the person's judgement, and a change to a note's time, duration or day drops `audit: fine` in the web (the note is a different one to look at), while `ignored` stays.
 
 ```yaml

@@ -2497,7 +2497,22 @@ button.np-note-card:hover { color: var(--accent); }
 .np-note-by { color: var(--mut); font-size: 0.9em; white-space: nowrap; }
 .np-note-by:empty { display: none; }
 .np-note-text { min-width: 0; overflow-wrap: anywhere; white-space: pre-wrap; color: var(--prose); }
-.np-note-text code.mention { color: var(--mention); background: var(--mention-bg); }
+/* A chip looks the same in every note of the list, drawn as Markdown or not: the body's code box (.detail-body code) is for code. */
+.np-note-text code.mention { color: var(--mention); background: var(--mention-bg); padding: 0; border-radius: 0; font-family: revert; font-size: inherit; }
+/* A note with Markdown in it is drawn as a card's body is (.detail-body), set closer: it is one row of a list. */
+.np-note-text.np-rich { white-space: normal; font-size: inherit; line-height: inherit; }
+.np-note-text.np-rich p { margin: 0.35em 0; }
+.np-note-text.np-rich ul, .np-note-text.np-rich ol { margin: 0.25em 0 0.25em 1.35em; }
+.np-note-text.np-rich li { margin: 0.1em 0; }
+.np-note-text.np-rich h1, .np-note-text.np-rich h2, .np-note-text.np-rich h3, .np-note-text.np-rich h4, .np-note-text.np-rich h5, .np-note-text.np-rich h6 { margin: 0.5em 0 0.2em; padding-top: 0; border-top: 0; font-size: 1em; }
+.np-note-text.np-rich h1 { font-size: 1.12em; }
+.np-note-text.np-rich h2 { font-size: 1.06em; }
+.np-note-text.np-rich pre, .np-note-text.np-rich .md-code, .np-note-text.np-rich .md-table, .np-note-text.np-rich blockquote, .np-note-text.np-rich details { margin: 0.35em 0; }
+.np-note-text.np-rich .md-code pre { margin: 0; }
+.np-note-text.np-rich hr { margin: 0.5em 0; }
+/* After the rules above, which would else give a first paragraph or a last list its own margin back. */
+.np-note-text.np-rich > :first-child { margin-top: 0; }
+.np-note-text.np-rich > :last-child { margin-bottom: 0; }
 /* A row's Edit, Assign, Day and Delete are a menu (notes-palette.js notesMenuOpen), so the text keeps the row's width.
    Delete's second press shows Sure? at the row's right end. */
 .np-sure { grid-column: 1 / -1; justify-self: end; color: var(--crit); font-size: 0.9em; }

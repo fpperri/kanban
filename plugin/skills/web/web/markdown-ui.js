@@ -1,8 +1,8 @@
 'use strict';
 // Markdown on the page (markdown.js draws it as an HTML string; this is where it lands): the one
 // place the renderer's output is written into an element, and the Copy button of a typed code
-// block. Card bodies and the scratchpad's preview come through markdownInto (the notes list will),
-// so a block behaves the same in each.
+// block. Card bodies, the scratchpad's preview and the notes list come through markdownInto, so a
+// block behaves the same in each.
 //
 // Reads app.js's globals at the moment it runs, never when it loads: state, fallbackCopy, and
 // cardImageSrc (markdown-images.js).
@@ -23,8 +23,10 @@ const codeBlocks = kanbanCodeBlocks.createCodeBlocks({
 // the only innerHTML write a person's prose ever reaches. `opts.inline` draws one line with no block
 // around it (a todo item's row). `opts.card` is the id of the card whose body this is: an image in it
 // is then drawn as a picture from that card's route (markdown-images.js), else as its alt text.
+// `opts.breaks` keeps the text's own line breaks, where without it a single one is a space (a note's row).
 function markdownInto(el, text, opts) {
   const board = { board: state.projectName };
+  if (opts && opts.breaks) board.breaks = true;
   if (opts && opts.card !== undefined && opts.card !== null) {
     // `opts.imageBase` is the folder of the file the text came from (a file in a card's scratchpad folder): a picture's path then reads against it, not against the board
     const from = opts.imageBase ? (path) => `${opts.imageBase}/${path}` : (path) => path;

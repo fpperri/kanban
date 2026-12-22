@@ -302,6 +302,8 @@ module.exports = {
     await key('Escape');
     check('Esc steps back to the menu, and the sheet stays open', await waitFor(`${shown('#prefs-menu')}&&!${'(' + shown('#prefs-pages') + ')'}`, 2500) && await ev(SHEET_UP));
     check('focus is back on the item that opened the page', await ev(`document.activeElement===document.querySelector(${JSON.stringify(item('board:prefixes'))})`));
+    await ev(`settingsRenderBoard()`);
+    check('a save that lands late redraws the menu and leaves focus on that item', await ev(`document.activeElement===document.querySelector(${JSON.stringify(item('board:prefixes'))})`));
     await key('Escape');
     check('a second Esc closes the sheet and hands focus to More, the gear being hidden', await waitFor(SHEET_SHUT, 2500) && await ev(`document.activeElement===document.getElementById('more-btn')`));
     await openNarrow();

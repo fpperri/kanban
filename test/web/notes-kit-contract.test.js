@@ -12,6 +12,7 @@ const todos = require('../../plugin/skills/web/scripts/todo-store');
 const { readGroups } = require('../../plugin/skills/web/scripts/group-store');
 const ids = require('../../plugin/skills/web/web/ids');
 const { parseDuration, formatDuration } = require('../../plugin/skills/web/web/durations');
+const markdown = require('../../plugin/skills/web/web/markdown');
 
 // The notes kit's files are written by hand by agents, from the kanban skill's references: a day file
 // of the logbook, a scratchpad page, a todo list (references/notes-kit.md), a group file
@@ -173,6 +174,18 @@ test('the path and the variable the skill writes out resolve as it says: <repo> 
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }
+});
+
+// The mark the logbook section shows for a note's text is run through the page's own renderer, with the
+// option the notes list passes it: the mark is drawn, and a line break after it is kept.
+test('the Markdown mark the logbook section shows is drawn by the renderer the notes list uses, line breaks kept', () => {
+  const [, example, word] = /`(\*\*([^*`]+)\*\*)`/.exec(logbookSection);
+  const palette = read('plugin', 'skills', 'web', 'web', 'notes-palette.js');
+  const [, option] = /markdownInto\(el, text, \{ (\w+): true \}\)/.exec(palette);
+  assert.strictEqual(markdown.isPlain(example), false, 'the example is not plain text to the notes list');
+  assert.strictEqual(markdown.mdToHtml(example, { [option]: true }), `<p><strong>${word}</strong></p>`);
+  assert.strictEqual(markdown.mdToHtml(`${example}\nnext`, { [option]: true }), `<p><strong>${word}</strong><br>next</p>`);
+  assert.strictEqual(markdown.isPlain(`${word}\nnext`), true, 'the same words without the mark stay as written');
 });
 
 test('the folder keys the skill documents are read as folders, and a board without one keeps no such notes', () => {
