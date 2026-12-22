@@ -519,3 +519,38 @@ test('a body cut mid-fence, mid-list or mid-section still parses to what was the
   assert.strictEqual(md('- a\n  - b\n    - c'), '<ul><li>a<ul><li>b<ul><li>c</li></ul></li></ul></li></ul>');
   assert.strictEqual(md('<details>\n<summary>s</summary>\nhalf'), '<p>&lt;details&gt; &lt;summary&gt;s&lt;/summary&gt; half</p>');
 });
+
+// --- a note's text: its own line breaks, and whether it holds Markdown at all -----------------
+
+const { isPlain } = require('../../plugin/skills/web/web/markdown.js');
+const lines = (text) => render(text, { board: 'webapp', breaks: true });
+
+test('with breaks every line break of a paragraph or an item is a br, inside a mark too, and without it nothing changes', () => {
+  assert.strictEqual(lines('a\nb'), '<p>a<br>b</p>');
+  assert.strictEqual(md('a\nb'), '<p>a b</p>');
+  assert.strictEqual(lines('**a\nb** c\nd'), '<p><strong>a<br>b</strong> c<br>d</p>');
+  assert.strictEqual(lines('- one\n  more\n- two'), '<ul><li>one<br>more</li><li>two</li></ul>');
+  assert.strictEqual(lines('> q\nr'), '<blockquote><p>q<br>r</p></blockquote>');
+  assert.strictEqual(lines('<details>\n<summary>s</summary>\na\nb\n</details>'), '<details><summary>s</summary><p>a<br>b</p></details>');
+  assert.strictEqual(lines('[x\ny](https://e.test/)'), '<p><a href="https://e.test/" target="_blank" rel="noopener noreferrer">x<br>y</a></p>');
+  assert.strictEqual(lines('a   \nb'), '<p>a<br>b</p>', 'the spaces before the break are dropped');
+});
+
+test('with breaks a block that is not prose keeps its own lines: code, a table, a heading', () => {
+  for (const text of ['```\na\nb\n```', '| a |\n|---|\n| 1 |', '# h', 'a\n\nb', '---']) assert.strictEqual(lines(text), md(text), text);
+  assert.deepStrictEqual(parseMarkdown('a\nb', { breaks: true })[0].inline.map((n) => n.t), ['text', 'br', 'text']);
+  assert.deepStrictEqual(parseMarkdown('a\nb')[0].inline.map((n) => n.t), ['text']);
+});
+
+test('text with no Markdown in it is plain, whatever its spaces and line breaks', () => {
+  for (const text of ['', '  ', 'two enum renames left', 'first line\nsecond line', '#12 done', 'a  b   c', '  indented', 'snake_case_name', 'a * b * c', 'x | y', '#h', '[x]', '<b>x</b>', 'done: 3 of 4']) {
+    assert.strictEqual(isPlain(text), true, JSON.stringify(text));
+  }
+  assert.strictEqual(isPlain(null), true);
+});
+
+test('text with a mark, a block or a break the renderer reads is not plain', () => {
+  for (const text of ['**x**', '*x*', '~~x~~', '`x`', '<u>x</u>', 'see https://e.test/a', '[x](https://e.test/)', '![x](y.png)', '- item', '1. item', '> q', '# h', '---', 'a\n\nb', 'a  \nb', 'a\\\nb', '```\ncode\n```', '| a |\n|---|\n| 1 |']) {
+    assert.strictEqual(isPlain(text), false, JSON.stringify(text));
+  }
+});

@@ -1,6 +1,6 @@
 'use strict';
-// The one Markdown renderer: card bodies and scratchpad previews draw through it (the notes list
-// will), and the built page embeds this same file. Hand-rolled, no
+// The one Markdown renderer: card bodies, scratchpad previews and the notes list draw through it,
+// and the built page embeds this same file. Hand-rolled, no
 // dependency. Headings, ordered and unordered lists (nested, mixed, loose, with `- [x]` task items
 // and lazy continuation lines), block quotes, fenced code (``` or ~~~, any longer run, a language
 // label and a Copy button when typed), pipe tables, rules, collapsible <details> sections, bold,
@@ -176,13 +176,15 @@ const markdownModule = (() => {
   // an unmatched marker is plain text. Tokens: text, code, strong, em, del, u, link (kids), img (alt, path), br.
   // Underline is the one tag let through: `<u>` and `</u>` exactly, as a pair on one line.
   // ctx.noLinks is set inside link text, where another link cannot sit; ctx.depth counts the marks
-  // nested so far, and past MAX_INLINE_DEPTH what is left is plain text.
+  // nested so far, and past MAX_INLINE_DEPTH what is left is plain text. ctx.breaks makes every line
+  // break of the text a br, where without it a single one is a space (a note keeps its lines).
   function parseInline(text, ctx) {
     const s = String(text == null ? '' : text);
     const depth = (ctx && ctx.depth) || 0;
     if (depth >= MAX_INLINE_DEPTH) return s ? [{ t: 'text', v: s }] : [];
     const noLinks = !!(ctx && ctx.noLinks);
-    const inner = { noLinks, depth: depth + 1 };
+    const breaks = !!(ctx && ctx.breaks);
+    const inner = { noLinks, breaks, depth: depth + 1 };
     const scan = newScan();
     const out = [];
     let buf = '';
@@ -194,7 +196,7 @@ const markdownModule = (() => {
         let end = buf.length;
         while (end > 0 && buf[end - 1] === ' ') end--;
         if (buf[buf.length - 1] === '\\') { buf = buf.slice(0, -1); flush(); out.push({ t: 'br' }); }
-        else if (buf.length - end >= 2) { buf = buf.slice(0, end); flush(); out.push({ t: 'br' }); }
+        else if (breaks || buf.length - end >= 2) { buf = buf.slice(0, end); flush(); out.push({ t: 'br' }); }
         else buf = buf.slice(0, end) + ' ';
         i++;
         continue;
@@ -241,7 +243,7 @@ const markdownModule = (() => {
         const address = bc === -1 ? null : linkAddress(s, bc, scan);
         if (address) {
           flush();
-          out.push({ t: 'link', href: safeHref(address.url), kids: parseInline(s.slice(i + 1, bc), { noLinks: true, depth: depth + 1 }) });
+          out.push({ t: 'link', href: safeHref(address.url), kids: parseInline(s.slice(i + 1, bc), { noLinks: true, breaks, depth: depth + 1 }) });
           i = address.end;
           continue;
         }
@@ -323,15 +325,16 @@ const markdownModule = (() => {
   //   { t: 'quote', blocks } { t: 'details', open, summary, blocks } { t: 'table', head, aligns, rows }
   //   { t: 'list', ordered, start, loose, items: [{ task, inline, children: [list blocks] }] }
   // A list nests by the indent width that opened each level; a blank line ends it unless an item of
-  // the same list follows, which makes the list loose.
-  function parseBlocks(lines, depth) {
+  // the same list follows, which makes the list loose. `inline` is the context every paragraph and
+  // item is read with (parseInline), handed on to the blocks inside a quote or a section.
+  function parseBlocks(lines, depth, inline) {
     const blocks = [];
     let para = [];
     let stack = []; // open list levels, deepest last: { indent, ordered, list }
     let blankBefore = false;
     let sections = null;
     const flushPara = () => {
-      if (para.length) { blocks.push({ t: 'p', inline: parseInline(para.join('\n')) }); para = []; }
+      if (para.length) { blocks.push({ t: 'p', inline: parseInline(para.join('\n'), inline) }); para = []; }
     };
     const closeList = () => { stack = []; blankBefore = false; };
 
@@ -366,7 +369,7 @@ const markdownModule = (() => {
           const title = first === -1 ? null : SUMMARY_RE.exec(inner[first]);
           if (title) inner.splice(0, first + 1);
           const heading = title && title[1].trim() ? parseInline(title[1].trim()) : [{ t: 'text', v: '[...]' }];
-          blocks.push({ t: 'details', open: !!section[1], summary: heading, blocks: parseBlocks(inner, depth + 1) });
+          blocks.push({ t: 'details', open: !!section[1], summary: heading, blocks: parseBlocks(inner, depth + 1, inline) });
           i = sectionEnd;
           continue;
         }
@@ -393,7 +396,7 @@ const markdownModule = (() => {
         // A line with no > after a paragraph line of the quote continues that paragraph.
         while (i < lines.length && lines[i].trim() !== '' && !startsBlock(lines[i]) && !openFence && continuesParagraph(inner[inner.length - 1])) take(lines[i++]);
         i--;
-        blocks.push({ t: 'quote', blocks: parseBlocks(inner, depth + 1) });
+        blocks.push({ t: 'quote', blocks: parseBlocks(inner, depth + 1, inline) });
         continue;
       }
 
@@ -473,24 +476,36 @@ const markdownModule = (() => {
       para.push(line);
     }
     flushPara();
-    finishItems(blocks);
+    finishItems(blocks, inline);
     return blocks;
   }
 
   // Items gathered their text raw so a continuation line could join it; this reads each one's marks.
-  function finishItems(blocks) {
+  function finishItems(blocks, inline) {
     for (const b of blocks) {
       if (b.t !== 'list') continue;
       for (const it of b.items) {
-        it.inline = parseInline(it.text);
+        it.inline = parseInline(it.text, inline);
         delete it.text;
-        if (it.children) finishItems(it.children);
+        if (it.children) finishItems(it.children, inline);
       }
     }
   }
 
-  function parseMarkdown(md) {
-    return parseBlocks(String(md == null ? '' : md).split('\n').map((l) => l.replace(/\r$/, '')), 0);
+  // opts.breaks: every line break inside a paragraph or a list item is a br (see parseInline).
+  function parseMarkdown(md, opts) {
+    return parseBlocks(String(md == null ? '' : md).split('\n').map((l) => l.replace(/\r$/, '')), 0, opts && opts.breaks ? { breaks: true } : undefined);
+  }
+
+  // Whether the text holds no Markdown at all: it reads as one paragraph of plain words, and those words are
+  // the text itself. The notes list draws such a note as it was written.
+  function isPlain(md) {
+    const text = String(md == null ? '' : md);
+    const blocks = parseMarkdown(text);
+    if (!blocks.length) return true;
+    if (blocks.length !== 1 || blocks[0].t !== 'p' || blocks[0].inline.some((n) => n.t !== 'text')) return false;
+    const words = (s) => s.replace(/\s+/g, ' ').trim();
+    return words(blocks[0].inline.map((n) => n.v).join('')) === words(text);
   }
 
   // --- the HTML string -------------------------------------------------------------------
@@ -593,9 +608,9 @@ const markdownModule = (() => {
   }
 
   // opts.board is the board's own name: a mention of a card on it opens the card. opts.imageSrc, when given, maps an image's path
-  // to the address of the picture (see imgHtml).
+  // to the address of the picture (see imgHtml). opts.breaks keeps the text's own line breaks (see parseMarkdown).
   function mdToHtml(md, opts) {
-    return renderBlocks(parseMarkdown(md), { board: opts && opts.board, imageSrc: opts && opts.imageSrc });
+    return renderBlocks(parseMarkdown(md, opts), { board: opts && opts.board, imageSrc: opts && opts.imageSrc });
   }
 
   // One line of text as inline HTML with no block around it, for a row that holds a single line (a todo
@@ -604,7 +619,7 @@ const markdownModule = (() => {
     return inlineHtml(parseInline(String(md == null ? '' : md).replace(/\s*[\r\n]+\s*/g, ' ')), { board: opts && opts.board, imageSrc: opts && opts.imageSrc });
   }
 
-  return { parseMarkdown, parseInline, mdToHtml, mdInlineToHtml, renderBlocks, codeLang, splitRow, isTableDelimiter };
+  return { parseMarkdown, parseInline, mdToHtml, mdInlineToHtml, isPlain, renderBlocks, codeLang, splitRow, isTableDelimiter };
 })();
 
 if (typeof module !== 'undefined' && module.exports) {
@@ -613,4 +628,5 @@ if (typeof module !== 'undefined' && module.exports) {
   window.kanbanMarkdown = markdownModule;
   window.mdToHtml = markdownModule.mdToHtml;
   window.mdInlineToHtml = markdownModule.mdInlineToHtml;
+  window.mdIsPlain = markdownModule.isPlain;
 }
