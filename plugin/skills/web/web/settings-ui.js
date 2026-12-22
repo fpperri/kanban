@@ -955,6 +955,8 @@ function settingsRenderBoard() {
   const active = document.activeElement;
   const focused = active && active.dataset && $('#prefs-sheet').contains(active) ? active.dataset.fk || null : null;
   const keep = settingsUi.focusKey || focused;
+  // The menu is built again below; an item that had focus (a save can land after the person moved on) gets it back.
+  const onItem = !keep && active && active.dataset && menu.contains(active) ? active.dataset.page || null : null;
   settingsUi.focusKey = null;
   settingsKeepDrafts(panel);
   menu.replaceChildren(...settingsBoardPages.map((p) => settingsMenuItem(`board:${p.id}`, p.title, settingsPageStateText(p))));
@@ -976,6 +978,10 @@ function settingsRenderBoard() {
   }
   settingsLayout();
   if (keep) settingsFocus(keep);
+  else if (onItem) {
+    const again = [...menu.querySelectorAll('.prefs-menu-item')].find((el) => el.dataset.page === onItem);
+    if (again) again.focus();
+  }
 }
 
 // Focus the control with the key; one that is gone or disabled (a row moved to the top has no Up) falls
