@@ -78,6 +78,8 @@ const trayDescribeModule = (() => {
     }),
     entry('POST', '/api/cards/:id/archive', "method === 'POST' && m[2] === '/archive'", at('/api/cards/:id/archive'),
       (m, body) => `archived ${card(m[1])}${body.package ? ` into the package ${body.package}` : ''}`),
+    entry('POST', '/api/cards/:id/rename', "method === 'POST' && m[2] === '/rename'", at('/api/cards/:id/rename'),
+      (m, body) => `renamed ${card(m[1])} to ${quoted(body.title)}, its file and note folders following${body.fixLinks === true ? ' and the links to it fixed' : ''}`),
     entry('POST', '/api/cards/:id/restore', "method === 'POST' && m[2] === '/restore'", at('/api/cards/:id/restore'), (m) => `restored ${card(m[1])}`),
     entry('POST', '/api/cards/:id/reorder', "method === 'POST' && m[2] === '/reorder'", at('/api/cards/:id/reorder'), (m, body) => {
       const prev = body.prev === undefined || body.prev === null ? null : card(body.prev);

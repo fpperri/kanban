@@ -65,6 +65,9 @@ module.exports = {
       check('the edit form opens on card 7', await waitFor(`${MODAL_UP}&&document.getElementById('f-id').value==='7'`, 4000));
       const renamed = `${was} (renamed on the phone)`;
       await ev(`(()=>{const t=document.getElementById('f-title');t.value=${JSON.stringify(renamed)};t.dispatchEvent(new Event('input',{bubbles:true}));document.getElementById('card-form').requestSubmit();return true})()`);
+      // the new title changes the file name, so the page offers a rename: Keep file name saves the title alone
+      check('the rename offer shows', await waitFor(`!document.getElementById('group-dialog').classList.contains('hidden')&&!!document.querySelector('[data-rename="keep"]')`, 6000));
+      await ev(`document.querySelector('[data-rename="keep"]').click()`);
       check('the new title shows on the tile', await waitFor(`${TITLE('7')}===${JSON.stringify(renamed)}`, 6000), await ev(TITLE('7')));
       check('the header reads 1 queued', await waitFor(`${PILL}==='1 queued'`, 6000), await ev(PILL));
 

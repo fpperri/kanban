@@ -24,6 +24,7 @@ const fs = require('fs');
 const path = require('path');
 const { parseBlocks, unquote, quote } = require('./yaml-list');
 const { replaceFile } = require('./store-common');
+const { now } = require('../web/days');
 
 const FILE = 'notifications.md';
 const ARCHIVE_DIR = 'archived';
@@ -135,6 +136,23 @@ function writeNotifications(dir, list) {
   return list;
 }
 
+// The next entry of the file, written the way the contract tells an agent to: id one past the highest
+// in the file, `at` the local ISO time, read false. The file's own text stays as it was, malformed
+// blocks included; tmp+rename as every write here. { id, at, from, level, message, read } answers.
+function appendNotification(dir, { from, level = 'info', message }) {
+  const file = notifFile(dir);
+  const raw = fs.existsSync(file) ? fs.readFileSync(file, 'utf8') : '';
+  const top = parseNotifications(raw).reduce((m, n) => Math.max(m, n.id), 0);
+  const d = now();
+  const p = (n) => String(n).padStart(2, '0');
+  const at = `${d.getFullYear()}-${p(d.getMonth() + 1)}-${p(d.getDate())}T${p(d.getHours())}:${p(d.getMinutes())}:${p(d.getSeconds())}`;
+  const entry = { id: top + 1, at, from, level: normalizeLevel(level), message, read: false };
+  const tmp = `${file}.tmp`;
+  fs.writeFileSync(tmp, `${raw}${raw === '' || raw.endsWith('\n') ? '' : '\n'}${serializeNotifications([entry])}`);
+  replaceFile(tmp, file);
+  return entry;
+}
+
 function markRead(dir, ids) {
   const file = notifFile(dir);
   if (!fs.existsSync(file)) return []; // nothing to persist, don't create the file
@@ -166,5 +184,5 @@ function clearNotifications(dir) {
 
 module.exports = {
   parseNotifications, serializeNotifications, readNotifications,
-  markRead, removeNotification, clearNotifications,
+  appendNotification, markRead, removeNotification, clearNotifications,
 };

@@ -100,10 +100,12 @@ function groupDialogOpenNow() {
   return groupsUi.open;
 }
 
-function openGroupDialog(title, body) {
+// onClose, when given, runs once on every way the dialog closes (a button, Escape, a click away).
+function openGroupDialog(title, body, onClose) {
   const backdrop = $('#group-dialog');
   if (!groupsUi.open) groupsUi.opener = document.activeElement;
   groupsUi.open = true;
+  groupsUi.onClose = onClose || null;
   $('#group-dialog-title').textContent = title;
   $('#group-dialog-body').replaceChildren(body);
   backdrop.classList.remove('hidden');
@@ -115,8 +117,11 @@ function openGroupDialog(title, body) {
 function closeGroupDialog() {
   if (!groupsUi.open) return false;
   groupsUi.open = false;
+  const onClose = groupsUi.onClose;
+  groupsUi.onClose = null;
   $('#group-dialog').classList.add('hidden');
   $('#group-dialog-body').replaceChildren();
+  if (onClose) onClose();
   const back = groupsUi.opener;
   groupsUi.opener = null;
   if (back && back.isConnected && back.focus) back.focus({ preventScroll: true });

@@ -707,7 +707,7 @@ function deleteCard(dir, id) {
 
 module.exports = {
   parseFrontmatter, serializeCard, splitTitleBody, joinTitleBody,
-  parseList, formatList, slugify, capSlug, projectName,
+  parseList, formatList, slugify, capSlug, projectName, nowLocalISO,
   readCardFile, typeValue, writeAtomic, listActive, listArchived, findCardFile, nextId, newId, useIdSource, todayLocalDate,
   listArchivePackages, archivePackageDir, isArchivedFile,
   createCard, updateCard, archiveCard, restoreCard, deleteCard,

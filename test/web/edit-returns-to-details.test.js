@@ -63,6 +63,7 @@ async function open({ search = '?card=2', phone = false } = {}) {
   });
   const gone = new Set();
   const writes = [];
+  const titleWrites = [];
   const hold = { board: null };
   const attached = page.ctx.fetch;
   page.ctx.fetch = async (url, init = {}) => {
@@ -70,17 +71,22 @@ async function open({ search = '?card=2', phone = false } = {}) {
     if (m && gone.has(Number(m[1]))) return json(404, { error: `no card #${m[1]}` });
     if (m && !m[2] && init.method === 'PATCH') {
       const body = JSON.parse(init.body);
-      writes.push({ id: Number(m[1]), body });
-      Object.assign(board.active.find((c) => c.id === Number(m[1])), { title: body.title, status: body.status });
+      // the form's save; a changed title follows as its own write once the rename offer answers (rename-ui.js)
+      if (body.status !== undefined) writes.push({ id: Number(m[1]), body }); else titleWrites.push({ id: Number(m[1]), body });
+      const card = board.active.find((c) => c.id === Number(m[1]));
+      for (const k of ['title', 'status']) if (body[k] !== undefined) card[k] = body[k];
       return json(200, {});
     }
+    // A title edit asks for a rename plan first; this board's file names never change, so the title saves alone.
+    const r = /^\/api\/cards\/(\d+)\/rename$/.exec(String(url));
+    if (r && init.method === 'POST') return json(200, { plan: { id: r[1], file: { from: 'a.card.md', to: 'a.card.md' }, folders: [] } });
     if (!m && (init.method || 'GET') === 'GET' && hold.board) await hold.board;
     return attached(url, init);
   };
   await page.start();
   assert.deepStrictEqual(page.failures.map((e) => e.message), [], 'the page starts without an error');
   const s = {
-    page, session, elements, board, gone, writes, hold, ask, focused,
+    page, session, elements, board, gone, writes, titleWrites, hold, ask, focused,
     detail: () => page.run('currentDetailId'),
     detailTitle: () => elements['#detail-title'].textContent,
     formUp: () => !elements['#modal'].classList.contains('hidden'),
@@ -110,6 +116,8 @@ test('Save from the details writes the card and shows its details again with wha
     const pushes = s.session.pushes;
     await s.save();
     assert.deepStrictEqual(s.writes.map((w) => w.id), [2], `phone ${phone}`);
+    assert.ok(!('title' in s.writes[0].body), 'the form holds the new title back');
+    assert.deepStrictEqual(s.titleWrites.map((w) => w.body), [{ title: 'Renamed' }], 'the title saves alone when the file name would not change');
     assert.ok(!s.formUp());
     assert.ok(s.detailUp());
     assert.strictEqual(s.detailTitle(), '#2 Renamed');

@@ -212,3 +212,23 @@ test('removeNotification of an unknown id archives nothing', () => {
   assert.ok(!fs.existsSync(archivePath(dir)));
   assert.strictEqual(ns.readNotifications(dir).length, 2);
 });
+
+test('appendNotification adds one entry after the highest id, keeps the file as it was, and creates the file when absent', () => {
+  const fs2 = require('node:fs');
+  const os2 = require('node:os');
+  const path2 = require('node:path');
+  const dir = fs2.mkdtempSync(path2.join(os2.tmpdir(), 'notif-append-'));
+  const ns = require('../../plugin/skills/web/scripts/notifications-store');
+  const first = ns.appendNotification(dir, { from: 'skill:x', message: 'one; more: "two"' });
+  assert.strictEqual(first.id, 1);
+  assert.strictEqual(first.level, 'info');
+  assert.match(first.at, /^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d$/);
+  const raw = fs2.readFileSync(path2.join(dir, 'notifications.md'), 'utf8');
+  fs2.writeFileSync(path2.join(dir, 'notifications.md'), `${raw}- id: 9\n  message: "kept"`);
+  const next = ns.appendNotification(dir, { from: 'web:x', level: 'warning', message: 'two' });
+  assert.strictEqual(next.id, 10);
+  const all = ns.readNotifications(dir);
+  assert.deepStrictEqual(all.map((n) => [n.id, n.level, n.read]), [[1, 'info', false], [9, 'info', false], [10, 'warning', false]]);
+  assert.strictEqual(all[0].message, 'one; more: "two"');
+  assert.ok(fs2.readFileSync(path2.join(dir, 'notifications.md'), 'utf8').startsWith(raw));
+});

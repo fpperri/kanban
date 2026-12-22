@@ -193,6 +193,9 @@ const ROWS = [
   ['cards: create one waiting on an open card, refused to doing', ['POST', '/api/cards', { title: 'Gated', status: 'doing', waiting_for: [3] }]],
   ['cards: edit one', ['PATCH', '/api/cards/3', { title: 'Three, renamed', status: 'doing', priority: 'High' }]],
   ['cards: a move to doing past a waiting card is refused', ['PATCH', '/api/cards/7', { status: 'doing' }]],
+  ['cards: rename one, its scratchpad folder following', ['POST', '/api/cards/7/rename', { title: 'Seven, renamed' }], ['GET', '/api/board']],
+  ['cards: a rename dry run answers the plan and writes nothing', ['POST', '/api/cards/7/rename', { title: 'Seven, renamed', dryRun: true }]],
+  ['cards: a rename of a card that is not there, with no title, and with a stale version', ['POST', '/api/cards/99/rename', { title: 'x' }], ['POST', '/api/cards/7/rename', { title: '' }], ['POST', '/api/cards/7/rename', { title: 'Seven, renamed', version: 'stale' }]],
   ['cards: archive one', ['POST', '/api/cards/3/archive']],
   ['cards: archive one into a package', ['POST', '/api/cards/3/archive', { package: 'q4' }]],
   ['cards: archive into a package that is no name', ['POST', '/api/cards/3/archive', { package: '../x' }]],
@@ -297,7 +300,7 @@ test('the table calls every write route', () => {
     'POST /api/todos/:id', 'PATCH /api/todos/:id', 'DELETE /api/todos/:id', 'PUT /api/todos/:id', 'POST /api/todos/:id/move', 'POST /api/todos/:id/indent', 'POST /api/todos/:id/outdent',
     'POST /api/config',
     'POST /api/groups', 'PATCH /api/groups/:id', 'POST /api/groups/:id/members', 'DELETE /api/groups/:id',
-    'POST /api/cards', 'PATCH /api/cards/:id', 'POST /api/cards/:id/archive', 'POST /api/cards/:id/restore', 'POST /api/cards/:id/reorder', 'DELETE /api/cards/:id',
+    'POST /api/cards', 'PATCH /api/cards/:id', 'POST /api/cards/:id/archive', 'POST /api/cards/:id/rename', 'POST /api/cards/:id/restore', 'POST /api/cards/:id/reorder', 'DELETE /api/cards/:id',
   ]) assert.ok(seen.has(want), `no row calls ${want}`);
 });
 
