@@ -11,6 +11,8 @@ const { mdToHtml } = require('../../plugin/skills/web/web/markdown.js');
 // and an onerror attribute would be dropped.
 const WEB = path.join(__dirname, '..', '..', 'plugin', 'skills', 'web', 'web');
 const read = (name) => fs.readFileSync(path.join(WEB, name), 'utf8').replace(/\r\n/g, '\n');
+// A stand-in element for markdownInto: the text lands in innerHTML, and the direction pass finds no block in it.
+const drawnInto = () => ({ innerHTML: '', querySelectorAll: () => [] });
 
 function load(source = null) {
   const listeners = [];
@@ -32,7 +34,7 @@ function load(source = null) {
 
 test('given a card, markdownInto draws an image as a picture from that card\'s route, the path riding the query encoded', () => {
   const { sandbox } = load();
-  const el = { innerHTML: '' };
+  const el = drawnInto();
   sandbox.markdownInto(el, '![shot](../a b/c%20d.png)', { card: 'G3' });
   const src = '/api/cards/G3/image?path=..%2Fa%20b%2Fc%2520d.png';
   assert.ok(el.innerHTML.includes(`<img class="md-img-pic" src="${src}" alt="shot"`), el.innerHTML);
@@ -41,21 +43,21 @@ test('given a card, markdownInto draws an image as a picture from that card\'s r
 
 test('a board load that says it holds no pictures (a page that carries its board) draws every card image as its alt label, with no address to load', () => {
   const { sandbox } = load({ kind: 'page', queued: 0, pictures: false });
-  const el = { innerHTML: '' };
+  const el = drawnInto();
   sandbox.markdownInto(el, '![shot](a.png)', { card: '25' });
   assert.strictEqual(el.innerHTML, '<p><span class="md-img-alt">shot</span></p>');
 });
 
 test('a board load that says nothing of pictures, as the server does not, still draws them', () => {
   const { sandbox } = load({ kind: 'server', queued: 0 });
-  const el = { innerHTML: '' };
+  const el = drawnInto();
   sandbox.markdownInto(el, '![shot](a.png)', { card: '25' });
   assert.ok(el.innerHTML.includes('<img class="md-img-pic" src="/api/cards/25/image?path=a.png"'), el.innerHTML);
 });
 
 test('given no card, markdownInto draws the plain label', () => {
   const { sandbox } = load();
-  const el = { innerHTML: '' };
+  const el = drawnInto();
   sandbox.markdownInto(el, '![shot](a.png)');
   assert.strictEqual(el.innerHTML, '<p><span class="md-img-alt">shot</span></p>');
 });

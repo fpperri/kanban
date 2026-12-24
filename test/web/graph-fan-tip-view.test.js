@@ -284,7 +284,7 @@ test('a caption takes the pointer, and a tip is a small token-coloured panel on 
   assert.match(tip, /box-shadow: var\(--shadow-pop\)/);
   assert.doesNotMatch(tip, /#[0-9a-fA-F]{3,8}\b/);
   assert.match(css, /\.graph-tip\[hidden\] \{ display: none; \}/);
-  assert.match(rule('.graph-tip-term'), /font-family: ui-monospace/);
+  assert.match(rule('.graph-tip-term'), /font-family: "Kanban Joining",ui-monospace/);
   assert.match(rule('.graph-tip-line:first-child'), /font-weight: 600/, 'the count leads');
 });
 
